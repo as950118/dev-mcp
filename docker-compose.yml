@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  satc-mcp-server:
+    build: .
+    container_name: satc-mcp-server
+    ports:
+      - "5555:5555"
+    environment:
+      - MCP_SERVER_HOST=0.0.0.0
+      - MCP_SERVER_PORT=5555
+      # Figma API 관련 환경변수 (필요시 .env 파일에서 설정)
+      - FIGMA_API_TOKEN=${FIGMA_API_TOKEN:-}
+      - FIGMA_FILE_KEY=${FIGMA_FILE_KEY:-}
+      - FIGMA_FILE_URL=${FIGMA_FILE_URL:-}
+    volumes:
+      # 개발 시 코드 변경사항 실시간 반영을 위한 볼륨 마운트 (선택사항)
+      - ./docs:/app/docs:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.socket(); s.settimeout(1); s.connect(('localhost', 5555)); s.close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  default:
+    name: satc-mcp-network
