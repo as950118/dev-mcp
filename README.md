@@ -128,7 +128,7 @@ python main.py
 {
   "mcpServers": {
     "satc-mcp-server": {
-      "url":"http://172.16.0.39:5555/mcp"
+      "url":"http://127.0.0.1:5555/mcp"
     }
   }
 }
