@@ -2,9 +2,10 @@
 MCP 서버용 데이터 모델 및 클래스들
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional, Dict, Any, List
+from datetime import datetime
 
 
 class PodStatus(Enum):
@@ -53,6 +54,147 @@ class PodInfo:
             except (ValueError, IndexError):
                 return None
         return None
+
+
+@dataclass
+class AnalysisResult:
+    """Pod 로그 분석 결과를 담는 데이터 클래스"""
+    success: bool = True
+    cluster_name: str = ""
+    namespace: str = ""
+    pod_name: str = ""
+    analysis_type: str = ""
+    total_log_lines: int = 0
+    analysis_timestamp: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    
+    # 분석 결과 데이터
+    error_analysis: Optional[Dict[str, Any]] = None
+    performance_analysis: Optional[Dict[str, Any]] = None
+    security_analysis: Optional[Dict[str, Any]] = None
+    overall_summary: Optional[Dict[str, Any]] = None
+    
+    # 에러 정보 (실패 시)
+    error: Optional[str] = None
+    error_type: Optional[str] = None
+
+    def __post_init__(self):
+        """초기화 후 처리"""
+        if not self.success and not self.error:
+            self.error = "Unknown error occurred"
+
+    @classmethod
+    def create_success(cls, cluster_name: str, namespace: str, pod_name: str, 
+                      analysis_type: str, total_log_lines: int) -> 'AnalysisResult':
+        """성공 결과 생성"""
+        return cls(
+            success=True,
+            cluster_name=cluster_name,
+            namespace=namespace,
+            pod_name=pod_name,
+            analysis_type=analysis_type,
+            total_log_lines=total_log_lines
+        )
+
+    @classmethod
+    def create_failure(cls, error: str, error_type: str = None) -> 'AnalysisResult':
+        """실패 결과 생성"""
+        return cls(
+            success=False,
+            error=error,
+            error_type=error_type
+        )
+
+    def add_error_analysis(self, error_analysis: Dict[str, Any]) -> None:
+        """에러 분석 결과 추가"""
+        self.error_analysis = error_analysis
+
+    def add_performance_analysis(self, performance_analysis: Dict[str, Any]) -> None:
+        """성능 분석 결과 추가"""
+        self.performance_analysis = performance_analysis
+
+    def add_security_analysis(self, security_analysis: Dict[str, Any]) -> None:
+        """보안 분석 결과 추가"""
+        self.security_analysis = security_analysis
+
+    def calculate_total_issues(self) -> int:
+        """전체 이슈 개수 계산"""
+        total = 0
+        if self.error_analysis:
+            total += self.error_analysis.get("total_errors", 0)
+        if self.performance_analysis:
+            total += self.performance_analysis.get("total_issues", 0)
+        if self.security_analysis:
+            total += self.security_analysis.get("total_issues", 0)
+        return total
+
+    def generate_overall_summary(self, recommendation_func, priority_func, actions_func) -> None:
+        """전체 요약 생성"""
+        if not self.success:
+            return
+            
+        total_issues = self.calculate_total_issues()
+        
+        # Dict로 변환하여 기존 함수들과 호환
+        result_dict = self.to_dict()
+        
+        self.overall_summary = {
+            "total_issues_found": total_issues,
+            "recommendation": recommendation_func(result_dict),
+            "priority": priority_func(total_issues),
+            "next_actions": actions_func(result_dict)
+        }
+
+    def to_dict(self) -> Dict[str, Any]:
+        """딕셔너리로 변환 (기존 코드와의 호환성을 위해)"""
+        result = {
+            "success": self.success,
+            "cluster_name": self.cluster_name,
+            "namespace": self.namespace,
+            "pod_name": self.pod_name,
+            "analysis_type": self.analysis_type,
+            "total_log_lines": self.total_log_lines,
+            "analysis_timestamp": self.analysis_timestamp
+        }
+        
+        if self.error_analysis is not None:
+            result["error_analysis"] = self.error_analysis
+        if self.performance_analysis is not None:
+            result["performance_analysis"] = self.performance_analysis
+        if self.security_analysis is not None:
+            result["security_analysis"] = self.security_analysis
+        if self.overall_summary is not None:
+            result["overall_summary"] = self.overall_summary
+            
+        if not self.success:
+            result["error"] = self.error
+            if self.error_type:
+                result["type"] = self.error_type
+                
+        return result
+
+    def has_critical_issues(self) -> bool:
+        """치명적 이슈 여부 확인"""
+        if self.error_analysis:
+            return self.error_analysis.get("critical_errors", 0) > 0
+        return False
+
+    def has_security_threats(self) -> bool:
+        """보안 위협 여부 확인"""
+        if self.security_analysis:
+            return self.security_analysis.get("security_threats", 0) > 0
+        return False
+
+    def get_priority_level(self) -> str:
+        """우선순위 레벨 반환"""
+        if self.overall_summary:
+            return self.overall_summary.get("priority", "NONE")
+        return "NONE"
+
+    def get_recommendation(self) -> str:
+        """권장사항 반환"""
+        if self.overall_summary:
+            return self.overall_summary.get("recommendation", "분석 결과가 없습니다.")
+        return "분석 결과가 없습니다."
 
 
 class LogAnalyzer:

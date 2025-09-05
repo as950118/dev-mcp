@@ -11,7 +11,7 @@ MCP 서버 primitives 패키지
 """
 
 from .tools import setup_tools
-from .models import PodInfo, LogAnalyzer, PodStatus, AnalysisType, DOCUMENT_CATEGORIES
+from .models import PodInfo, LogAnalyzer, PodStatus, AnalysisType, AnalysisResult, DOCUMENT_CATEGORIES
 from .analysis_utils import (
     generate_recommendation,
     get_priority_level, 
@@ -25,6 +25,7 @@ __all__ = [
     'LogAnalyzer', 
     'PodStatus',
     'AnalysisType',
+    'AnalysisResult',
     'DOCUMENT_CATEGORIES',
     'generate_recommendation',
     'get_priority_level',

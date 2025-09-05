@@ -13,7 +13,7 @@ from figma_client import figma_client
 from config import FIGMA_CONFIG
 from .prompts import K8sClusterManager
 from .responses import ToolResponses, PromptTemplates, TestFrameworks
-from .models import PodInfo, LogAnalyzer
+from .models import PodInfo, LogAnalyzer, AnalysisResult
 from .analysis_utils import (
     generate_recommendation, 
     get_priority_level, 
@@ -542,63 +542,51 @@ def setup_tools(mcp):
         log_result = get_pod_logs(cluster_name, namespace, pod_name, tail_lines=200)
 
         if not log_result.get("success", False):
-            return {
-                "success": False,
-                "error": f"로그 조회 실패: {log_result.get('error', 'Unknown error')}"
-            }
+            return AnalysisResult.create_failure(
+                error=f"로그 조회 실패: {log_result.get('error', 'Unknown error')}"
+            ).to_dict()
 
         log_content = log_result.get("log_content", "")
         if not log_content:
-            return {
-                "success": False,
-                "error": "분석할 로그 내용이 없습니다."
-            }
+            return AnalysisResult.create_failure(
+                error="분석할 로그 내용이 없습니다."
+            ).to_dict()
 
         # 로그 분석기 인스턴스 생성
         analyzer = LogAnalyzer()
 
         # 분석 결과 초기화
-        analysis_result = {
-            "success": True,
-            "cluster_name": cluster_name,
-            "namespace": namespace,
-            "pod_name": log_result.get("pod_name"),
-            "analysis_type": analysis_type,
-            "total_log_lines": log_result.get("log_lines", 0),
-            "analysis_timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        }
+        analysis_result = AnalysisResult.create_success(
+            cluster_name=cluster_name,
+            namespace=namespace,
+            pod_name=log_result.get("pod_name", ""),
+            analysis_type=analysis_type,
+            total_log_lines=log_result.get("log_lines", 0)
+        )
 
         # 분석 타입에 따른 분석 수행
         try:
             if analysis_type in ["error", "all"]:
-                analysis_result["error_analysis"] = analyzer.analyze_errors(log_content)
+                analysis_result.add_error_analysis(analyzer.analyze_errors(log_content))
 
             if analysis_type in ["performance", "all"]:
-                analysis_result["performance_analysis"] = analyzer.analyze_performance(log_content)
+                analysis_result.add_performance_analysis(analyzer.analyze_performance(log_content))
 
             if analysis_type in ["security", "all"]:
-                analysis_result["security_analysis"] = analyzer.analyze_security(log_content)
+                analysis_result.add_security_analysis(analyzer.analyze_security(log_content))
 
             # 전체 요약 (all 타입인 경우)
             if analysis_type == "all":
-                total_issues = (
-                        analysis_result.get("error_analysis", {}).get("total_errors", 0) +
-                        analysis_result.get("performance_analysis", {}).get("total_issues", 0) +
-                        analysis_result.get("security_analysis", {}).get("total_issues", 0)
+                analysis_result.generate_overall_summary(
+                    generate_recommendation, 
+                    get_priority_level, 
+                    get_next_actions
                 )
 
-                analysis_result["overall_summary"] = {
-                    "total_issues_found": total_issues,
-                    "recommendation": generate_recommendation(analysis_result),
-                    "priority": get_priority_level(total_issues),
-                    "next_actions": get_next_actions(analysis_result)
-                }
-
-            return analysis_result
+            return analysis_result.to_dict()
 
         except Exception as e:
-            return {
-                "success": False,
-                "error": f"로그 분석 중 오류 발생: {str(e)}",
-                "type": type(e).__name__
-            }
+            return AnalysisResult.create_failure(
+                error=f"로그 분석 중 오류 발생: {str(e)}",
+                error_type=type(e).__name__
+            ).to_dict()
