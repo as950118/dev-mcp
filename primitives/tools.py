@@ -1,32 +1,36 @@
 """
 MCP 서버 Tool 핸들러들
 """
-import json
 import logging
-import re
-import math
-from collections import Counter, defaultdict
-from typing import Optional, Dict, Any, List
+import os
+from datetime import datetime
+from typing import Optional, Dict, Any
 
 from fastmcp import Context
 
 from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
 from figma_client import figma_client
-from config import FIGMA_CONFIG, LANGUAGE_TASKS
+from config import FIGMA_CONFIG
+from .prompts import K8sClusterManager
 from .responses import ToolResponses, PromptTemplates, TestFrameworks
+from .models import PodInfo, LogAnalyzer
+from .analysis_utils import (
+    generate_recommendation, 
+    get_priority_level, 
+    get_next_actions
+)
 
 logger = logging.getLogger("FastMCPServer")
 progress = {}
 
 
-
-
-
-
-
 def setup_tools(mcp):
     """MCP Tool들을 등록하는 함수"""
 
+    # =================================================================
+    # 프로젝트 메타데이터 관리 도구들
+    # =================================================================
+    
     @mcp.tool()
     def get_project_language(
             project_root: str,
@@ -97,6 +101,10 @@ def setup_tools(mcp):
     #         "next_action": "사용자가 입력을 완료하면 다음 스텝으로 진행됩니다."
     #     }
 
+    # =================================================================
+    # 개발 명세서 및 문서 조회 도구들
+    # =================================================================
+    
     @mcp.tool()
     def query_functional_specification(
             user_input: str,
@@ -117,8 +125,6 @@ def setup_tools(mcp):
         # 기능 명세서 검색 (FunctionalSpecification 디렉토리에서)
 
         try:
-            import os
-            
             base_path = os.getcwd()
             func_spec_path = os.path.join(base_path, "docs/FunctionalSpecification/")
 
@@ -151,6 +157,10 @@ def setup_tools(mcp):
                 language, str(e), session_id
             )
 
+    # =================================================================
+    # Figma 디자인 조회 도구들 (TypeScript 전용)
+    # =================================================================
+    
     @mcp.tool()
     def query_figma_design(
             project_info: str,
@@ -245,6 +255,10 @@ def setup_tools(mcp):
                 language, project_info, str(e), session_id
             )
 
+    # =================================================================
+    # 개발 요청 및 코드 생성 도구들
+    # =================================================================
+    
     @mcp.tool()
     def request_cursor_development(
             standards_docs: Dict,
@@ -295,6 +309,10 @@ def setup_tools(mcp):
             language, development_request["development_prompt"], development_request, session_id
         )
 
+    # =================================================================
+    # 테스트 및 검증 도구들
+    # =================================================================
+    
     @mcp.tool()
     def execute_test_verification(
             language: str,
@@ -322,6 +340,10 @@ def setup_tools(mcp):
             language, framework_info, test_prompt, session_id
         )
 
+    # =================================================================
+    # PR 템플릿 생성 도구들
+    # =================================================================
+    
     @mcp.tool()
     def generate_pr_template(
             language: str,
@@ -350,4 +372,233 @@ def setup_tools(mcp):
             language, pr_template, session_id
         )
 
+    # =================================================================
+    # Kubernetes 클러스터 관리 도구들
+    # =================================================================
+    
+    @mcp.tool()
+    def run_sc_and_get_pods(cluster_name: str = "oke-dev-cluster", namespace: str = "argo") -> Dict[str, Any]:
+        """
+        SSH 접속 후 'sc' 명령어를 실행하고, 지정된 클러스터를 선택하여
+        kubectl get po 명령어를 실행하는 도구
 
+        Args:
+            cluster_name: 클러스터 이름 (기본값: oke-dev-cluster)
+            namespace: 네임스페이스 (기본값: argo)  # 문서 불일치 수정
+
+        Returns:
+            Dict containing the execution results and pod information
+        """
+        manager = K8sClusterManager()
+        kubectl_command = f"kubectl get po -n {namespace}"
+
+        # SSH 명령어 실행
+        result = manager.execute_ssh_command(cluster_name, kubectl_command)
+
+        if not result.get("success", False):
+            return result
+
+        # Pod 정보 추출 및 구조화
+        output_lines = result["stdout"].split('\n')
+        pod_info = []
+        pods_structured = []
+        in_pod_section = False
+
+        for line in output_lines:
+            if f'kubectl get po -n {namespace}' in line:
+                in_pod_section = True
+                continue
+            if in_pod_section and line.strip() and not line.startswith('$'):
+                if 'NAME' in line or 'READY' in line or 'STATUS' in line or 'RESTARTS' in line or 'AGE' in line:
+                    pod_info.append(line.strip())
+                elif any(word in line for word in
+                         ['Running', 'Pending', 'Error', 'CrashLoopBackOff', 'Failed', 'Succeeded']):
+                    pod_info.append(line.strip())
+                    # 구조화된 Pod 정보 생성
+                    pod_obj = PodInfo.from_kubectl_line(line, namespace)
+                    if pod_obj:
+                        pods_structured.append({
+                            "name": pod_obj.name,
+                            "namespace": pod_obj.namespace,
+                            "ready": pod_obj.ready,
+                            "status": pod_obj.status.value,
+                            "restarts": pod_obj.restarts,
+                            "age": pod_obj.age
+                        })
+
+        return {
+            "success": True,
+            "ssh_connection": "성공",
+            "sc_execution": "성공",
+            "cluster_selection": f"{cluster_name} (번호: {result['cluster_number']}) 선택됨",
+            "kubectl_command": f"kubectl get po -n {namespace} 실행됨",
+            "cluster_name": cluster_name,
+            "namespace": namespace,
+            "cluster_number": result["cluster_number"],
+            "pod_information": pod_info,  # 원본 텍스트 형태
+            "pods_structured": pods_structured,  # 구조화된 데이터
+            "pods_count": len(pods_structured),
+            "running_pods": len([p for p in pods_structured if p["status"] == "Running"]),
+            "raw_output": result["stdout"],
+            "error_output": result["stderr"]
+        }
+
+    # =================================================================
+    # Pod 로그 조회 및 분석 도구들
+    # =================================================================
+    
+    @mcp.tool()
+    def get_pod_logs(cluster_name: str = "oke-dev-cluster", namespace: str = "argo", pod_name: Optional[str] = None,
+                     tail_lines: int = 100) -> Dict[str, Any]:
+        """
+        지정된 파드의 로그를 조회하는 도구
+
+        Args:
+            cluster_name: 클러스터 이름 (기본값: oke-dev-cluster)
+            namespace: 네임스페이스 (기본값: argo)
+            pod_name: 파드 이름 (None이면 자동으로 첫 번째 파드 선택)
+            tail_lines: 조회할 로그 라인 수 (기본값: 100)
+
+        Returns:
+            Dict containing the pod logs and analysis
+        """
+        manager = K8sClusterManager()
+
+        # Pod 이름이 지정되지 않은 경우 자동 선택
+        if pod_name is None:
+            # 먼저 Pod 목록 조회
+            kubectl_command = f"kubectl get po -n {namespace}"
+            result = manager.execute_ssh_command(cluster_name, kubectl_command)
+
+            if not result.get("success", False):
+                return result
+
+            # Running 상태의 첫 번째 Pod 선택
+            output_lines = result["stdout"].split('\n')
+            for line in output_lines:
+                if 'Running' in line and not line.startswith('NAME'):
+                    parts = line.split()
+                    if len(parts) > 0:
+                        pod_name = parts[0]
+                        break
+
+            if pod_name is None:
+                return {
+                    "success": False,
+                    "error": f"네임스페이스 '{namespace}'에서 Running 상태의 파드를 찾을 수 없습니다.",
+                    "suggestion": "Pod 이름을 직접 지정하거나 네임스페이스를 확인하세요"
+                }
+
+        # Pod 로그 조회
+        kubectl_command = f"kubectl logs {pod_name} -n {namespace} --tail={tail_lines}"
+        result = manager.execute_ssh_command(cluster_name, kubectl_command)
+
+        if not result.get("success", False):
+            return result
+
+        # 로그 내용 추출
+        output_lines = result["stdout"].split('\n')
+        logs = []
+        in_log_section = False
+
+        for line in output_lines:
+            if f'kubectl logs {pod_name} -n {namespace}' in line:
+                in_log_section = True
+                continue
+            if in_log_section and line.strip() and not line.startswith('$'):
+                logs.append(line.strip())
+
+        log_content = '\n'.join(logs)
+
+        return {
+            "success": True,
+            "cluster_name": cluster_name,
+            "namespace": namespace,
+            "pod_name": pod_name,
+            "tail_lines": tail_lines,
+            "log_content": log_content,
+            "log_lines": len(logs),
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "raw_output": result["stdout"],
+            "error_output": result["stderr"]
+        }
+
+    @mcp.tool()
+    def analyze_pod_logs(cluster_name: str = "oke-dev-cluster", namespace: str = "argo", pod_name: Optional[str] = None,
+                         analysis_type: str = "error") -> Dict[str, Any]:
+        """
+        파드 로그를 분석하여 인사이트를 제공하는 도구
+
+        Args:
+            cluster_name: 클러스터 이름 (기본값: oke-dev-cluster)
+            namespace: 네임스페이스 (기본값: argo)
+            pod_name: 파드 이름 (None이면 자동으로 첫 번째 파드 선택)
+            analysis_type: 분석 유형 (error, performance, security, all)
+
+        Returns:
+            Dict containing the log analysis results
+        """
+        # 먼저 로그를 조회
+        log_result = get_pod_logs(cluster_name, namespace, pod_name, tail_lines=200)
+
+        if not log_result.get("success", False):
+            return {
+                "success": False,
+                "error": f"로그 조회 실패: {log_result.get('error', 'Unknown error')}"
+            }
+
+        log_content = log_result.get("log_content", "")
+        if not log_content:
+            return {
+                "success": False,
+                "error": "분석할 로그 내용이 없습니다."
+            }
+
+        # 로그 분석기 인스턴스 생성
+        analyzer = LogAnalyzer()
+
+        # 분석 결과 초기화
+        analysis_result = {
+            "success": True,
+            "cluster_name": cluster_name,
+            "namespace": namespace,
+            "pod_name": log_result.get("pod_name"),
+            "analysis_type": analysis_type,
+            "total_log_lines": log_result.get("log_lines", 0),
+            "analysis_timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+
+        # 분석 타입에 따른 분석 수행
+        try:
+            if analysis_type in ["error", "all"]:
+                analysis_result["error_analysis"] = analyzer.analyze_errors(log_content)
+
+            if analysis_type in ["performance", "all"]:
+                analysis_result["performance_analysis"] = analyzer.analyze_performance(log_content)
+
+            if analysis_type in ["security", "all"]:
+                analysis_result["security_analysis"] = analyzer.analyze_security(log_content)
+
+            # 전체 요약 (all 타입인 경우)
+            if analysis_type == "all":
+                total_issues = (
+                        analysis_result.get("error_analysis", {}).get("total_errors", 0) +
+                        analysis_result.get("performance_analysis", {}).get("total_issues", 0) +
+                        analysis_result.get("security_analysis", {}).get("total_issues", 0)
+                )
+
+                analysis_result["overall_summary"] = {
+                    "total_issues_found": total_issues,
+                    "recommendation": generate_recommendation(analysis_result),
+                    "priority": get_priority_level(total_issues),
+                    "next_actions": get_next_actions(analysis_result)
+                }
+
+            return analysis_result
+
+        except Exception as e:
+            return {
+                "success": False,
+                "error": f"로그 분석 중 오류 발생: {str(e)}",
+                "type": type(e).__name__
+            }
