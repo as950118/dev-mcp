@@ -1,18 +1,15 @@
 """
 MCP 서버 Tool 핸들러들
 """
-import json
 import logging
-import re
-import math
-from collections import Counter, defaultdict
 from typing import Optional, Dict, Any, List
 
 from fastmcp import Context
 
 from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
-from figma_client import figma_client
-from config import FIGMA_CONFIG, LANGUAGE_TASKS
+from clients.figma_client import figma_client
+from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
+from clients.bitbucket_client import create_bitbucket_client
 from .responses import ToolResponses, PromptTemplates, TestFrameworks
 
 logger = logging.getLogger("FastMCPServer")
@@ -349,5 +346,85 @@ def setup_tools(mcp):
         return ToolResponses.pr_template_generated(
             language, pr_template, session_id
         )
+
+    @mcp.tool()
+    def create_pull_request(
+            language: str,
+            pr_template: str,
+            development_summary: str = "",
+            test_results: str = "",
+            target_branch: str = "dev",
+            files_to_commit: Optional[List[str]] = None,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        언어별 Repository에 Pull Request 생성 Tool (커밋 포함)
+        Args:
+            language: 프로그래밍 언어 (Java, Go, TypeScript)
+            pr_template: PR 템플릿 내용
+            development_summary: 개발 내용 요약
+            test_results: 테스트 결과
+            target_branch: 타겟 브랜치 (기본값: dev)
+            files_to_commit: 커밋할 특정 파일 목록 (None이면 모든 변경사항)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"PR 생성 요청 - 언어: {language}, 타겟 브랜치: {target_branch}")
+        
+        try:
+            # 언어별 Repository 정보 확인
+            if language not in LANGUAGE_REPOSITORIES:
+                return ToolResponses.pr_creation_error(
+                    language, f"지원하지 않는 언어입니다: {language}", session_id
+                )
+            
+            repo_info = LANGUAGE_REPOSITORIES[language]
+            repo_name = repo_info["name"]
+            
+            # Bitbucket 클라이언트 생성
+            bitbucket_client = create_bitbucket_client(
+                username=BITBUCKET_CONFIG["username"],
+                app_password=BITBUCKET_CONFIG["app_password"],
+                workspace=BITBUCKET_CONFIG["workspace"]
+            )
+            
+            if not bitbucket_client:
+                return ToolResponses.pr_creation_error(
+                    language, "Bitbucket 클라이언트 초기화 실패", session_id
+                )
+            
+            # Repository 존재 확인
+            repo_check = bitbucket_client.get_repository_info(repo_name)
+            if not repo_check:
+                return ToolResponses.pr_creation_error(
+                    language, f"Repository '{repo_name}'를 찾을 수 없습니다", session_id
+                )
+
+
+            # 자동화된 PR 생성 (커밋 포함)
+            pr_result = bitbucket_client.create_automated_pr(
+                repo_name=repo_name,
+                pr_template=pr_template,
+                development_summary=development_summary,
+                test_results=test_results,
+                target_branch=target_branch,
+                files_to_commit=files_to_commit
+            )
+            
+            if pr_result:
+                return ToolResponses.pr_creation_success(
+                    language, pr_result, session_id
+                )
+            else:
+                return ToolResponses.pr_creation_error(
+                    language, "PR 생성에 실패했습니다", session_id
+                )
+                
+        except Exception as e:
+            logger.error(f"PR 생성 중 오류: {e}")
+            return ToolResponses.pr_creation_error(
+                language, f"PR 생성 중 오류 발생: {str(e)}", session_id
+            )
 
 

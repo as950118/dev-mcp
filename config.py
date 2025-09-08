@@ -16,21 +16,24 @@ LANGUAGE_TASKS = {
         "Figma 조회",
         "Figma, 표준 문서 기반으로 cursor에 개발 요청",
         "테스트 코드 작성 및 검증",
-        "PR 템플릿에 맞춰 PR 요청",
+        "PR 템플릿 생성",
+        "Bitbucket Repository에 자동 PR 생성",
     ],
     "Java": [
         "언어에 따른 표준 문서 조회",
         "사용자가 입력한 코드로 개발 명세서 조회",
         "표준 문서에 맞춰 cursor에 개발 요청",
         "테스트 코드 작성 및 검증",
-        "PR 템플릿에 맞춰 PR 요청",
+        "PR 템플릿 생성",
+        "Bitbucket Repository에 자동 PR 생성",
     ],
     "Go": [
         "언어에 따른 표준 문서 조회",
         "사용자가 입력한 코드로 개발 명세서 조회",
         "표준 문서에 맞춰 cursor에 개발 요청",
         "테스트 코드 작성 및 검증",
-        "PR 템플릿에 맞춰 PR 요청",
+        "PR 템플릿 생성",
+        "Bitbucket Repository에 자동 PR 생성",
     ]
 }
 
@@ -67,4 +70,29 @@ FIGMA_CONFIG = {
     "file_url": os.getenv("FIGMA_FILE_URL"),
     "default_image_format": "png",
     "default_scale": 2.0
+}
+
+# Bitbucket 설정
+BITBUCKET_CONFIG = {
+    "username": os.getenv("BITBUCKET_USERNAME", "jyshin2"),
+    "app_password": os.getenv("BITBUCKET_APP_PASSWORD"),
+    "workspace": os.getenv("BITBUCKET_WORKSPACE", "okestrolab"),
+    "default_target_branch": "dev",
+    "default_source_branch": "feature/auto-generated-pr"
+}
+
+# 언어별 Repository 매핑
+LANGUAGE_REPOSITORIES = {
+    "Java": {
+        "name": "okestro-cmp-java",
+        "clone_url": "https://jyshin2@bitbucket.org/okestrolab/okestro-cmp-java.git"
+    },
+    "Go": {
+        "name": "okestro-cmp-go", 
+        "clone_url": "https://jyshin2@bitbucket.org/okestrolab/okestro-cmp-go.git"
+    },
+    "TypeScript": {
+        "name": "okestro-cmp-app",
+        "clone_url": "https://jyshin2@bitbucket.org/okestrolab/okestro-cmp-app.git"
+    }
 }

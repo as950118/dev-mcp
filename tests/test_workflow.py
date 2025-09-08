@@ -8,7 +8,7 @@ import sys
 
 from config import FIGMA_CONFIG
 # 현재 디렉토리를 Python 패스에 추가
-from figma_client import figma_client
+from clients.figma_client import figma_client
 from primitives.tools import setup_tools
 
 # 로깅 설정
