@@ -346,20 +346,82 @@ class BitbucketClient:
                 logger.error(f"커밋 실패: {commit_result.stderr}")
                 return False
             
-            # 푸시
-            push_result = subprocess.run(
-                ["git", "push", "origin", branch_name],
+            # 푸시 전 현재 상태 확인
+            status_result = subprocess.run(
+                ["git", "status", "--porcelain", "-b"],
+                capture_output=True,
+                text=True,
+                cwd=os.getcwd()
+            )
+            logger.info(f"푸시 전 Git 상태: {status_result.stdout}")
+            
+            # 원격 저장소 URL 확인
+            remote_result = subprocess.run(
+                ["git", "remote", "-v"],
+                capture_output=True,
+                text=True,
+                cwd=os.getcwd()
+            )
+            logger.info(f"원격 저장소 설정: {remote_result.stdout}")
+            
+            # Bitbucket 인증을 위한 원격 URL 설정
+            auth_url = f"https://{self.username}:{self.app_password}@bitbucket.org/{self.workspace}/{repo_name}.git"
+            
+            # 임시로 원격 저장소 URL을 인증 정보 포함 URL로 설정
+            set_url_result = subprocess.run(
+                ["git", "remote", "set-url", "origin", auth_url],
                 capture_output=True,
                 text=True,
                 cwd=os.getcwd()
             )
             
+            if set_url_result.returncode != 0:
+                logger.warning(f"원격 URL 설정 실패: {set_url_result.stderr}")
+            
+            # 푸시 (-u 옵션으로 upstream 설정)
+            push_result = subprocess.run(
+                ["git", "push", "-u", "origin", branch_name],
+                capture_output=True,
+                text=True,
+                cwd=os.getcwd()
+            )
+            
+            logger.info(f"푸시 명령 실행 결과 - 반환코드: {push_result.returncode}")
+            logger.info(f"푸시 stdout: {push_result.stdout}")
+            
+            # 보안을 위해 원격 URL을 원래대로 복원
+            original_url = f"https://bitbucket.org/{self.workspace}/{repo_name}.git"
+            restore_url_result = subprocess.run(
+                ["git", "remote", "set-url", "origin", original_url],
+                capture_output=True,
+                text=True,
+                cwd=os.getcwd()
+            )
+            
+            if restore_url_result.returncode != 0:
+                logger.warning(f"원격 URL 복원 실패: {restore_url_result.stderr}")
+            
             if push_result.returncode != 0:
-                logger.error(f"푸시 실패: {push_result.stderr}")
+                logger.error(f"푸시 실패 - stderr: {push_result.stderr}")
+                logger.error(f"푸시 실패 - stdout: {push_result.stdout}")
                 return False
             
-            logger.info(f"커밋 및 푸시 성공: {branch_name}")
-            return True
+            # 푸시 후 원격 브랜치 확인 (인증 정보 포함 URL 사용)
+            remote_branch_result = subprocess.run(
+                ["git", "ls-remote", "--heads", auth_url, branch_name],
+                capture_output=True,
+                text=True,
+                cwd=os.getcwd()
+            )
+            
+            if remote_branch_result.returncode == 0 and remote_branch_result.stdout.strip():
+                logger.info(f"원격 브랜치 생성 확인됨: {branch_name}")
+                logger.info(f"커밋 및 푸시 성공: {branch_name}")
+                return True
+            else:
+                logger.error(f"원격 브랜치 생성 확인 실패: {branch_name}")
+                logger.error(f"ls-remote 결과: {remote_branch_result.stdout}")
+                return False
             
         except Exception as e:
             logger.error(f"커밋 과정 중 오류: {e}")
