@@ -95,7 +95,7 @@ class K8sClusterManager:
 set timeout 60
 
 # SSH 접속
-spawn SshTool [lindex $argv 0]@[lindex $argv 1]
+spawn ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null [lindex $argv 0]@[lindex $argv 1]
 
 # 로그인 프롬프트 대기 및 에러 처리
 expect {{
@@ -169,54 +169,22 @@ expect eof
 
     @classmethod
     def execute_ssh_command(cls, cluster_name: str, kubectl_command: str) -> dict:
-        """SSH를 통한 클러스터 명령어 실행 (시뮬레이션)"""
+        """SSH를 통한 클러스터 명령어 실행"""
         cluster_number = cls.get_cluster_number(cluster_name)
+        
+        # 환경변수에서 SSH 설정 읽기
+        ssh_host = os.getenv('SSH_HOST', '172.10.40.173')
+        ssh_user = os.getenv('SSH_USER', 'dev')
+        ssh_password = os.getenv('SSH_PASSWORD', 'okestro2018')
 
-        # SSH 명령어 구성
-        ssh_command = [
-            "SshTool", "-o", "StrictHostKeyChecking=no",
-            "-o", "UserKnownHostsFile=/dev/null",
-            "satc@10.251.0.21",
-            f"echo '{cluster_number}' | sc && {kubectl_command}"
-        ]
-
-        try:
-            # SSH 명령어 실행
-            result = subprocess.run(
-                ssh_command,
-                capture_output=True,
-                text=True,
-                timeout=30
-            )
-
-            return {
-                "success": True,
-                "cluster_number": cluster_number,
-                "command": " ".join(ssh_command),
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-                "return_code": result.returncode
-            }
-
-        except subprocess.TimeoutExpired:
-            return {
-                "success": False,
-                "error": "SSH 명령어 실행 시간 초과 (30초)",
-                "cluster_number": cluster_number
-            }
-        except subprocess.CalledProcessError as e:
-            return {
-                "success": False,
-                "error": f"SSH 명령어 실행 실패: {e}",
-                "cluster_number": cluster_number,
-                "return_code": e.returncode
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": f"예상치 못한 오류: {e}",
-                "cluster_number": cluster_number
-            }
+        # expect 스크립트와 동일한 방식으로 처리하기 위해 
+        # execute_ssh_command_full 메서드 사용
+        manager = K8sClusterManager()
+        manager.ssh_host = ssh_host
+        manager.ssh_user = ssh_user  
+        manager.ssh_password = ssh_password
+        
+        return manager.execute_ssh_command_full(cluster_name, kubectl_command)
 
     def execute_ssh_command_full(self, cluster_name: str, kubectl_command: str) -> Dict[str, Any]:
         """SSH를 통한 kubectl 명령어 실행 (전체 기능)"""
