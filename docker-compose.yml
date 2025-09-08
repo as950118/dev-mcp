@@ -13,9 +13,14 @@ services:
       - FIGMA_API_TOKEN=${FIGMA_API_TOKEN:-}
       - FIGMA_FILE_KEY=${FIGMA_FILE_KEY:-}
       - FIGMA_FILE_URL=${FIGMA_FILE_URL:-}
+      - SSH_HOST=172.10.40.173
+      - SSH_USER=dev
+      - SSH_PASSWORD=okestro2018
     volumes:
       # 개발 시 코드 변경사항 실시간 반영을 위한 볼륨 마운트 (선택사항)
       - ./docs:/app/docs:ro
+      # SSH 키 공유 (선택사항 - SSH 키 기반 인증 사용 시)
+      # - ~/.ssh:/root/.ssh:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; s=socket.socket(); s.settimeout(1); s.connect(('localhost', 5555)); s.close()"]

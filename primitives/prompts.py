@@ -169,16 +169,30 @@ expect eof
 
     @classmethod
     def execute_ssh_command(cls, cluster_name: str, kubectl_command: str) -> dict:
-        """SSH를 통한 클러스터 명령어 실행 (시뮬레이션)"""
+        """SSH를 통한 클러스터 명령어 실행"""
         cluster_number = cls.get_cluster_number(cluster_name)
+        
+        # 환경변수에서 SSH 설정 읽기
+        ssh_host = os.getenv('SSH_HOST', '172.10.40.173')
+        ssh_user = os.getenv('SSH_USER', 'dev')
+        ssh_password = os.getenv('SSH_PASSWORD', 'okestro2018')
 
-        # SSH 명령어 구성
+        # SSH 명령어 구성 (sshpass 사용)
         ssh_command = [
-            "SshTool", "-o", "StrictHostKeyChecking=no",
+            "sshpass", f"-p{ssh_password}",
+            "ssh", "-o", "StrictHostKeyChecking=no",
             "-o", "UserKnownHostsFile=/dev/null",
-            "satc@10.251.0.21",
+            f"{ssh_user}@{ssh_host}",
             f"echo '{cluster_number}' | sc && {kubectl_command}"
         ]
+
+        # SSH 설정 검증
+        if not ssh_password:
+            return {
+                "success": False,
+                "error": "SSH_PASSWORD 환경변수가 설정되지 않았습니다.",
+                "cluster_number": cluster_number
+            }
 
         try:
             # SSH 명령어 실행
@@ -190,12 +204,14 @@ expect eof
             )
 
             return {
-                "success": True,
+                "success": result.returncode == 0,
                 "cluster_number": cluster_number,
-                "command": " ".join(ssh_command),
+                "command": " ".join([cmd if 'password' not in cmd else '[HIDDEN]' for cmd in ssh_command]),
                 "stdout": result.stdout,
                 "stderr": result.stderr,
-                "return_code": result.returncode
+                "return_code": result.returncode,
+                "ssh_host": ssh_host,
+                "ssh_user": ssh_user
             }
 
         except subprocess.TimeoutExpired:
