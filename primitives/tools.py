@@ -15,10 +15,12 @@ from .prompts import K8sClusterManager
 from .responses import ToolResponses, PromptTemplates, TestFrameworks
 from .models import PodInfo, LogAnalyzer, AnalysisResult
 from .analysis_utils import (
-    generate_recommendation, 
-    get_priority_level, 
+    generate_recommendation,
+    get_priority_level,
     get_next_actions
 )
+from .openapi_generators import generate_go_openapi, generate_java_openapi
+from .profiler import profile_go_performance
 
 logger = logging.getLogger("FastMCPServer")
 progress = {}
@@ -30,7 +32,7 @@ def setup_tools(mcp):
     # =================================================================
     # 프로젝트 메타데이터 관리 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def get_project_language(
             project_root: str,
@@ -104,7 +106,7 @@ def setup_tools(mcp):
     # =================================================================
     # 개발 명세서 및 문서 조회 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def query_functional_specification(
             user_input: str,
@@ -119,9 +121,9 @@ def setup_tools(mcp):
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
-        
+
         logger.info(f"개발 명세서 조회 - 언어: {language}")
-        
+
         # 기능 명세서 검색 (FunctionalSpecification 디렉토리에서)
 
         try:
@@ -150,7 +152,7 @@ def setup_tools(mcp):
                 return ToolResponses.functional_specification_not_found(
                     language, user_input, session_id
                 )
-                
+
         except Exception as e:
             logger.error(f"명세서 조회 중 오류: {e}")
             return ToolResponses.functional_specification_error(
@@ -160,7 +162,7 @@ def setup_tools(mcp):
     # =================================================================
     # Figma 디자인 조회 도구들 (TypeScript 전용)
     # =================================================================
-    
+
     @mcp.tool()
     def query_figma_design(
             project_info: str,
@@ -177,38 +179,38 @@ def setup_tools(mcp):
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
-        
+
         logger.info(f"Figma 디자인 조회 요청 - 프로젝트: {project_info}")
-        
+
         # Figma URL 또는 파일 키 결정
         target_url = figma_url or FIGMA_CONFIG.get("file_url")
         file_key = None
-        
+
         if target_url:
             file_key = figma_client.extract_file_key_from_url(target_url)
         elif FIGMA_CONFIG.get("file_key"):
             file_key = FIGMA_CONFIG["file_key"]
-        
+
         # Figma API 연결 테스트
         if not figma_client.test_connection():
             return ToolResponses.figma_connection_error(
                 language, project_info, session_id
             )
-        
+
         if not file_key:
             return ToolResponses.figma_file_missing(
                 language, project_info, session_id
             )
-        
+
         # 실제 Figma 디자인 정보 조회
         try:
             design_info = figma_client.get_comprehensive_design_info(file_key)
-            
+
             if design_info.get("error"):
                 return ToolResponses.figma_api_error(
                     language, project_info, design_info["error"], session_id
                 )
-            
+
             # 개발에 유용한 정보 추출
             extracted_info = {
                 "file_name": design_info["file_info"].get("name", ""),
@@ -219,10 +221,10 @@ def setup_tools(mcp):
                 "colors_count": len(design_info.get("design_tokens", {}).get("colors", {})),
                 "typography_count": len(design_info.get("design_tokens", {}).get("typography", {}))
             }
-            
+
             # TypeScript 개발을 위한 구체적인 가이드라인 생성
             development_guidelines = []
-            
+
             # 컴포넌트 기반 가이드라인
             components = design_info.get("design_tokens", {}).get("components", [])
             if components:
@@ -231,24 +233,24 @@ def setup_tools(mcp):
                     development_guidelines.append(f"  - {comp.get('name', 'Unknown')}")
                 if len(components) > 3:
                     development_guidelines.append(f"  - ... 외 {len(components) - 3}개")
-            
+
             # 색상 시스템 가이드라인
             colors = design_info.get("design_tokens", {}).get("colors", {})
             if colors:
                 development_guidelines.append(f"🎨 **색상 시스템**: {len(colors)}개의 색상 토큰 확인됨")
                 development_guidelines.append("  - CSS 변수 또는 TypeScript 상수로 정의 권장")
-            
+
             # 타이포그래피 가이드라인
             typography = design_info.get("design_tokens", {}).get("typography", {})
             if typography:
                 development_guidelines.append(f"📝 **타이포그래피**: {len(typography)}개의 텍스트 스타일 확인됨")
                 development_guidelines.append("  - styled-components 또는 CSS-in-JS로 구현 권장")
-            
+
             return ToolResponses.figma_data_retrieved(
-                language, project_info, extracted_info, 
+                language, project_info, extracted_info,
                 design_info.get("design_tokens", {}), development_guidelines, session_id
             )
-            
+
         except Exception as e:
             logger.error(f"Figma 디자인 조회 중 오류: {e}")
             return ToolResponses.figma_processing_error(
@@ -258,7 +260,7 @@ def setup_tools(mcp):
     # =================================================================
     # 개발 요청 및 코드 생성 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def request_cursor_development(
             standards_docs: Dict,
@@ -277,9 +279,9 @@ def setup_tools(mcp):
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
-        
+
         logger.info(f"Cursor 개발 요청 생성 - 언어: {language}")
-        
+
         # 개발 요청 메시지 생성
         development_request = {
             "language": language,
@@ -288,12 +290,12 @@ def setup_tools(mcp):
             "standards_applied": [],
             "requirements_summary": user_requirements
         }
-        
+
         # 언어별 표준 문서 적용
         if standards_docs and "documents" in standards_docs:
             for doc in standards_docs["documents"]:
                 development_request["standards_applied"].append(doc.get("title", doc.get("filename", "")))
-        
+
         # TypeScript의 경우 Figma 정보 포함
         if language == "TypeScript" and figma_info:
             development_request["figma_requirements"] = figma_info
@@ -304,7 +306,7 @@ def setup_tools(mcp):
             development_request["development_prompt"] = PromptTemplates.get_development_prompt(
                 language, user_requirements, development_request["standards_applied"], include_figma=False
             )
-        
+
         return ToolResponses.development_request_ready(
             language, development_request["development_prompt"], development_request, session_id
         )
@@ -312,7 +314,7 @@ def setup_tools(mcp):
     # =================================================================
     # 테스트 및 검증 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def execute_test_verification(
             language: str,
@@ -327,15 +329,15 @@ def setup_tools(mcp):
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
-        
+
         logger.info(f"테스트 코드 작성 및 검증 - 언어: {language}")
-        
+
         # 언어별 테스트 프레임워크 및 가이드라인
         test_frameworks = TestFrameworks.get_frameworks()
         framework_info = test_frameworks.get(language, {})
-        
+
         test_prompt = PromptTemplates.get_test_prompt(language, framework_info)
-        
+
         return ToolResponses.test_verification_ready(
             language, framework_info, test_prompt, session_id
         )
@@ -343,7 +345,7 @@ def setup_tools(mcp):
     # =================================================================
     # PR 템플릿 생성 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def generate_pr_template(
             language: str,
@@ -360,9 +362,9 @@ def setup_tools(mcp):
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
-        
+
         logger.info(f"PR 템플릿 생성 - 언어: {language}")
-        
+
         # 언어별 PR 템플릿 생성
         pr_template = PromptTemplates.get_pr_template(
             language, development_summary, test_results
@@ -375,7 +377,7 @@ def setup_tools(mcp):
     # =================================================================
     # Kubernetes 클러스터 관리 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def run_sc_and_get_pods(cluster_name: str = "oke-dev-cluster", namespace: str = "argo") -> Dict[str, Any]:
         """
@@ -446,7 +448,7 @@ def setup_tools(mcp):
     # =================================================================
     # Pod 로그 조회 및 분석 도구들
     # =================================================================
-    
+
     @mcp.tool()
     def get_pod_logs(cluster_name: str = "oke-dev-cluster", namespace: str = "argo", pod_name: Optional[str] = None,
                      tail_lines: int = 100) -> Dict[str, Any]:
@@ -578,8 +580,8 @@ def setup_tools(mcp):
             # 전체 요약 (all 타입인 경우)
             if analysis_type == "all":
                 analysis_result.generate_overall_summary(
-                    generate_recommendation, 
-                    get_priority_level, 
+                    generate_recommendation,
+                    get_priority_level,
                     get_next_actions
                 )
 
@@ -590,3 +592,233 @@ def setup_tools(mcp):
                 error=f"로그 분석 중 오류 발생: {str(e)}",
                 error_type=type(e).__name__
             ).to_dict()
+
+    # =================================================================
+    # OpenAPI 문서 생성 도구들
+    # =================================================================
+    @mcp.tool()
+    def generate_go_openapi_docs(
+            project_path: str,
+            output_format: str = "yaml",
+            framework: str = "gin",
+            include_examples: bool = True,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Go 프로젝트에서 OpenAPI/Swagger 문서 자동 생성
+
+        Args:
+            project_path: Go 프로젝트 루트 경로
+            output_format: 출력 형식 ("yaml" 또는 "json")
+            framework: Go 웹 프레임워크 ("gin", "echo", "fiber", "chi", "mux")
+            include_examples: 예시 값 포함 여부
+            ctx: MCP 실행 컨텍스트
+
+        Returns:
+            생성된 OpenAPI 문서와 통계 정보
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+
+        logger.info(f"Go OpenAPI 문서 생성 요청 - 프로젝트: {project_path}, 프레임워크: {framework}")
+
+        try:
+            # openapi_generators.py의 함수 호출
+            result = generate_go_openapi(
+                project_path=project_path,
+                output_format=output_format,
+                framework=framework,
+                include_examples=include_examples
+            )
+
+            # 세션 ID 추가
+            result["session_id"] = session_id
+
+            # 성공 시 추가 정보
+            if result["status"] == "success":
+                result["cursor_instructions"] = [
+                    "🔧 생성된 OpenAPI 문서를 프로젝트에 저장하세요:",
+                    f"  - docs/openapi.{output_format} 파일로 저장",
+                    "📚 Swagger UI로 문서 확인:",
+                    "  - https://editor.swagger.io/ 에서 확인 가능",
+                    "🚀 Go 프로젝트에 통합:",
+                    "  - swaggo/files, swaggo/gin-swagger 패키지 사용",
+                    "  - 핸들러에 swagger 어노테이션 추가 권장"
+                ]
+
+                result["next_actions"] = [
+                    "API 문서를 팀과 공유",
+                    "Postman Collection 생성 고려",
+                    "CI/CD에 문서 자동 업데이트 추가"
+                ]
+
+            return result
+
+        except Exception as e:
+            logger.error(f"Go OpenAPI 문서 생성 실패: {e}")
+            return {
+                "status": "error",
+                "language": "Go",
+                "project_path": project_path,
+                "session_id": session_id,
+                "error": str(e),
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "프로젝트 경로가 올바른지 확인",
+                    "Go 소스 코드가 존재하는지 확인",
+                    "파일 읽기 권한이 있는지 확인",
+                    f"지원하는 프레임워크: gin, echo, fiber, chi, mux (현재: {framework})"
+                ]
+            }
+
+    @mcp.tool()
+    def generate_java_openapi_docs(
+            project_path: str,
+            output_format: str = "yaml",
+            framework: str = "spring",
+            include_examples: bool = True,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Java/Spring 프로젝트에서 OpenAPI/Swagger 문서 자동 생성
+
+        Args:
+            project_path: Java 프로젝트 루트 경로 (src/main/java 포함된 경로)
+            output_format: 출력 형식 ("yaml" 또는 "json")
+            framework: Java 웹 프레임워크 ("spring", "spring-boot")
+            include_examples: 예시 값 포함 여부
+            ctx: MCP 실행 컨텍스트
+
+        Returns:
+            생성된 OpenAPI 문서와 통계 정보
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+
+        logger.info(f"Java OpenAPI 문서 생성 요청 - 프로젝트: {project_path}, 프레임워크: {framework}")
+
+        try:
+            # openapi_generators.py의 함수 호출
+            result = generate_java_openapi(
+                project_path=project_path,
+                output_format=output_format,
+                framework=framework,
+                include_examples=include_examples
+            )
+
+            # 세션 ID 추가
+            result["session_id"] = session_id
+
+            # 성공 시 추가 정보
+            if result["status"] == "success":
+                result["cursor_instructions"] = [
+                    "🔧 생성된 OpenAPI 문서를 프로젝트에 저장하세요:",
+                    f"  - src/main/resources/static/openapi.{output_format} 파일로 저장",
+                    "📚 Swagger UI 통합:",
+                    "  - springdoc-openapi-ui 의존성 추가",
+                    "  - http://localhost:8080/swagger-ui.html 에서 확인",
+                    "🚀 Spring Boot 프로젝트 설정:",
+                    "  - @OpenAPIDefinition 어노테이션 추가",
+                    "  - @Operation, @ApiResponse 어노테이션으로 상세 정보 추가"
+                ]
+
+                result["maven_dependency"] = {
+                    "groupId": "org.springdoc",
+                    "artifactId": "springdoc-openapi-ui",
+                    "version": "1.7.0"
+                }
+
+                result["gradle_dependency"] = "implementation 'org.springdoc:springdoc-openapi-ui:1.7.0'"
+
+                result["next_actions"] = [
+                    "API 문서를 팀과 공유",
+                    "컨트롤러에 상세 어노테이션 추가",
+                    "API 테스트 케이스 작성"
+                ]
+
+            return result
+
+        except Exception as e:
+            logger.error(f"Java OpenAPI 문서 생성 실패: {e}")
+            return {
+                "status": "error",
+                "language": "Java",
+                "project_path": project_path,
+                "session_id": session_id,
+                "error": str(e),
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "프로젝트 경로가 올바른지 확인 (src/main/java 포함)",
+                    "Java 소스 코드가 존재하는지 확인",
+                    "파일 읽기 권한이 있는지 확인",
+                    "@RestController 어노테이션이 있는 클래스 확인",
+                    f"지원하는 프레임워크: spring, spring-boot (현재: {framework})"
+                ]
+            }
+
+    @mcp.tool()
+    def analyze_go_performance(
+            project_path: str,
+            profile_type: str = "cpu",
+            duration: int = 30,
+            binary_path: str = "",
+            endpoint: str = "",
+            load_test: bool = False,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Go 애플리케이션 성능 프로파일링 및 분석
+
+        Args:
+            project_path: Go 프로젝트 루트 경로
+            profile_type: 프로파일 타입 ("cpu", "mem", "goroutine", "block", "mutex")
+            duration: 프로파일링 지속 시간 (초, 기본값: 30)
+            binary_path: 실행 파일 경로 (없으면 자동 빌드)
+            endpoint: HTTP 엔드포인트 (웹 서버 부하 테스트용)
+            load_test: 부하 테스트 동시 실행 여부
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+
+        logger.info(f"Go 성능 분석 시작 - 프로젝트: {project_path}, 타입: {profile_type}")
+
+        try:
+            result = profile_go_performance(
+                project_path=project_path,
+                profile_type=profile_type,
+                duration=duration,
+                binary_path=binary_path,
+                endpoint=endpoint,
+                load_test=load_test
+            )
+
+            result["session_id"] = session_id
+
+            if result["status"] == "success":
+                result["usage_guide"] = [
+                    f"🔬 {profile_type.upper()} 프로파일링 완료!",
+                    f"📁 프로파일 파일: {result['profile_file']}",
+                    "🔧 go tool pprof로 상세 분석 가능",
+                    "📊 웹 UI: go tool pprof -http=:8080 profile_file"
+                ]
+
+                result["next_steps"] = [
+                    "성능 병목 지점 확인",
+                    "권장사항 적용하여 코드 최적화",
+                    "최적화 후 재측정으로 개선 효과 확인"
+                ]
+
+            return result
+
+        except Exception as e:
+            logger.error(f"Go 성능 분석 실패: {e}")
+            return {
+                "status": "error",
+                "project_path": project_path,
+                "session_id": session_id,
+                "error": str(e),
+                "troubleshooting": [
+                    "Go 프로젝트 경로 확인",
+                    "go 명령어 사용 가능 여부 확인",
+                    "프로젝트가 빌드 가능한지 확인",
+                    "pprof 패키지 import 여부 확인 (웹 서버인 경우)"
+                ]
+            }
