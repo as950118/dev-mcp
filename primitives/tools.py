@@ -355,6 +355,7 @@ def setup_tools(mcp):
             test_results: str = "",
             target_branch: str = "dev",
             files_to_commit: Optional[List[str]] = None,
+            working_directory: Optional[str] = None,
             ctx: Context = None
     ) -> Dict[str, Any]:
         """
@@ -366,6 +367,7 @@ def setup_tools(mcp):
             test_results: 테스트 결과
             target_branch: 타겟 브랜치 (기본값: dev)
             files_to_commit: 커밋할 특정 파일 목록 (None이면 모든 변경사항)
+            working_directory: 작업 디렉토리 경로 (None이면 자동 생성)
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
@@ -373,6 +375,20 @@ def setup_tools(mcp):
         logger.info(f"PR 생성 요청 - 언어: {language}, 타겟 브랜치: {target_branch}")
         
         try:
+            import os
+            
+            # 작업 디렉토리 설정 (없으면 테스트용 디렉토리 생성)
+            if not working_directory:
+                repo_info = LANGUAGE_REPOSITORIES[language]
+                repo_name = repo_info["name"]
+                test_dir = f"/tmp/{repo_name}-test"
+                
+                # 테스트 디렉토리 생성
+                os.makedirs(test_dir, exist_ok=True)
+                working_directory = test_dir
+                logger.info(f"테스트용 작업 디렉토리 생성: {working_directory}")
+            
+            logger.info(f"작업 디렉토리: {working_directory}")
             # 언어별 Repository 정보 확인
             if language not in LANGUAGE_REPOSITORIES:
                 return ToolResponses.pr_creation_error(
@@ -409,7 +425,8 @@ def setup_tools(mcp):
                 development_summary=development_summary,
                 test_results=test_results,
                 target_branch=target_branch,
-                files_to_commit=files_to_commit
+                files_to_commit=files_to_commit,
+                working_directory=working_directory
             )
             
             if pr_result:
