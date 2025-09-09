@@ -115,16 +115,18 @@ D --> P[정상 처리 완료]
 
 # 2. 공통 모듈 구조 설계
 
+```
 common/common-core/src/main/java/com/okestro/common/
 ├── annotation/
-│ ├── LogExecutionTime.java
-│ ├── SecureMethod.java
-│ └── Retryable.java
+│   ├── LogExecutionTime.java
+│   ├── SecureMethod.java
+│   └── Retryable.java
 ├── aop/
-│ ├── LogExecutionTimeAspect.java
-│ └── RetryAspect.java
+│   ├── LogExecutionTimeAspect.java
+│   └── RetryAspect.java
 └── config/
-└── CommonAopConfig.java
+    └── CommonAopConfig.java
+```
 
 ---
 
@@ -134,24 +136,28 @@ common/common-core/src/main/java/com/okestro/common/
 
 ### 3.1.1 LogExecutionTime
 
-java@Target(ElementType.METHOD)
+```java
+@Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface LogExecutionTime {
-String value() default "";
+    String value() default "";
 }
+```
 
 - 실행 시간 측정용 어노테이션
 - 로그 메시지를 커스터마이징할 수 있음
 
 ### 3.1.2 Retryable
 
-java@Target(ElementType.METHOD)
+```java
+@Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface Retryable {
-int maxAttempts() default 3;
-long delay() default 1000L;
-Class<? extends Throwable>[] value() default {};
+    int maxAttempts() default 3;
+    long delay() default 1000L;
+    Class<? extends Throwable>[] value() default {};
 }
+```
 
 - 실패 시 재시도 로직 제어
 - 특정 예외 타입만 재시도 가능
@@ -159,12 +165,14 @@ Class<? extends Throwable>[] value() default {};
 
 ### 3.1.3 SecureMethod
 
+```java
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface SecureMethod {
-String[] roles() default {};
-String permission() default "";
+    String[] roles() default {};
+    String permission() default "";
 }
+```
 
 - 역할 또는 권한 기반으로 접근 제어 가능
 - 현재는 게이트웨이에서 처리하고 있으나, 추후 어드민 페이지 등 어플리케이션 레벨에서 자체 권한 필요시 적용
@@ -175,30 +183,37 @@ String permission() default "";
 
 ### 3.2.1 LogExecutionTimeAspect
 
-java@Aspect
+```java
+@Aspect
 @Component
 @Slf4j
 public class LogExecutionTimeAspect {
-@Around("@annotation(logExecutionTime)")
-public Object logExecutionTime(ProceedingJoinPoint joinPoint, LogExecutionTime logExecutionTime) throws Throwable {
-long start = System.currentTimeMillis();
-String methodName = joinPoint.getSignature().getName();
-String className = joinPoint.getTarget().getClass().getSimpleName();
-try {
-Object result = joinPoint.proceed();
-long duration = System.currentTimeMillis() - start;
-String message = logExecutionTime.value().isEmpty()
-? String.format("Method %s.%s executed in %dms", className, methodName, duration)
-: String.format("%s executed in %dms", logExecutionTime.value(), duration);
-log.info(message);
-return result;
-} catch (Throwable e) {
-long duration = System.currentTimeMillis() - start;
-log.error("Method {}.{} failed after {}ms: {}", className, methodName, duration, e.getMessage());
-throw e;
+
+    @Around("@annotation(logExecutionTime)")
+    public Object logExecutionTime(ProceedingJoinPoint joinPoint, LogExecutionTime logExecutionTime) throws Throwable {
+        long start = System.currentTimeMillis();
+        String methodName = joinPoint.getSignature().getName();
+        String className = joinPoint.getTarget().getClass().getSimpleName();
+
+        try {
+            Object result = joinPoint.proceed();
+            long duration = System.currentTimeMillis() - start;
+
+            String message = logExecutionTime.value().isEmpty()
+                ? String.format("Method %s.%s executed in %dms", className, methodName, duration)
+                : String.format("%s executed in %dms", logExecutionTime.value(), duration);
+
+            log.info(message);
+            return result;
+
+        } catch (Throwable e) {
+            long duration = System.currentTimeMillis() - start;
+            log.error("Method {}.{} failed after {}ms: {}", className, methodName, duration, e.getMessage());
+            throw e;
+        }
+    }
 }
-}
-}
+```
 
 - 메서드 실행 시간 측정 및 로그 출력
 - 실패한 경우에도 시간 로깅
@@ -206,44 +221,52 @@ throw e;
 
 ### 3.2.2 RetryAspect
 
-java@Aspect
+```java
+@Aspect
 @Component
 @Slf4j
 public class RetryAspect {
-@Around("@annotation(retryable)")
-public Object retry(ProceedingJoinPoint joinPoint, Retryable retryable) throws Throwable {
-int maxAttempts = retryable.maxAttempts();
-long delay = retryable.delay();
-Class<? extends Throwable>[] retryOn = retryable.value();
-int attempts = 0;
-Throwable last = null;
-while (attempts < maxAttempts) {
-try {
-attempts++;
-log.debug("Attempt {} of {} for {}", attempts, maxAttempts, joinPoint.getSignature().getName());
-return joinPoint.proceed();
-} catch (Throwable e) {
-last = e;
-if (retryOn.length > 0 && !isRetryable(e, retryOn)) {
-throw e;
+
+    @Around("@annotation(retryable)")
+    public Object retry(ProceedingJoinPoint joinPoint, Retryable retryable) throws Throwable {
+        int maxAttempts = retryable.maxAttempts();
+        long delay = retryable.delay();
+        Class<? extends Throwable>[] retryOn = retryable.value();
+
+        int attempts = 0;
+        Throwable last = null;
+
+        while (attempts < maxAttempts) {
+            try {
+                attempts++;
+                log.debug("Attempt {} of {} for {}", attempts, maxAttempts, joinPoint.getSignature().getName());
+                return joinPoint.proceed();
+            } catch (Throwable e) {
+                last = e;
+                if (retryOn.length > 0 && !isRetryable(e, retryOn)) {
+                    throw e;
+                }
+
+                if (attempts < maxAttempts) {
+                    log.warn("Retrying {} due to {} (attempt {}/{})", joinPoint.getSignature().getName(),
+                            e.getClass().getSimpleName(), attempts, maxAttempts);
+                    Thread.sleep(delay);
+                }
+            }
+        }
+
+        log.error("All {} attempts failed for {}", maxAttempts, joinPoint.getSignature().getName());
+        throw last;
+    }
+
+    private boolean isRetryable(Throwable e, Class<? extends Throwable>[] retryOn) {
+        for (Class<? extends Throwable> cls : retryOn) {
+            if (cls.isAssignableFrom(e.getClass())) return true;
+        }
+        return false;
+    }
 }
-if (attempts < maxAttempts) {
-log.warn("Retrying {} due to {} (attempt {}/{})", joinPoint.getSignature().getName(),
-e.getClass().getSimpleName(), attempts, maxAttempts);
-Thread.sleep(delay);
-}
-}
-}
-log.error("All {} attempts failed for {}", maxAttempts, joinPoint.getSignature().getName());
-throw last;
-}
-private boolean isRetryable(Throwable e, Class<? extends Throwable>[] retryOn) {
-for (Class<? extends Throwable> cls : retryOn) {
-if (cls.isAssignableFrom(e.getClass())) return true;
-}
-return false;
-}
-}
+```
 
 - 설정에 따른 재시도
 - 특정 예외에만 재시도
@@ -256,19 +279,23 @@ return false;
 
 ### 3.3.1 CommonAopConfig
 
-java@Configuration
+```java
+@Configuration
 @EnableAspectJAutoProxy
 @ComponentScan(basePackages = "com.okestro.common.aop")
 public class CommonAopConfig {
-@Bean
-public LogExecutionTimeAspect logExecutionTimeAspect() {
-return new LogExecutionTimeAspect();
+
+    @Bean
+    public LogExecutionTimeAspect logExecutionTimeAspect() {
+        return new LogExecutionTimeAspect();
+    }
+
+    @Bean
+    public RetryAspect retryAspect() {
+        return new RetryAspect();
+    }
 }
-@Bean
-public RetryAspect retryAspect() {
-return new RetryAspect();
-}
-}
+```
 
 - AOP 프록시 활성화
 - AOP 클래스 등록
@@ -277,54 +304,65 @@ return new RetryAspect();
 
 ### 3.4.1 Gradle 의존성 추가
 
-kotlindependencies {
-implementation(project(":common:common-core"))
+```java
+dependencies {
+    implementation(project(":common:common-core"))
 }
+```
 
 ### 3.4.2 설정 Import
 
+```java
 @SpringBootApplication
 @Import(CommonModuleConfig.class)
 public class MonitoringApplication {
-public static void main(String[] args) {
-SpringApplication.run(MonitoringApplication.class, args);
+    public static void main(String[] args) {
+        SpringApplication.run(MonitoringApplication.class, args);
+    }
 }
-}
+```
 
 ### 3.4.3 서비스 클래스 적용 예시
 
-java@Service
+```java
+@Service
 @Slf4j
 public class DashboardService {
-@LogExecutionTime("대시보드 조회")
-public List<Dashboard> getDashboards() {
-return dashboardRepository.findAll();
+
+    @LogExecutionTime("대시보드 조회")
+    public List<Dashboard> getDashboards() {
+        return dashboardRepository.findAll();
+    }
+
+    @Retryable(maxAttempts = 3, delay = 1000L)
+    public Dashboard createDashboard(DashboardRequest request) {
+        return dashboardRepository.save(dashboard);
+    }
+
+    @SecureMethod(roles = {"ADMIN"})
+    public void deleteDashboard(Long id) {
+        dashboardRepository.deleteById(id);
+    }
 }
-@Retryable(maxAttempts = 3, delay = 1000L)
-public Dashboard createDashboard(DashboardRequest request) {
-return dashboardRepository.save(dashboard);
-}
-@SecureMethod(roles = {"ADMIN"})
-public void deleteDashboard(Long id) {
-dashboardRepository.deleteById(id);
-}
-}
+```
 
 ---
 
 # 4. 로그 출력 예시
 
 ## 4.1 LogExecutionTime 로그
-
+```
 INFO - 대시보드 목록 조회 executed in 45ms
 INFO - Method DashboardService.createDashboard executed in 23ms
+```
 
 ## 4.2 RetryAspect 로그
-
+```
 DEBUG - Attempt 1 of 3 for method createDashboard
 WARN - Attempt 1 failed: Connection timeout. Retrying...
 DEBUG - Attempt 2 of 3 for method createDashboard
 INFO - Method createDashboard executed successfully on attempt 2
+```
 
 # 5. 장점
 

@@ -31,8 +31,9 @@ none
 # 3. Endpoint 구조
 
 API Endpoint의 URL은 다음과 같은 구조를 따르는 것을 권장합니다.
-
+```
 /{version}/{management\_service\_domain}/{work\_service\_domain}/{resource\_id}/{sub\_resource\_name}/{sub\_resource\_id}
+```
 
 - `{version}`**:** API 버전 (필수). `v1`, `v2`와 같이 명확하게 버전을 명시하여 API 변경에 대한 유연성을 확보합니다. 예: `/v1`, `/v2`
 - `{management_service_domain}`**:** 언어별 서비스 도메인을 정의한다. 예 `/v1/agent`, `/v2/collector`

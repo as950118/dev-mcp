@@ -42,40 +42,42 @@ none
 
 ## 1-3. 물리적 구조
 
-okestro-cmp-java/ # 루트 프로젝트
+```
+okestro-cmp-java/                      # 루트 프로젝트
 │
-├── 📁 infrastructure/ # 인프라스트럭처 계층
-│ ├── 📁 database/ # 데이터베이스 관련
-│ │ ├── 📁 database-core/ # 데이터베이스 핵심 기능
-│ │ ├── 📁 iam-mariadb-jpa-starter/ # IAM MariaDB JPA 스타터
-│ │ └── 📁 maestro-mariadb-jpa-starter/# maestro MariaDB JPA 스타터
-│ │
-│ ├── 📁 external/ # 외부 시스템 연동
-│ │ └── (외부 API, 서드파티 연동)
-│ │
-│ └── 📁 messaging/ # 메시징 시스템
-│ └── (Kafka, RabbitMQ 등)
+├── 📁 infrastructure/                     # 인프라스트럭처 계층
+│   ├── 📁 database/                       # 데이터베이스 관련
+│   │   ├── 📁 database-core/              # 데이터베이스 핵심 기능
+│   │   ├── 📁 iam-mariadb-jpa-starter/    # IAM MariaDB JPA 스타터
+│   │   └── 📁 maestro-mariadb-jpa-starter/# maestro MariaDB JPA 스타터
+│   │
+│   ├── 📁 external/                       # 외부 시스템 연동
+│   │   └── (외부 API, 서드파티 연동)
+│   │
+│   └── 📁 messaging/                      # 메시징 시스템
+│       └── (Kafka, RabbitMQ 등)
 │
-├── 📁 governance/ # 거버넌스 계층
-│ ├── 📁 user/ # 사용자 관리
-│ └── 📁 notification/ # 알림 관리
-├── 📁 inventory(cloud)/ # 클라우드 계층
-│ ├── 📁 aws/ # AWS 클라우드 관리
-│ │ └── (AWS 리소스 관리 모듈)
-│ └── 📁 ncp/ # NCP 클라우드 관리
-│ └── (NCP 리소스 관리 모듈)
-├── 📁 common/ # 공통 모듈
-│ ├── 📁 common-core/ # 핵심 공통 기능
-│ └── 📁 common-security/ # 웹 공통 기능
+├── 📁 governance/                     # 거버넌스 계층
+│   ├── 📁 user/                       # 사용자 관리
+│   └── 📁 notification/               # 알림 관리
+├── 📁 inventory(cloud)/               # 클라우드 계층
+│   ├── 📁 aws/                        # AWS 클라우드 관리
+│   │   └── (AWS 리소스 관리 모듈)
+│   └── 📁 ncp/                        # NCP 클라우드 관리
+│       └── (NCP 리소스 관리 모듈)
+├── 📁 common/                         # 공통 모듈
+│   ├── 📁 common-core/                # 핵심 공통 기능
+│   └── 📁 common-security/            # 웹 공통 기능
 │
-└── 📁 src/ # 메인 애플리케이션 - Application Layer
-└── main/
-├── java/
-│ └── com.okestro/
-│ ├── config/ # 애플리케이션 설정
-│ └── OkestroApplication.java
-└── resources/
-└── application.yml # 애플리케이션 설정
+└── 📁 src/                           # 메인 애플리케이션 - Application Layer
+    └──  main/
+        ├── java/
+        │   └── com.okestro/
+        │       ├── config/         # 애플리케이션 설정
+        │       └── OkestroApplication.java
+        └── resources/
+            └── application.yml        # 애플리케이션 설정
+```
 
 **루트 프로젝트 기준 하위 모듈**
 
@@ -93,11 +95,13 @@ okestro-cmp-java/ # 루트 프로젝트
 
 ## 2-1. 모듈 계층 정의
 
+```java
 okestro-cmp-java
 ├── 상위 도메인 (governance, infrastructure, common)
-│ └── 하위 도메인 (user, notification, ncp, aws)
-│ └── 세부 도메인 (ncp-storage, ncp-network)
+│   └── 하위 도메인 (user, notification, ncp, aws)
+│       └── 세부 도메인 (ncp-storage, ncp-network)
 └──────────────────────────────────────────────
+```
 
 | **계층** | **역할** | **비고** |
 | --- | --- | --- |
@@ -117,16 +121,19 @@ okestro-cmp-java
 ### 2) 명명 패턴
 
 #### 상위 도메인 모듈
-
+```
 governance, infrastructure, common
+```
 
 #### 하위 도메인 모듈
-
+```
 governance:user, governance:notification
+```
 
 #### 세부 도메인 모듈
-
+```
 inventory:ncp:ncp-storage, inventory:ncp:ncp-network
+```
 
 ### 3) 명명 규칙 상세
 
@@ -144,7 +151,7 @@ inventory:ncp:ncp-storage, inventory:ncp:ncp-network
 - **일관된 형식**: 모든 include 문은 동일한 형식으로 작성
 
 ### 2). 표준 템플릿
-
+```
 //[{상위도메인}]
 include '{상위도메인}'
 include '{상위도메인}:{하위도메인}'
@@ -152,39 +159,51 @@ include '{상위도메인}:{하위도메인}'
 //[{상위도메인}-{하위도메인}]
 include '{상위도메인}:{하위도메인}:{세부도메인}'
 include '{상위도메인}:{하위도메인}:{세부도메인}'
+```
 
 **[예시]**
-
+```
 rootProject.name = 'okestro-cmp-java'
+
 //[governance]
 include 'governance'
 include 'governance:governance-user'
 include 'governance:governance-notification'
+
 //[inventory]
 include 'inventory'
 include 'inventory:ncp'
 include 'inventory:aws'
+
+
 //[inventory-aws]
 include 'inventory:aws:inventory-aws-storage'
 include 'inventory:aws:inventory-aws-network'
 include 'inventory:aws:inventory-aws-ec2'
+
+
 //[inventory-ncp]
 include 'inventory:ncp:inventory-ncp-storage'
 include 'inventory:ncp:inventory-ncp-network'
 include 'inventory:ncp:inventory-ncp-server'
+
 //[common]
 include 'common'
 include 'common:common-core'
 include 'common:common-web'
+```
 
 ## 2-4. 모듈 상속 정책
 
 ### 1). 의존성 방향
 
+```
 1. 세부 도메인으로 나누지 않는 경우
 루트 프로젝트 → 상위 도메인 → 하위 도메인
-2. 세부 도메인으로 나누는 경우
+
+2. 세부 도메인으로 나누는 경우 
 루트 프로젝트 → 상위 도메인 → 하위 도메인 → 세부 도메인
+```
 
 ### 2). 상속 규칙
 
@@ -247,9 +266,11 @@ include 'common:common-web'
 
 **공통 및 인프라 관련 모듈은 도메인으로 인한 중복된 모듈 이름이 발생하는 가능성이 매우 희박하기 때문에 각 모듈 특성에 따른 모듈명을 사용합니다.**
 
+```
 common:common-core
 common:common-web
 infrastructure:database:database-core
+```
 
 ### 6). 유지보수
 

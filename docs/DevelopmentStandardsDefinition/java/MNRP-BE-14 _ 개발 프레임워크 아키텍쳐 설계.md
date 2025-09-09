@@ -117,18 +117,23 @@ Framework 아키텍처에 대한 심층적 이해를 통해 개발 표준을 수
 
    java
 
+   ```java
+   // 인터페이스
    @Service
    public class UserService {
-   @Transactional
-   public void createUser(User user) {
-   userRepository.save(user);
-   // 트랜잭션이 자동으로 시작되고 커밋됨
+      
+      @Transactional
+      public void createUser(User user) {
+         userRepository.save(user);
+         // 트랜잭션이 자동으로 시작되고 커밋됨
+      }
+      
+      @Transactional(readOnly = true)
+      public User findUser(Long id) {
+         return userRepository.findById(id);
+      }
    }
-   @Transactional(readOnly = true)
-   public User findUser(Long id) {
-   return userRepository.findById(id);
-   }
-   }
+   ```
 
    **장점:**
 
@@ -148,26 +153,29 @@ Framework 아키텍처에 대한 심층적 이해를 통해 개발 표준을 수
 
    **사용 예시:**
 
-   java
-
+   ```java
    // 인터페이스
    public interface UserService {
-   void createUser(User user);
-   User findUser(Long id);
+      void createUser(User user);
+      User findUser(Long id);
    }
+
    // 구현체
    @Service
    public class UserServiceImpl implements UserService {
-   @Autowired
-   private TransactionTemplate transactionTemplate;
-   @Override
-   public void createUser(User user) {
-   transactionTemplate.execute(status -> {
-   userRepository.save(user);
-   return null;
-   });
+      
+      @Autowired
+      private TransactionTemplate transactionTemplate;
+      
+      @Override
+      public void createUser(User user) {
+         transactionTemplate.execute(status -> {
+               userRepository.save(user);
+               return null;
+         });
+      }
    }
-   }
+   ```
 
    **장점:**
 

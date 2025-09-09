@@ -30,7 +30,8 @@ Gin 프레임워크를 이용한 MVC 패턴과 클린 아키텍처, DDD(Domain-D
 
 ### 2.2 물리적 구조
 
-htmlinternal/
+```
+internal/
 └── domain/
 ├── scheduler/
 │ ├── controller/
@@ -45,7 +46,7 @@ htmlinternal/
 │ ├── service/
 │ └── module.go
 └── ...
-
+```
 ---
 
 ## 3. 아키텍처 원칙
@@ -98,25 +99,29 @@ htmlinternal/
 
 - Gin Router (router.go)
 
-gofunc SetupRouter() \*gin.Engine {
-r := gin.Default()
-r.Use(AuthMiddleware(), LoggerMiddleware())
-r.GET("/ping", PingHandler)
-return r
+```go
+func SetupRouter() *gin.Engine {
+    r := gin.Default()
+    r.Use(AuthMiddleware(), LoggerMiddleware())
+    r.GET("/ping", PingHandler)
+    return r
 }
+```
 
 - Middleware (auth.go, logger.go)
 
-gofunc AuthMiddleware() gin.HandlerFunc {
-return func(c \*gin.Context) {
-token := c.GetHeader("Authorization")
-if token == "" {
-c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-return
+```go
+func AuthMiddleware() gin.HandlerFunc {
+    return func(c *gin.Context) {
+        token := c.GetHeader("Authorization")
+        if token == "" {
+            c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+            return
+        }
+        c.Next()
+    }
 }
-c.Next()
-}
-}
+```
 
 - Exception Handler (error\_handler.go)
 
@@ -132,25 +137,32 @@ c.Next()
 
 - Service Interface (IService.go)
 
-gotype IService interface {
-GetUser(id string) (\*User, error)
+```go
+type IService interface {
+    GetUser(id string) (*User, error)
 }
+```
 
 - Service Handler (HService.go)
 
-gotype hService struct {
-repo IRepository
+```go
+type hService struct {
+    repo IRepository
 }
-func (h \*hService) GetUser(id string) (\*User, error) {
-return h.repo.FindByID(id)
+
+func (h *hService) GetUser(id string) (*User, error) {
+    return h.repo.FindByID(id)
 }
+```
 
 - Domain Model (entity.go, vo.go)
 
-gotype User struct {
-ID string
-Name string
+```go
+type User struct {
+    ID   string
+    Name string
 }
+```
 
 - Repository Interface (IRepository.go)
 
@@ -164,21 +176,25 @@ Name string
 
 - Kafka Producer/Consumer (kafka.go)
 
-gofunc NewProducer(brokers []string) (\*kafka.Writer, error) {
-return &kafka.Writer{
-Addr: kafka.TCP(brokers...),
-Topic: "event-log",
-Balancer: &kafka.LeastBytes{},
-}, nil
+```go
+func NewProducer(brokers []string) (*kafka.Writer, error) {
+    return &kafka.Writer{
+        Addr:     kafka.TCP(brokers...),
+        Topic:    "event-log",
+        Balancer: &kafka.LeastBytes{},
+    }, nil
 }
+```
 
 - AWS SDK 클라이언트 (aws.go)
 - vSphere Govmomi 클라이언트 (vsphere.go)
 
-gofunc NewGovmomiClient(ctx context.Context, url string) (\*govmomi.Client, error) {
-u, \_ := soap.ParseURL(url)
-return govmomi.NewClient(ctx, u, true)
+```go
+func NewGovmomiClient(ctx context.Context, url string) (*govmomi.Client, error) {
+    u, _ := soap.ParseURL(url)
+    return govmomi.NewClient(ctx, u, true)
 }
+```
 
 - Vault 클라이언트 (vault.go)
 
@@ -192,22 +208,26 @@ return govmomi.NewClient(ctx, u, true)
 
 - Gorm 기반 DB 연동 (gorm.go)
 
-gofunc InitDB(dsn string) (\*gorm.DB, error) {
-return gorm.Open(mysql.Open(dsn), &gorm.Config{})
+```go
+func InitDB(dsn string) (*gorm.DB, error) {
+    return gorm.Open(mysql.Open(dsn), &gorm.Config{})
 }
+```
 
 - Redis 캐시 관리 (redis.go)
 - Scheduler 및 WorkerPool (scheduler.go, workerpool.go)
 
-gofunc StartWorkerPool(jobs chan Job, workers int) {
-for i := 0; i < workers; i++ {
-go func() {
-for job := range jobs {
-job.Execute()
+```go
+func StartWorkerPool(jobs chan Job, workers int) {
+    for i := 0; i < workers; i++ {
+        go func() {
+            for job := range jobs {
+                job.Execute()
+            }
+        }()
+    }
 }
-}()
-}
-}
+```
 
 ---
 
@@ -233,17 +253,20 @@ job.Execute()
 
 ### 6.1. 테스트 피라미드
 
- /\
-/ \ Integration Tests (30%)
-/\_\_\_\_\
-/ \ Unit Tests (70%)
-/\_\_\_\_\_\_\_\_\
+```
+      /\
+     /  \       Integration Tests (30%)
+    /____\      
+   /      \     Unit Tests (70%)
+  /________\
+```
 
 - **Unit Tests (70%)**
 
   - 도메인 모델 및 비즈니스 로직 테스트
   - 서비스 로직 개별 메서드 단위 테스트
   - Mock(gomock)을 이용한 외부 의존성 격리 테스트
+
 - **Integration Tests (30%)**
 
   - 컨트롤러와 서비스의 통합 로직 테스트
@@ -252,23 +275,25 @@ job.Execute()
 
 ### 6.2. 테스트 구조 설계 (gomock 중심)
 
+```
 jobs/agent/projects/job-producer/
 ├── internal/
-│ ├── interface/
-│ │ └── controller/
-│ │ └── controller\_test.go # 컨트롤러 레이어 통합 테스트
-│ ├── usecase/
-│ │ ├── service/
-│ │ │ ├── mocks/
-│ │ │ │ └── mock\_repository.go # gomock 생성 파일
-│ │ │ └── service\_test.go # 서비스 유닛 테스트 (Mock 기반)
-│ │ └── repository/
-│ │ └── repository\_test.go # Repository 테스트
-│ └── infrastructure/
-│ └── kafka/
-│ └── kafka\_test.go # Kafka 클라이언트 테스트
-├── testdata/ # 테스트용 더미 데이터
-└── mocks/ # 전역 Mock 인터페이스 정의 (gomock, testify 등)
+│   ├── interface/
+│   │   └── controller/
+│   │       └── controller_test.go        # 컨트롤러 레이어 통합 테스트
+│   ├── usecase/
+│   │   ├── service/
+│   │   │   ├── mocks/
+│   │   │   │   └── mock_repository.go    # gomock 생성 파일
+│   │   │   └── service_test.go           # 서비스 유닛 테스트 (Mock 기반)
+│   │   └── repository/
+│   │       └── repository_test.go        # Repository 테스트
+│   └── infrastructure/
+│       └── kafka/
+│           └── kafka_test.go             # Kafka 클라이언트 테스트
+├── testdata/                             # 테스트용 더미 데이터
+└── mocks/                                # 전역 Mock 인터페이스 정의 (gomock, testify 등)
+```
 
 ### 6.3. 목(Mock) 테스트 방식 설명
 
@@ -278,18 +303,24 @@ jobs/agent/projects/job-producer/
 
 **예시 테스트 코드 구조** (gomock 활용 예시):
 
-gofunc TestVMService\_CreateVM(t \*testing.T) {
-ctrl := gomock.NewController(t)
-defer ctrl.Finish()
-// Mock Repository 설정
-mockRepo := mocks.NewMockIVMRepository(ctrl)
-// 기대값 설정
-mockRepo.EXPECT().
-Create(gomock.Any()).
-Return(nil).Times(1)
-// 서비스 생성 및 Mock 주입
-vmService := service.NewVMService(mockRepo)
-// 테스트 대상 메서드 호출
-err := vmService.CreateVM(vo.VMRequest{Name: "test-vm"})
-assert.NoError(t, err)
+```go
+func TestVMService_CreateVM(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	// Mock Repository 설정
+	mockRepo := mocks.NewMockIVMRepository(ctrl)
+
+	// 기대값 설정
+	mockRepo.EXPECT().
+		Create(gomock.Any()).
+		Return(nil).Times(1)
+
+	// 서비스 생성 및 Mock 주입
+	vmService := service.NewVMService(mockRepo)
+
+	// 테스트 대상 메서드 호출
+	err := vmService.CreateVM(vo.VMRequest{Name: "test-vm"})
+	assert.NoError(t, err)
 }
+```

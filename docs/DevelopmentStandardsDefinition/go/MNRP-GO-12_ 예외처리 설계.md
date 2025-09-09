@@ -38,28 +38,34 @@ none
 
 에러 함수(`Error`/`Errorf`)는 반드시 명시적으로 에러를 반환하며, 다음과 같은 방식으로 에러를 생성하고 처리합니다.
 
-go// 표준 에러 생성 및 반환 예시
+```go
+// 표준 에러 생성 및 반환 예시
 if err != nil {
-return fmt.Errorf("작업 설명: %w", err)
-}
+  return fmt.Errorf("작업 설명: %w", err)
+} 
+```
 
 ## 2.3 Panic 발생 시 복구 절차
 
 HTTP 핸들러나 별도의 고루틴에서 발생하는 panic을 복구하기 위해 **defer-recover(지연된 복구)** 패턴을 사용합니다. 예시는 다음과 같습니다.
 
-gofunc PrometheusMiddleware() gin.HandlerFunc {
-return func(c \*gin.Context) {
-// ...기타 로직...
-defer func() {
-if r := recover(); r != nil {
-log.Errorf("Panic 발생: %v", r)
-httpPanics.WithLabelValues(c.HandlerName()).Inc() // 메트릭 수집
-c.AbortWithStatus(http.StatusInternalServerError) // HTTP 500 반환
+```go
+func PrometheusMiddleware() gin.HandlerFunc {
+  return func(c *gin.Context) {
+    // ...기타 로직...
+    
+    defer func() {
+      if r := recover(); r != nil {
+        log.Errorf("Panic 발생: %v", r)
+        httpPanics.WithLabelValues(c.HandlerName()).Inc() // 메트릭 수집
+        c.AbortWithStatus(http.StatusInternalServerError) // HTTP 500 반환
+      }
+    }()
+
+    // ...기타 로직...
+  }
 }
-}()
-// ...기타 로직...
-}
-}
+```
 
 - 미들웨어 진입 시 이 익명 함수가 defer로 등록됩니다.
 - 이후 핸들러 실행 도중 panic이 발생하면 스택이 **언와인드(unwind)되면서 이 defer가 호출\***됩니다.
@@ -96,13 +102,16 @@ c.AbortWithStatus(http.StatusInternalServerError) // HTTP 500 반환
 
 비즈니스 로직에서 의미 있는 에러를 보다 명확하게 나타내기 위해 커스텀 에러 타입을 정의합니다.
 
-gotype ResourceNotFoundError struct {
-Resource string
-ID string
+```go
+type ResourceNotFoundError struct {
+    Resource string
+    ID       string
 }
-func (e \*ResourceNotFoundError) Error() string {
-return fmt.Sprintf("%s with ID %s not found", e.Resource, e.ID)
+
+func (e *ResourceNotFoundError) Error() string {
+    return fmt.Sprintf("%s with ID %s not found", e.Resource, e.ID)
 }
+```
 
 ---
 
@@ -110,32 +119,36 @@ return fmt.Sprintf("%s with ID %s not found", e.Resource, e.ID)
 
 프로젝트에서 HTTP 계층의 에러 처리는 Gin 프레임워크 기반으로 이루어집니다.
 
-## 4.1 HTTP 서버의 Lifecycle Hook 등록
+## 4.1 HTTP 서버의 Lifecy
 
-golc.Append(fx.Hook{
-OnStart: func(ctx context.Context) error {
-log.Info("Gin HTTP 서버 시작")
-go func() {
-if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-log.Fatalf("Gin 서버 오류: %v", err)
-}
-}()
-return nil
-},
-OnStop: func(ctx context.Context) error {
-log.Info("Gin HTTP 서버 종료")
-return server.Shutdown(ctx)
-},
+```go
+lc.Append(fx.Hook{
+    OnStart: func(ctx context.Context) error {
+        log.Info("Gin HTTP 서버 시작")
+        go func() {
+            if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+                log.Fatalf("Gin 서버 오류: %v", err)
+            }
+        }()
+        return nil
+    },
+    OnStop: func(ctx context.Context) error {
+        log.Info("Gin HTTP 서버 종료")
+        return server.Shutdown(ctx)
+    },
 })
+```
 
 ## 4.2 Gin에서의 표준 에러 응답
 
 Gin에서는 에러 발생 시 일관된 형태의 JSON 응답을 제공합니다.
 
-goc.JSON(http.StatusInternalServerError, gin.H{
-"status": "error",
-"message": "서버 내부 에러가 발생했습니다.",
+```go
+c.JSON(http.StatusInternalServerError, gin.H{
+    "status":  "error",
+    "message": "서버 내부 에러가 발생했습니다.",
 })
+```
 
 ---
 
@@ -143,14 +156,16 @@ goc.JSON(http.StatusInternalServerError, gin.H{
 
 외부 시스템 연동 과정에서 HTTP 통신 에러가 발생하면 명확한 에러 메시지와 함께 로그를 남깁니다.
 
-goresp, err := client.Do(req)
+```go
+resp, err := client.Do(req)
 if err != nil {
-return fmt.Errorf("HTTP 요청 실패: %v", err)
+    return fmt.Errorf("HTTP 요청 실패: %v", err)
 }
 if resp.StatusCode != http.StatusOK {
-body, \_ := io.ReadAll(resp.Body)
-return fmt.Errorf("HTTP 요청 실패 [%d]: %s", resp.StatusCode, string(body))
+    body, _ := io.ReadAll(resp.Body)
+    return fmt.Errorf("HTTP 요청 실패 [%d]: %s", resp.StatusCode, string(body))
 }
+```
 
 ---
 

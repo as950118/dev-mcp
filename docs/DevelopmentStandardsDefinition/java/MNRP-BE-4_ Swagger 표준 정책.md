@@ -69,43 +69,55 @@ Swagger 문서는 다음 구조에 맞추어 작성합니다.
 
 - API 요약(`summary`)과 상세 설명(`description`)을 명확하게 기재
 
-java@Operation(
-summary = "회원가입",
-description = "신규 사용자를 등록합니다."
+```java
+@Operation(
+    summary = "회원가입",
+    description = "신규 사용자를 등록합니다."
 )
+```
 
 #### 2.3.2. `@ApiResponse`
 
 - 응답 코드별 설명과 응답 스키마를 명시
 
-java@ApiResponses({
-@ApiResponse(responseCode = "201", description = "회원가입 성공",
-content = @Content(schema = @Schema(implementation = UserResponse.class))),
-@ApiResponse(responseCode = "400", description = "잘못된 요청"),
-@ApiResponse(responseCode = "500", description = "서버 내부 오류")
+```java
+@ApiResponses({
+    @ApiResponse(responseCode = "201", description = "회원가입 성공",
+        content = @Content(schema = @Schema(implementation = UserResponse.class))),
+    @ApiResponse(responseCode = "400", description = "잘못된 요청"),
+    @ApiResponse(responseCode = "500", description = "서버 내부 오류")
 })
+```
 
 #### 2.3.3. 요청 DTO 정의
 
 - `@Schema` 어노테이션을 사용해 필드 설명, 예시, 필수 여부 등을 명확히 표시
 
-java@Schema(description = "회원가입 요청")
+```java
+@Schema(description = "회원가입 요청")
 public class SignupRequest {
-@Schema(description = "이메일", example = "user@example.com", required = true)
-private String email;
-@Schema(description = "비밀번호", example = "Pa$$w0rd!", required = true)
-private String password;
+
+    @Schema(description = "이메일", example = "user@example.com", required = true)
+    private String email;
+
+    @Schema(description = "비밀번호", example = "Pa$$w0rd!", required = true)
+    private String password;
 }
+```
 
 #### 2.3.4. 응답 DTO 정의
 
-java@Schema(description = "회원가입 응답")
+```java
+@Schema(description = "회원가입 응답")
 public class UserResponse {
-@Schema(description = "사용자 ID", example = "123")
-private Long id;
-@Schema(description = "등록된 이메일", example = "user@example.com")
-private String email;
+
+    @Schema(description = "사용자 ID", example = "123")
+    private Long id;
+
+    @Schema(description = "등록된 이메일", example = "user@example.com")
+    private String email;
 }
+```
 
 | 항목 | 규칙 |
 | --- | --- |
@@ -118,32 +130,38 @@ private String email;
 
 #### 2.3.5. 통합 예시
 
-java@Tag(name = "User", description = "사용자 API")
+```java
+@Tag(name = "User", description = "사용자 API")
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
-@Operation(summary = "회원가입", description = "신규 사용자를 등록합니다.")
-@ApiResponses({
-@ApiResponse(responseCode = "201", description = "회원가입 성공",
-content = @Content(schema = @Schema(implementation = UserResponse.class))),
-@ApiResponse(responseCode = "400", description = "잘못된 요청 형식"),
-@ApiResponse(responseCode = "500", description = "서버 내부 오류")
-})
-@PostMapping("/signup")
-public ResponseEntity<BaseResponse<UserResponse>> signup(
-@RequestBody @Valid SignupRequest request
-) {
-...
+
+    @Operation(summary = "회원가입", description = "신규 사용자를 등록합니다.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "회원가입 성공",
+            content = @Content(schema = @Schema(implementation = UserResponse.class))),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 형식"),
+        @ApiResponse(responseCode = "500", description = "서버 내부 오류")
+    })
+    @PostMapping("/signup")
+    public ResponseEntity<BaseResponse<UserResponse>> signup(
+        @RequestBody @Valid SignupRequest request
+    ) {
+        ...
+    }
 }
-}
+
 // DTO 필수값 체크
 @Schema(description = "회원가입 요청")
 public class SignupRequest {
-@Schema(description = "이메일", example = "user@example.com", required = true)
-private String email;
-@Schema(description = "비밀번호", example = "Pa$$w0rd!", required = true)
-private String password;
+
+    @Schema(description = "이메일", example = "user@example.com", required = true)
+    private String email;
+
+    @Schema(description = "비밀번호", example = "Pa$$w0rd!", required = true)
+    private String password;
 }
+```
 
 ## 3. Swagger 다국어 처리 (고려사항)
 
@@ -161,255 +179,288 @@ private String password;
 ### 3.2. 메시지 파일 구성 예시
 
 # messages\_ko.properties
+```
+# messages_ko.properties
 swagger.title=나의 API 문서
 swagger.version=v1.0
 swagger.description=API에 대한 설명입니다.
+
 swagger.user.get.summary=사용자 조회
 swagger.user.get.description=사용자 정보를 조회합니다.
+
 swagger.user.create.summary=사용자 생성
 swagger.user.create.description=새로운 사용자를 등록합니다.
+
 swagger.user.tag=사용자 관리
+```
 
 ### 3.3. @Operation 사용
 
-java@Operation(
-operationId = "user.get",
-tags = {"user"}
+```java
+@Operation(
+    operationId = "user.get",
+    tags = {"user"}
 )
 @GetMapping("/user")
 public UserDto getUser() { ... }
+```
 
 ### 3.4. OpenApiCustomer를 활용한 커스터마이징
 
 Swagger 내용을 동적으로 사용하기 위해서 커스터마이징 설정이 필요하다.
 
-java@Configuration
+```java
+@Configuration
 public class SwaggerI18nConfig {
-@Bean
-public OpenApiCustomiser customSwaggerI18n(MessageSource messageSource) {
-return openApi -> {
-Locale locale = LocaleContextHolder.getLocale();
-Info info = openApi.getInfo();
-info.setTitle(getMessage(messageSource, "swagger.title", info.getTitle(), locale));
-info.setDescription(getMessage(messageSource, "swagger.description", info.getDescription(), locale));
-info.setVersion(getMessage(messageSource, "swagger.version", info.getVersion(), locale));
-if (openApi.getTags() != null) {
-openApi.getTags().forEach(tag -> {
-String tagKey = "swagger." + tag.getName() + ".tag";
-tag.setName(getMessage(messageSource, tagKey, tag.getName(), locale));
-});
-}
-openApi.getPaths().forEach((path, pathItem) -> {
-pathItem.readOperations().forEach(operation -> {
-String operationId = operation.getOperationId();
-if (operationId != null) {
-operation.setSummary(getMessage(messageSource, "swagger." + operationId + ".summary", operation.getSummary(), locale));
-operation.setDescription(getMessage(messageSource, "swagger." + operationId + ".description", operation.getDescription(), locale));
-}
-});
-});
-};
-}
-private String getMessage(MessageSource source, String key, String defaultValue, Locale locale) {
-return source.getMessage(key, null, defaultValue, locale);
-}
+
+    @Bean
+    public OpenApiCustomiser customSwaggerI18n(MessageSource messageSource) {
+        return openApi -> {
+            Locale locale = LocaleContextHolder.getLocale();
+
+            Info info = openApi.getInfo();
+            info.setTitle(getMessage(messageSource, "swagger.title", info.getTitle(), locale));
+            info.setDescription(getMessage(messageSource, "swagger.description", info.getDescription(), locale));
+            info.setVersion(getMessage(messageSource, "swagger.version", info.getVersion(), locale));
+
+            if (openApi.getTags() != null) {
+                openApi.getTags().forEach(tag -> {
+                    String tagKey = "swagger." + tag.getName() + ".tag";
+                    tag.setName(getMessage(messageSource, tagKey, tag.getName(), locale));
+                });
+            }
+
+            openApi.getPaths().forEach((path, pathItem) -> {
+                pathItem.readOperations().forEach(operation -> {
+                    String operationId = operation.getOperationId();
+                    if (operationId != null) {
+                        operation.setSummary(getMessage(messageSource, "swagger." + operationId + ".summary", operation.getSummary(), locale));
+                        operation.setDescription(getMessage(messageSource, "swagger." + operationId + ".description", operation.getDescription(), locale));
+                    }
+                });
+            });
+        };
+    }
+
+    private String getMessage(MessageSource source, String key, String defaultValue, Locale locale) {
+        return source.getMessage(key, null, defaultValue, locale);
+    }
 }-
+```
 
 ## 4. Swagger 작성 필수 체크리스트
 
 ### 4.1. 필수값 명시하기
 
-java예시1 - 파라미터에서 필수값 지정
+```java
+예시1 - 파라미터에서 필수값 지정
 @Parameter(description = "수정할 사용자ID", schema = @Schema(type = "string", format = "uuid"), required = true)
+
 예시2 - 객체 내에서 필수값 지정
 @Schema(description = "사용자 정보를 수정 하는 커맨드",
-requiredProperties = {"firstName", "lastName", "email"})
+        requiredProperties = {"firstName", "lastName", "email"})
+```
 
 ### 4.2. 데이터 포맷 명시하기
 
-java예시1- uuid 포맷
+```java
+예시1- uuid 포맷
 @Parameter(description = "수정할 사용자ID", schema = @Schema(type = "string", format = "uuid"), required = true
+
 예시2- email 포맷
 @Schema(format = "email", description = "이메일. 중복등록 불가능", example = "ws.park@okestro.com")
+```
 
 ### 4.3. Enum 명시하기
 
-java예시 1 - 직접 선언하여 처리 (allowableValues 속성 선언)
+```java
+예시 1 - 직접 선언하여 처리 (allowableValues 속성 선언)
 @Schema(
-description = "사용자 상태값",
-allowableValues = {"WAIT", "ACTIVE", "LOCKED", "DELETED", "BLOCKED"},
-example = "ACTIVE"
-)
+                description = "사용자 상태값",
+                allowableValues = {"WAIT", "ACTIVE", "LOCKED", "DELETED", "BLOCKED"},
+                example = "ACTIVE"
+        )
+
 예시 2 - Enum 클래스 지정하기
 @Schema(description = "상태", implementation = UserStatus.class)
+```
 
 ### 4.4. Generic 타입 명시하기
 
-java예시 1 - @Schema(implementation = ...) 으로 특정 클래스 지정
+```java
+예시 1 - @Schema(implementation = ...) 으로 특정 클래스 지정
 @ApiResponse(
-responseCode = "200",
-description = "성공",
-content = @Content(schema = @Schema(implementation = OboeTenantResponse.class))
+    responseCode = "200",
+    description = "성공",
+    content = @Content(schema = @Schema(implementation = OboeTenantResponse.class))
 )
+
 예시 2 - useReturnTypeSchema = true 를 사용하여 표현
 @Operation(
-summary = "사용자 정보 수정",
-description = "사용자의 성, 이름, 이메일, 비밀번호, 휴대폰번호를 수정하는데 사용한다. ",
-responses = {
-@ApiResponse(
-responseCode = "200",
-description = "MSTR-V1-0001 : 조회 성공",
-useReturnTypeSchema = true
-)
-}
-)
+      summary = "사용자 정보 수정",
+      description = "사용자의 성, 이름, 이메일, 비밀번호, 휴대폰번호를 수정하는데 사용한다. ",
+      responses = {
+          @ApiResponse(
+              responseCode = "200",
+              description = "MSTR-V1-0001 : 조회 성공",
+              useReturnTypeSchema = true
+          )
+      }
+  )
+```
 
 ### 4.5. ErrorCode 별 응답값 명시하기
 
-java@Operation(
-summary = "사용자 조회",
-responses = {
-@ApiResponse(
-responseCode = "200",
-description = "성공",
-content = @Content(schema = @Schema(implementation = UserResponse.class))
-),
-@ApiResponse(
-responseCode = "400",
-description = "잘못된 요청",
-content = @Content(schema = @Schema(implementation = ErrorResponse.class))
-),
-@ApiResponse(
-responseCode = "500",
-description = "서버 오류",
-content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+```java
+@Operation(
+    summary = "사용자 조회",
+    responses = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "성공",
+            content = @Content(schema = @Schema(implementation = UserResponse.class))
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "잘못된 요청",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+        ),
+        @ApiResponse(
+            responseCode = "500",
+            description = "서버 오류",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+        )
+    }
 )
-}
-)
+```
 
 ### 4.6. Deprecate API 명시하기
 
-java예시 - deprecated=true 속성 지정
+```java
+예시 - deprecated=true 속성 지정
 @Schema(description = "전화번호 (예: 010-1234-5678 또는 01012345678)", example = "01012345678", deprecated = true)
+```
 
 ## 5. Swagger.yml 표준샘플
 
-json{
-"openapi": "3.0.1",
-"info": {
-"title": "OKESTRO",
-"description": "OKESTRO OPEN API DOC",
-"version": "1.0.0"
-},
-"servers": [
+```json
 {
-"url": "http://localhost:10079/v1/maestro/admin",
-"description": "LOCAL"
+  "openapi": "3.0.1",
+  "info": {
+    "title": "OKESTRO",
+    "description": "OKESTRO OPEN API DOC",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:10079/v1/maestro/admin",
+      "description": "LOCAL"
+    }
+  ],
+  "paths": {
+    "/user/{targetId}": {
+      "get": {
+        "tags": [
+          "User / Management"
+        ],
+        "summary": "사용자 상세 조회",
+        "description": "이 API는 특정 사용자의 상세 정보를 조회하는 엔드포인트입니다.<br/>사용자 식별자(UUID)를 통해 개인정보, 조직정보, 역할 등 모든 사용자 정보를 조회합니다.",
+        "operationId": "getUserById",
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "description": "조회할 사용자 식별자(UUID)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "사용자 상세 조회 성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseUserDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청 (예: UUID 형식 오류)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ResponseUserDetailResponse": {
+        "type": "object",
+        "description": "사용자 상세 정보 응답",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "사용자 UUID",
+            "example": "c3f546b1-47a5-4c3e-a7df-b9ed65e49b12"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "이메일",
+            "example": "user@example.com"
+          },
+          "status": {
+            "type": "string",
+            "description": "사용자 상태값",
+            "example": "ACTIVE",
+            "enum": ["WAIT", "ACTIVE", "LOCKED", "DELETED", "BLOCKED"]
+          }
+        },
+        "required": ["id", "email"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "공통 에러 응답",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "에러 코드",
+            "example": "USR-4001"
+          },
+          "message": {
+            "type": "string",
+            "description": "에러 메시지",
+            "example": "존재하지 않는 사용자입니다."
+          }
+        }
+      }
+    }
+  }
 }
-],
-"paths": {
-"/user/{targetId}": {
-"get": {
-"tags": [
-"User / Management"
-],
-"summary": "사용자 상세 조회",
-"description": "이 API는 특정 사용자의 상세 정보를 조회하는 엔드포인트입니다.<br/>사용자 식별자(UUID)를 통해 개인정보, 조직정보, 역할 등 모든 사용자 정보를 조회합니다.",
-"operationId": "getUserById",
-"parameters": [
-{
-"name": "targetId",
-"in": "path",
-"description": "조회할 사용자 식별자(UUID)",
-"required": true,
-"schema": {
-"type": "string",
-"format": "uuid"
-}
-}
-],
-"responses": {
-"200": {
-"description": "사용자 상세 조회 성공",
-"content": {
-"application/json": {
-"schema": {
-"$ref": "#/components/schemas/ResponseUserDetailResponse"
-}
-}
-}
-},
-"400": {
-"description": "잘못된 요청 (예: UUID 형식 오류)",
-"content": {
-"application/json": {
-"schema": {
-"$ref": "#/components/schemas/ErrorResponse"
-}
-}
-}
-},
-"500": {
-"description": "서버 오류",
-"content": {
-"application/json": {
-"schema": {
-"$ref": "#/components/schemas/ErrorResponse"
-}
-}
-}
-}
-},
-"deprecated": false
-}
-}
-},
-"components": {
-"schemas": {
-"ResponseUserDetailResponse": {
-"type": "object",
-"description": "사용자 상세 정보 응답",
-"properties": {
-"id": {
-"type": "string",
-"format": "uuid",
-"description": "사용자 UUID",
-"example": "c3f546b1-47a5-4c3e-a7df-b9ed65e49b12"
-},
-"email": {
-"type": "string",
-"format": "email",
-"description": "이메일",
-"example": "user@example.com"
-},
-"status": {
-"type": "string",
-"description": "사용자 상태값",
-"example": "ACTIVE",
-"enum": ["WAIT", "ACTIVE", "LOCKED", "DELETED", "BLOCKED"]
-}
-},
-"required": ["id", "email"]
-},
-"ErrorResponse": {
-"type": "object",
-"description": "공통 에러 응답",
-"properties": {
-"code": {
-"type": "string",
-"description": "에러 코드",
-"example": "USR-4001"
-},
-"message": {
-"type": "string",
-"description": "에러 메시지",
-"example": "존재하지 않는 사용자입니다."
-}
-}
-}
-}
-}
-}
+```
 
 ---
 
@@ -431,9 +482,11 @@ Spring Boot 애플리케이션에서 OpenAPI(Swagger) 문서를 자동으로 생
 
 build.gradle 또는 build.gradle.kts
 
+```java
 plugins {
-id("org.springdoc.openapi-gradle-plugin") version "1.8.0"
+    id("org.springdoc.openapi-gradle-plugin") version "1.8.0"
 }
+```
 > 또는 plugins DSL 대신 buildscript 사용 가능
 
 ---
@@ -442,12 +495,14 @@ id("org.springdoc.openapi-gradle-plugin") version "1.8.0"
 
 3.1 기본 설정 (build.gradle 예시)
 
+```java
 openApi {
-apiDocsUrl = 'http://localhost:8080/v3/api-docs'
-outputDir = file("$buildDir/openapi")
-outputFileName = 'openapi-spec'
-outputFormat = 'yaml' // 또는 'json'
+    apiDocsUrl = 'http://localhost:8080/v3/api-docs'
+    outputDir = file("$buildDir/openapi")
+    outputFileName = 'openapi-spec'
+    outputFormat = 'yaml' // 또는 'json'
 }
+```
 
 | 설정 항목 | 설명 |
 | --- | --- |
@@ -462,7 +517,9 @@ outputFormat = 'yaml' // 또는 'json'
 
 Spring Boot 앱이 실행된 상태에서 아래 명령어를 수행하면 OpenAPI 문서가 생성됩니다.
 
+```sh
 ./gradlew openapi
+```
 
 - 실행 결과:
 
@@ -498,19 +555,22 @@ Swagger UI는 다음과 같이 접속할 수 있습니다.
 
 📌 1. Controller 작성 규칙
 
+```java
 @Tag(name = "User", description = "사용자 관련 API")
 @RestController
 @RequestMapping("/users")
 public class UserController {
-@Operation(summary = "사용자 조회", description = "사용자 ID로 정보를 조회합니다.")
-@GetMapping("/{id}")
-public UserResponse getUser(
-@Parameter(description = "사용자 ID", required = true, example = "1")
-@PathVariable Long id
-) {
-return userService.getUser(id);
+
+    @Operation(summary = "사용자 조회", description = "사용자 ID로 정보를 조회합니다.")
+    @GetMapping("/{id}")
+    public UserResponse getUser(
+        @Parameter(description = "사용자 ID", required = true, example = "1")
+        @PathVariable Long id
+    ) {
+        return userService.getUser(id);
+    }
 }
-}
+```
 
 | 항목 | 설명 |
 | --- | --- |
@@ -522,23 +582,29 @@ return userService.getUser(id);
 
 📌 2. DTO 작성 규칙
 
+```java
 @Schema(
-description = "사용자 등록 요청 DTO",
-requiredProperties = { "name", "email", "status" }
+    description = "사용자 등록 요청 DTO",
+    requiredProperties = { "name", "email", "status" }
 )
 public class CreateUserRequest {
-@Schema(description = "사용자 이름", example = "홍길동")
-@NotBlank
-private String name;
-@Schema(description = "이메일 주소", example = "user@example.com")
-@NotBlank
-private String email;
-@Schema(description = "사용자 상태값", example = "ACTIVE")
-@NotNull
-private UserStatus status;
-@Schema(description = "선택사항", example = "기타 정보")
-private String optionalField;
+
+    @Schema(description = "사용자 이름", example = "홍길동")
+    @NotBlank
+    private String name;
+
+    @Schema(description = "이메일 주소", example = "user@example.com")
+    @NotBlank
+    private String email;
+
+    @Schema(description = "사용자 상태값", example = "ACTIVE")
+    @NotNull
+    private UserStatus status;
+
+    @Schema(description = "선택사항", example = "기타 정보")
+    private String optionalField;
 }
+```
 
 | 규칙 | 설명 |
 | --- | --- |
@@ -552,19 +618,24 @@ private String optionalField;
 
 > javax.validation.constraints 기반 어노테이션을 DTO 요청 객체에 필수로 지정해야 Swagger에도 반영됩니다.
 
+```java
 @Schema(description = "사용자 등록 요청 DTO")
 public class CreateUserRequest {
-@NotBlank
-@Schema(description = "사용자 이름", example = "홍길동")
-private String name;
-@Email
-@Schema(description = "이메일 주소", example = "user@example.com")
-private String email;
-@Min(0)
-@Max(150)
-@Schema(description = "나이", example = "25")
-private Integer age;
+
+    @NotBlank
+    @Schema(description = "사용자 이름", example = "홍길동")
+    private String name;
+
+    @Email
+    @Schema(description = "이메일 주소", example = "user@example.com")
+    private String email;
+
+    @Min(0)
+    @Max(150)
+    @Schema(description = "나이", example = "25")
+    private Integer age;
 }
+```
 
 | 어노테이션 | 의미 |
 | --- | --- |
@@ -577,12 +648,14 @@ private Integer age;
 
 🚩 4. Enum 타입 필수 작성 방식
 
+```java
 @Schema(description = "사용자 상태값", example = "ACTIVE")
 public enum UserStatus {
-ACTIVE,
-INACTIVE,
-BANNED
+    ACTIVE,
+    INACTIVE,
+    BANNED
 }
+```
 > enum 클래스에는 @Schema를 붙여야 Swagger 문서에 enum 값 목록이 반영됩니다.
 
 ---
@@ -592,11 +665,14 @@ BANNED
 - Swagger에서 정확한 명세 생성을 위해, List, Map, Optional 등의 타입 파라미터는 반드시 명시
 - 예: List<UserDto> → @Schema(...) private List<UserDto> users;
 
+```java
 @Schema(description = "사용자 리스트 응답 DTO")
 public class UserListResponse {
-@Schema(description = "사용자 목록")
-private List<UserResponse> users;
+
+    @Schema(description = "사용자 목록")
+    private List<UserResponse> users;
 }
+```
 
 | 지양 ❌ | 지향 ✅ |
 | --- | --- |
@@ -606,24 +682,27 @@ private List<UserResponse> users;
 
 제네릭 타입일 경우
 
+```java
 @RestController
 @RequestMapping("/users")
 public class UserController {
-@Operation(summary = "사용자 단건 조회")
-@ApiResponse(
-responseCode = "200",
-description = "사용자 조회 성공",
-content = @Content( // 클래스 명시
-mediaType = "application/json",
-schema = @Schema(implementation = ApiResponseUser.class)
-)
-)
-@GetMapping("/{id}")
-public ApiResponse<User> getUser(@PathVariable Long id) {
-User user = userService.findById(id);
-return new ApiResponse<>(true, user);
+
+    @Operation(summary = "사용자 단건 조회")
+    @ApiResponse(
+        responseCode = "200",
+        description = "사용자 조회 성공",
+        content = @Content( // 클래스 명시
+            mediaType = "application/json",
+            schema = @Schema(implementation = ApiResponseUser.class)
+        )
+    )
+    @GetMapping("/{id}")
+    public ApiResponse<User> getUser(@PathVariable Long id) {
+        User user = userService.findById(id);
+        return new ApiResponse<>(true, user);
+    }
 }
-}
+```
 
 ---
 

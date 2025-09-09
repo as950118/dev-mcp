@@ -17,69 +17,80 @@ none
 
 ### 1. 루트 폴더 구조
 
+```
 okestro-cmp-app/
-├── packages/ # 모노레포 패키지 디렉토리 (kebab-case)
-│ ├── cmp/ # 주요 프론트엔드 패키지 (kebab-case)
-│ ├── inventory/ # 인벤토리 관리 패키지 (kebab-case)
-│ ├── monitoring/ # 모니터링 관리 패키지 (kebab-case)
-│ └── shared/ # 공통 코드 패키지 (kebab-case)
-├── node\_modules/ # 의존성 폴더
-├── .husky/ # Git 훅 설정 폴더
-├── dist/ # 빌드 결과물 저장 디렉토리
-├── .github/ # GitHub 워크플로우 관련 파일
-├── .nx/ # Nx 관련 파일
-├── package.json # 프로젝트 의존성 정의
-├── pnpm-lock.yaml # pnpm 잠금 파일
-├── .nvmrc # Node.js 버전 지정
-├── .eslintrc.json # ESLint 구성
-├── .prettierrc # Prettier 구성
-├── tsconfig.json # TypeScript 설정
-├── nx.json # Nx 구성
-└── Dockerfile # Docker 빌드 설정
+├── packages/            # 모노레포 패키지 디렉토리 (kebab-case)
+│   ├── cmp/            # 주요 프론트엔드 패키지 (kebab-case)
+│   ├── inventory/      # 인벤토리 관리 패키지 (kebab-case)
+│   ├── monitoring/     # 모니터링 관리 패키지 (kebab-case)
+│   └── shared/         # 공통 코드 패키지 (kebab-case)
+├── node_modules/      # 의존성 폴더
+├── .husky/            # Git 훅 설정 폴더
+├── dist/              # 빌드 결과물 저장 디렉토리
+├── .github/           # GitHub 워크플로우 관련 파일
+├── .nx/               # Nx 관련 파일
+├── package.json       # 프로젝트 의존성 정의
+├── pnpm-lock.yaml    # pnpm 잠금 파일
+├── .nvmrc            # Node.js 버전 지정
+├── .eslintrc.json    # ESLint 구성
+├── .prettierrc       # Prettier 구성
+├── tsconfig.json     # TypeScript 설정
+├── nx.json           # Nx 구성
+└── Dockerfile        # Docker 빌드 설정
+```
 
 ### 2. cmp 패키지 내부 구조
 
+```
 packages/cmp/
-├── src/ # 소스 코드 디렉토리
-│ ├── app/ # 앱 규정 파일 (kebab-case)
-│ ├── assets/ # 정적 자산 파일 (kebab-case)
-│ ├── components/ # 공통 컴포넌트 (kebab-case 디렉토리, PascalCase 파일명)
-│ │ ├── ui/ # UI 컴포넌트
-│ │ │ ├── button/ # 버튼 관련 컴포넌트 (kebab-case)
-│ │ │ │ └── Button.vue # 컴포넌트 파일 (PascalCase)
-│ │ │ ├── card/ # 카드 관련 컴포넌트 (kebab-case)
-│ │ │ └── form/ # 폼 관련 컴포넌트 (kebab-case)
-│ │ └── layout/ # 레이아웃 컴포넌트 (kebab-case)
-│ ├── pages/ # 페이지 컴포넌트 (kebab-case 디렉토리, PascalCase 파일명)
-│ │ ├── service-template/ # 특정 페이지 도메인 (kebab-case)
-│ │ │ ├── api/ # API 통신 관련 코드 (kebab-case)
-│ │ │ ├── model/ # 데이터 모델 정의 (kebab-case)
-│ │ │ ├── store/ # 상태 관리 코드 (kebab-case)
-│ │ │ ├── ui/ # 페이지별 UI 컴포넌트 (kebab-case 디렉토리)
-│ │ │ │ └── ServiceTemplateListPage.vue # 페이지 컴포넌트 (PascalCase)
-│ │ │ └── lib/ # 해당 페이지 관련 유틸리티 함수 (kebab-case)
-│ │ ├── dashboard/ # 다른 페이지 도메인 예시 (kebab-case)
-│ │ └── settings/ # 다른 페이지 도메인 예시 (kebab-case)
-│ ├── shared/ # 공유 코드 (kebab-case)
-│ │ ├── api/ # API 클라이언트 코드 (kebab-case)
-│ │ ├── config/ # 구성 파일 (kebab-case)
-│ │ ├── constants/ # 상수 정의 (kebab-case)
-│ │ ├── hooks/ # Vue 컴포지션 훅 (kebab-case, camelCase 파일명)
-│ │ ├── i18n/ # 다국어 문자열 (kebab-case)
-│ │ ├── lib/ # 유틸리티 함수 (kebab-case)
-│ │ ├── router/ # Vue 라우터 설정 (kebab-case)
-│ │ └── types/ # TypeScript 타입 정의 (kebab-case)
-│ ├── App.vue # 루트 Vue 컴포넌트 (PascalCase)
-│ ├── main.ts # 엔트리 파일 (camelCase)
-│ └── vite-env.d.ts # Vite 타입 정의 (kebab-case)
-├── public/ # 정적 파일 (kebab-case)
-├── tests/ # 테스트 코드 (kebab-case)
-├── .storybook/ # Storybook 구성 (kebab-case)
-├── dist/ # 빌드 결과물 (kebab-case)
-├── package.json # 패키지 정의
-├── tsconfig.json # TypeScript 설정
-├── vite.config.ts # Vite 설정 (kebab-case)
-└── index.html # 엔트리 HTML 파일
+├── src/                    # 소스 코드 디렉토리
+│   ├── app/                # 앱 규정 파일 (kebab-case)
+│   ├── assets/             # 정적 자산 파일 (kebab-case)
+│   ├── components/         # 공통 컴포넌트 (kebab-case 디렉토리, PascalCase 파일명)
+│   │   ├── ui/              # UI 컴포넌트
+│   │   │   ├── button/       # 버튼 관련 컴포넌트 (kebab-case)
+│   │   │   │   └── Button.vue   # 컴포넌트 파일 (PascalCase)
+│   │   │   ├── card/         # 카드 관련 컴포넌트 (kebab-case)
+│   │   │   └── form/         # 폼 관련 컴포넌트 (kebab-case)
+│   │   └── layout/         # 레이아웃 컴포넌트 (kebab-case)
+```
+```
+│   ├── pages/              # 페이지 컴포넌트 (kebab-case 디렉토리, PascalCase 파일명)
+│   │   ├── service-template/ # 특정 페이지 도메인 (kebab-case)
+│   │   │   ├── api/          # API 통신 관련 코드 (kebab-case)
+│   │   │   ├── model/        # 데이터 모델 정의 (kebab-case)
+│   │   │   ├── store/        # 상태 관리 코드 (kebab-case)
+│   │   │   ├── ui/           # 페이지별 UI 컴포넌트 (kebab-case 디렉토리)
+│   │   │   │   └── ServiceTemplateListPage.vue  # 페이지 컴포넌트 (PascalCase)
+│   │   │   └── lib/          # 해당 페이지 관련 유틸리티 함수 (kebab-case)
+│   │   ├── dashboard/       # 다른 페이지 도메인 예시 (kebab-case)
+│   │   └── settings/        # 다른 페이지 도메인 예시 (kebab-case)
+```
+```
+│   ├── shared/             # 공유 코드 (kebab-case)
+│   │   ├── api/             # API 클라이언트 코드 (kebab-case)
+│   │   ├── config/          # 구성 파일 (kebab-case)
+│   │   ├── constants/       # 상수 정의 (kebab-case)
+│   │   ├── hooks/           # Vue 컴포지션 훅 (kebab-case, camelCase 파일명)
+│   │   ├── i18n/            # 다국어 문자열 (kebab-case)
+│   │   ├── lib/             # 유틸리티 함수 (kebab-case)
+│   │   ├── router/          # Vue 라우터 설정 (kebab-case)
+│   │   └── types/           # TypeScript 타입 정의 (kebab-case)
+```
+```
+│   ├── App.vue             # 루트 Vue 컴포넌트 (PascalCase)
+│   ├── main.ts             # 엔트리 파일 (camelCase)
+│   └── vite-env.d.ts       # Vite 타입 정의 (kebab-case)
+├── public/                # 정적 파일 (kebab-case)
+├── tests/                 # 테스트 코드 (kebab-case)
+├── .storybook/            # Storybook 구성 (kebab-case)
+├── dist/                  # 빌드 결과물 (kebab-case)
+├── package.json           # 패키지 정의
+├── tsconfig.json          # TypeScript 설정
+├── vite.config.ts         # Vite 설정 (kebab-case)
+└── index.html              # 엔트리 HTML 파일
+```
+
 
 ### 3. 명명 규칙 요약
 
@@ -102,54 +113,66 @@ packages/cmp/
 | 객체 속성 | `ADMIN`, `GUEST`, `NOT_FOUND` | `SCREAMING_SNAKE_CASE` | enum처럼 쓰이기 위함 |
 | Enum 타입 | `UserStatus` → `ACTIVE` | PascalCase + UPPER\_SNAKE | 공식 Enum 객체 형태 |
 
+```javascript
 // ✅ 단일 상수
-export const DEFAULT\_PAGE\_SIZE = 20;
+export const DEFAULT_PAGE_SIZE = 20;
+
 // ✅ enum-like 상수 객체
 export const userRoles = {
-ADMIN: 'admin',
-USER: 'user',
-GUEST: 'guest',
+  ADMIN: 'admin',
+  USER: 'user',
+  GUEST: 'guest',
 } as const;
+
 export type UserRole = (typeof userRoles)[keyof typeof userRoles];
+
 // ✅ enum
 export enum HttpMethod {
-GET = 'GET',
-POST = 'POST',
+  GET = 'GET',
+  POST = 'POST',
 }
+```
 
 #### 함수/변수 (camelCase)
 
-`getUserInfo`, `userList` 실행하거나 데이터를 담는 값
-모든 함수는 화살표 함수로 표기 단, 훅은 호이스팅을 위하여 기존 function 유지
-
+```javascript
 // 모든 함수는 화살표 함수 (호이스팅 되지 않음, 아래 선언하면 위에서 사용 불가)
 const openModal = () => {}
+
 function userHook () {}
+
 사실 store나 hook은 보통 최상단에서 선언해서 사용하기 때문에 둘다 화살표 함수로 해도 되긴함.
+```
 
 추가로, axios endpoint 및 useQuery, useMutation 관련 함수 명명 규칙
 
+```javascript
 axios endpoint
 httpMethod + 함수명 + selectOne/selectAll
+
 user
+
 // 유저정보
 get + User + SelectOne = getUserSelectOne // axios endpoint
 use + get + User + SelctOne + Query = userGetUserSelectOneQuery // tanstack query func name
 // 기타 타입들은 Xxxx +Type
+
 // 유저리스트
 get + User + SelectAll = getUserSelectAll
 // 유저 생성
 post + User = postUser
-use \*\*\*\*+ post + User + Mutation // tanstack mutation func name
+use ****+ post + User + Mutation // tanstack mutation func name
 // 유저 수정
 put + User = putUser
-put \*\*\*\*+ post + User + Mutation // tanstack mutation func name
+put ****+ post + User + Mutation // tanstack mutation func name
 // 유저 삭제
 delete + User = deleteUser
 delete + post + User + Mutation // tanstack mutation func name
+
 // 유저 스토어 함수
 userStore.ts 파일에
 userUserStore라는 함수로 만듦
+```
 
 #### 타입/클래스 (PascalCase)
 
@@ -159,12 +182,15 @@ userUserStore라는 함수로 만듦
 
 파일 명명 규칙
 
+```javascript
 유저라는 도메인에 한세트로 만들때
 UserList.vue, UserDetail.vue, UserModalContent.vue etc..
-\*\*use\*\* + User.ts = userUser.ts // 유저 훅(컴포저블 api)
+
+**use** + User.ts = userUser.ts // 유저 훅(컴포저블 api)
 user + Store.ts = userStore.ts // Pinia 스토어
-user + \*\*types\*\*.ts = userTypes.ts // 유저 도메인 타입 (여러개 일 경우)
+user + **types**.ts = userTypes.ts // 유저 도메인 타입 (여러개 일 경우)
 types.ts // 도메인 내 단독 파일일 경우
+```
 
 | 항목 | 규칙 | 예시 | 설명 |
 | --- | --- | --- | --- |
@@ -178,12 +204,14 @@ types.ts // 도메인 내 단독 파일일 경우
 
 템플릿 영역에서 컴포넌트 가져와서 사용하는걸 제외하고는 모두 케밥케이스(kebab-case)
 
+```javascript
 <template>
-<a-input />
-<AuthModal />
+    <a-input />
+    <AuthModal />
 </template>
 import { AuthModal} from './modal' // modal 안에 {default AuthModal} 로 export 되어있음
 import AuthModal from './modal/AuthModal.vue' // 직접 import 할 경우
+```
 
 ### 4. 폴더 구조 패턴 및 원칙
 

@@ -50,40 +50,47 @@ GORM(Go Object Relational Mapping) 라이브러리를 데이터베이스 추상�
 
 ### 1.3 lib/pkg/gorm/gorm.go 구현
 
-wide760var (
-dbMap = make(map[string]\*gorm.DB)
-mu sync.Mutex
+```go
+var (
+	dbMap = make(map[string]*gorm.DB)
+	mu    sync.Mutex
 )
+
 // ✅ prefix 기준 단일 DB 가져오기
-func NewGorm() \*gorm.DB {
-mu.Lock()
-defer mu.Unlock()
-prefix := "rdb"
-if db, ok := dbMap[prefix]; ok {
-return db
+func NewGorm() *gorm.DB {
+	mu.Lock()
+	defer mu.Unlock()
+	prefix := "rdb"
+	if db, ok := dbMap[prefix]; ok {
+		return db
+	}
+
+	newDB := connect(prefix)
+	dbMap[prefix] = newDB
+	log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
+	return newDB
 }
-newDB := connect(prefix)
-dbMap[prefix] = newDB
-log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
-return newDB
-}
+
 // ✅ 다중 prefix 연결 초기화 (map 리턴)
-func NewGormMap(prefixes ...string) map[string]\*gorm.DB {
-mu.Lock()
-defer mu.Unlock()
-for \_, prefix := range prefixes {
-if \_, ok := dbMap[prefix]; !ok {
-dbMap[prefix] = connect(prefix)
-log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
+func NewGormMap(prefixes ...string) map[string]*gorm.DB {
+	mu.Lock()
+	defer mu.Unlock()
+
+	for _, prefix := range prefixes {
+		if _, ok := dbMap[prefix]; !ok {
+			dbMap[prefix] = connect(prefix)
+			log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
+		}
+	}
+
+	// copy 리턴 (원본 보호용 선택 가능)
+	result := make(map[string]*gorm.DB)
+	for k, v := range dbMap {
+		result[k] = v
+	}
+	return result
 }
-}
-// copy 리턴 (원본 보호용 선택 가능)
-result := make(map[string]\*gorm.DB)
-for k, v := range dbMap {
-result[k] = v
-}
-return result
-}
+```
 
 ### 1.4 멀티 데이터베이스 Connection Pool 전략
 
@@ -95,57 +102,67 @@ NewGormMap 함수는 멀티 데이터베이스 환경에서의 연결 관리를 
 
 ### 1.5 데이터베이스 연결 함수
 
-wide760// 실제 연결 처리
-func connect(prefix string) \*gorm.DB {
-user := config.Get(fmt.Sprintf("%s.%s", prefix, User))
-password := config.Get(fmt.Sprintf("%s.%s", prefix, Password))
-addr := config.Get(fmt.Sprintf("%s.%s", prefix, Addr))
-port := config.GetInt(fmt.Sprintf("%s.%s", prefix, Port))
-name := config.Get(fmt.Sprintf("%s.%s", prefix, Name))
-maxIdleConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxIdleConns), 5)
-maxOpenConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxOpenConns), 10)
-maxConnLifeTime := time.Duration(config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxConnLifeTime), 5)) \* time.Minute
-dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-user, password, addr, port, name)
-gormLogger := log.NewGormLogrusLogger(logger.Info) // 필요한 로그레벨 선택
-db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-Logger: gormLogger,
-})
-if err != nil {
-log.Error(err)
-panic(fmt.Sprintf("gorm DB connection failed [%s]: %v", prefix, err))
+```go
+// 실제 연결 처리
+func connect(prefix string) *gorm.DB {
+	user := config.Get(fmt.Sprintf("%s.%s", prefix, User))
+	password := config.Get(fmt.Sprintf("%s.%s", prefix, Password))
+	addr := config.Get(fmt.Sprintf("%s.%s", prefix, Addr))
+	port := config.GetInt(fmt.Sprintf("%s.%s", prefix, Port))
+	name := config.Get(fmt.Sprintf("%s.%s", prefix, Name))
+	maxIdleConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxIdleConns), 5)
+	maxOpenConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxOpenConns), 10)
+	maxConnLifeTime := time.Duration(config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxConnLifeTime), 5)) * time.Minute
+
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+		user, password, addr, port, name)
+
+	gormLogger := log.NewGormLogrusLogger(logger.Info) // 필요한 로그레벨 선택
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+		Logger: gormLogger,
+	})
+	if err != nil {
+		log.Error(err)
+		panic(fmt.Sprintf("gorm DB connection failed [%s]: %v", prefix, err))
+	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		log.Error(err)
+		panic(fmt.Sprintf("sql.DB() init error [%s]: %v", prefix, err))
+	}
+	sqlDB.SetMaxIdleConns(maxIdleConns)
+	sqlDB.SetMaxOpenConns(maxOpenConns)
+	sqlDB.SetConnMaxLifetime(maxConnLifeTime)
+
+	return db
 }
-sqlDB, err := db.DB()
-if err != nil {
-log.Error(err)
-panic(fmt.Sprintf("sql.DB() init error [%s]: %v", prefix, err))
-}
-sqlDB.SetMaxIdleConns(maxIdleConns)
-sqlDB.SetMaxOpenConns(maxOpenConns)
-sqlDB.SetConnMaxLifetime(maxConnLifeTime)
-return db
-}
+```
 
 ### 1.6 Configuration-Driven 연결 관리
 
 connect() 함수는 환경변수 기반의 동적 설정을 통해 운영 환경별 유연성 제공
 
-wide760user := config.Get(fmt.Sprintf("%s.%s", prefix, User))
+```go
+user := config.Get(fmt.Sprintf("%s.%s", prefix, User))
 password := config.Get(fmt.Sprintf("%s.%s", prefix, Password))
 // ... 기타 설정
+```
 
 ### 1.7 설정 상수
 
-wide760const (
-User = "user"
-Password = "password"
-Addr = "addr"
-Port = "port"
-Name = "name"
-MaxIdleConns = "maxIdleConns"
-MaxOpenConns = "maxOpenConns"
-MaxConnLifeTime = "maxConnLifeTime"
+```go
+const (
+	User            = "user"
+	Password        = "password"
+	Addr            = "addr"
+	Port            = "port"
+	Name            = "name"
+	MaxIdleConns    = "maxIdleConns"
+	MaxOpenConns    = "maxOpenConns"
+	MaxConnLifeTime = "maxConnLifeTime"
 )
+```
 
 ---
 
@@ -181,13 +198,17 @@ connect() 함수에서 설정하는 기본값들은 일반적인 웹 애플리�
 
 ### 2.3 DSN(Data Source Name) 구성
 
-wide760dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-user, password, addr, port, name)
+```go
+dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+	user, password, addr, port, name)
+```
 
 DSN 파라미터 선택은 국제화와 데이터 정합성을 고려한 기술적 결정을 반영
 
-wide760dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-user, password, addr, port, name)
+```go
+dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+	user, password, addr, port, name)
+```
 
 **charset=utf8mb4**:
 
@@ -214,10 +235,12 @@ user, password, addr, port, name)
 
 Go의 고루틴 기반 동시성 모델에서 공유 자원에 대한 안전한 접근을 보장하기 위해 sync.Mutex를 활용
 
-wide760var (
-dbMap = make(map[string]\*gorm.DB)
-mu sync.Mutex
+```go
+var (
+	dbMap = make(map[string]*gorm.DB)
+	mu    sync.Mutex
 )
+```
 
 **Critical Section 보호**:
 
@@ -232,10 +255,12 @@ mu sync.Mutex
 
 ### 3.2 Defensive Copy Pattern
 
-wide760var (
-dbMap = make(map[string]\*gorm.DB)
-mu sync.Mutex
+```go
+var (
+	dbMap = make(map[string]*gorm.DB)
+	mu    sync.Mutex
 )
+```
 
 **동시성 안전성**:
 
@@ -245,18 +270,22 @@ mu sync.Mutex
 
 NewGormMap에서 원본 dbMap을 복사하여 반환하는 것은 Immutable Object 패턴을 적용한 방어적 설계
 
-wide760// copy 리턴 (원본 보호용 선택 가능)
-result := make(map[string]\*gorm.DB)
+```go
+// copy 리턴 (원본 보호용 선택 가능)
+result := make(map[string]*gorm.DB)
 for k, v := range dbMap {
-result[k] = v
+	result[k] = v
 }
 return result
+```
 
 ### 3.3 연결 재사용 최적화
 
-wide760if db, ok := dbMap[prefix]; ok {
-return db // 기존 연결 재사용
+```go
+if db, ok := dbMap[prefix]; ok {
+	return db  // 기존 연결 재사용
 }
+```
 
 이미 생성된 연결은 재사용하여 중복 연결 생성 방지
 
@@ -273,9 +302,11 @@ GORM을 통한 데이터베이스 추상화는 Hexagonal Architecture의 Port/Ad
 
 ### 4.2 GORM Config 전략
 
-wide760db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-Logger: gormLogger,
+```go
+db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+	Logger: gormLogger,
 })
+```
 
 실제 설정된 GORM 옵션:
 
@@ -283,22 +314,28 @@ Logger: gormLogger,
 
 GORM Config에서 Logger만을 명시적으로 설정한 것은 최소 설정 원칙(Principle of Least Configuration)을 따름
 
-wide760db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-Logger: gormLogger,
+```go
+db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+	Logger: gormLogger,
 })
+```
 
 ### 4.3 Connection Pool Integration
 
-wide760sqlDB, err := db.DB()
+```go
+sqlDB, err := db.DB()
 sqlDB.SetMaxIdleConns(maxIdleConns)
 sqlDB.SetMaxOpenConns(maxOpenConns)
 sqlDB.SetConnMaxLifetime(maxConnLifeTime)
+```
 
 Connection Pool 파라미터를 설정에서 읽어와 적용
 
 GORM과 database/sql 계층 간의 Connection Pool 설정 통합으로 두 추상화 레벨 간의 seamless한 연동을 보장
 
-wide760sqlDB, err := db.DB()
+```go
+sqlDB, err := db.DB()
 sqlDB.SetMaxIdleConns(maxIdleConns)
 sqlDB.SetMaxOpenConns(maxOpenConns)
 sqlDB.SetConnMaxLifetime(maxConnLifeTime)
+```

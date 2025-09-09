@@ -30,22 +30,24 @@ Storybook 내 컴포넌트는 아래와 같이 기능 및 사용 목적에 따�
 
 ## 2. Storybook 디렉토리 구조 및 규칙
 
+```
 libs
 └── shared
-└── ui
-└── src
-└── form-elements
-└── input-components
-└── cmp-button
-├── CmpButton.vue
-└── CmpButton.stories.ts
-└── cmp-button.scss
-└── ...
-└── ...
-└── display ...
-└── navigation ...
-└── feedback ...
-└── layout ...
+    └── ui
+        └── src
+            └── form-elements
+                └── input-components
+                    └── cmp-button
+                        ├── CmpButton.vue
+                        └── CmpButton.stories.ts
+                        └── cmp-button.scss
+                    └── ...
+                └── ...
+            └── display ...
+            └── navigation ...
+            └── feedback ...
+            └── layout ...
+```
 
 - 각 컴포넌트는 반드시 해당 분류 폴더 하위에 위치합니다.
 - Story 파일은 `*.stories.ts` 혹은 `*.stories.mdx` 형태(markdown folder)로 작성합니다.
@@ -64,132 +66,151 @@ scss 파일은 디자이너와 협의하여 진행합니다. 스타일 공통 �
 
 ### 기본 컴포넌트 (.vue)
 
+```javascript
 #CmpButton.vue
 <template>
-<a-button
-:class="rootClass"
-:disabled="disabled"
-:html-type="htmlType"
-:href="href"
-:target="target"
-:loading="loading"
-@click="onClick"
->
-<slot />
-<template #icon>
-<slot name="icon" />
+  <a-button
+    :class="rootClass"
+    :disabled="disabled"
+    :html-type="htmlType"
+    :href="href"
+    :target="target"
+    :loading="loading"
+    @click="onClick"
+  >
+    <slot />
+    <template #icon>
+      <slot name="icon" />
+    </template>
+  </a-button>
 </template>
-</a-button>
-</template>
+
 <script lang="ts" setup>
 import { computed } from 'vue';
+
 interface ButtonProps {
-type?:
-| 'primary'
-| 'secondary'
-| 'tertiary'
-| 'ghost'
-| 'link'
-| 'auto'
-| 'default';
-size?: 'small' | 'middle';
-danger?: boolean;
-disabled?: boolean;
-htmlType?: 'button' | 'submit' | 'reset';
-href?: string;
-target?: string;
-accent?: boolean;
-loading?: boolean;
+  type?:
+    | 'primary'
+    | 'secondary'
+    | 'tertiary'
+    | 'ghost'
+    | 'link'
+    | 'auto'
+    | 'default';
+  size?: 'small' | 'middle';
+  danger?: boolean;
+  disabled?: boolean;
+  htmlType?: 'button' | 'submit' | 'reset';
+  href?: string;
+  target?: string;
+  accent?: boolean;
+  loading?: boolean;
 }
+
 const props = withDefaults(defineProps<ButtonProps>(), {
-type: 'default',
-size: 'middle',
-htmlType: 'button',
-danger: false,
-disabled: false,
-accent: false,
-loading: false,
+  type: 'default',
+  size: 'middle',
+  htmlType: 'button',
+  danger: false,
+  disabled: false,
+  accent: false,
+  loading: false,
 });
+
 const emit = defineEmits<{
-click: [event: MouseEvent];
+  click: [event: MouseEvent];
 }>();
+
 const onClick = (event: MouseEvent) => {
-if (!props.disabled) {
-emit('click', event);
-}
+  if (!props.disabled) {
+    emit('click', event);
+  }
 };
+
 const rootClass = computed(() => {
-const classes = ['cmp-button'];
-// 타입별 클래스 처리
-const buttonType = props.type === 'default' ? 'secondary' : props.type;
-classes.push(buttonType);
-// 크기별 클래스
-if (props.size === 'small') {
-classes.push('small');
-}
-// 위험 버튼 (secondary, ghost만 지원)
-if (props.danger && ['secondary', 'ghost'].includes(props.type)) {
-classes.push('danger');
-}
-// 링크 타입에서 accent 색상
-if (props.accent && props.type === 'link') {
-classes.push('accent');
-}
-if (props.type === 'default') {
-classes.push('secondary');
-}
-if (props.type === 'auto') {
-classes.push('auto');
-}
-return classes;
+  const classes = ['cmp-button'];
+
+  // 타입별 클래스 처리
+  const buttonType = props.type === 'default' ? 'secondary' : props.type;
+  classes.push(buttonType);
+
+  // 크기별 클래스
+  if (props.size === 'small') {
+    classes.push('small');
+  }
+
+  // 위험 버튼 (secondary, ghost만 지원)
+  if (props.danger && ['secondary', 'ghost'].includes(props.type)) {
+    classes.push('danger');
+  }
+
+  // 링크 타입에서 accent 색상
+  if (props.accent && props.type === 'link') {
+    classes.push('accent');
+  }
+
+  if (props.type === 'default') {
+    classes.push('secondary');
+  }
+
+  if (props.type === 'auto') {
+    classes.push('auto');
+  }
+
+  return classes;
 });
 </script>
+
 <style lang="scss">
 @use './cmp-button.scss';
 </style>
+```
 
 ### 기본 스토리 구성 (.stories.ts)
-
+```javascript
 const meta = {
-title: 'FormElements/InputComponents/CmpButton',
-component: CmpButton,
-tags: ['autodocs'],
-parameters: {
-componentSubtitle: 'CMP 디자인 시스템의 Button 컴포넌트입니다.',
-docs: {
-description: {
-component: ...,
-},
-},
-},
-args: {
-onClick: fn(),
-},
-argTypes: {
-type: {
-control: 'select',
-options: [
-'default',
-'primary',
-...,
-],
-...
-}
-}
+  title: 'FormElements/InputComponents/CmpButton',
+  component: CmpButton,
+  tags: ['autodocs'],
+  parameters: {
+    componentSubtitle: 'CMP 디자인 시스템의 Button 컴포넌트입니다.',
+    docs: {
+      description: {
+        component: ...,
+      },
+    },
+  },
+  args: {
+    onClick: fn(),
+  },
+  argTypes: {
+    type: {
+      control: 'select',
+      options: [
+        'default',
+        'primary',
+        ...,
+      ],
+      ...
+    }
+  }
 } as Meta<typeof CmpButton>;
+
 export default meta;
 type Story = StoryObj<typeof meta>;
+
 // 타입별 버튼들
 export const Default: Story = {
-render: (args) => ({
-components: { CmpButton },
-setup() {
-return { args };
-},
-template: `<CmpButton v-bind="args">버튼</CmpButton>`,
-}),
+  render: (args) => ({
+    components: { CmpButton },
+    setup() {
+      return { args };
+    },
+    template: `<CmpButton v-bind="args">버튼</CmpButton>`,
+  }),
 };
 ...
+```
 
 ### 필수 작성 항목
 

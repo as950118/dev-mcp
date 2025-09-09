@@ -13,16 +13,18 @@ none
 
 ## **모노레포의 ui, style 위치**
 
+```
 apps/
-└── okestro-cmp-app-admin/ # 앱
+└── okestro-cmp-app-admin/   # 앱
 libs/
-└── shared/
-├── style/ # 공통 SCSS
-└── ui/ # 공통 컴포넌트 + Storybook + 컴포넌트 전용 스타일
-packages/ # 서비스별 패키지
-├── cmp/
-├── inventory/
-└── monitoring/
+  └── shared/
+      ├── style/             # 공통 SCSS
+      └── ui/                # 공통 컴포넌트 + Storybook + 컴포넌트 전용 스타일
+packages/                    # 서비스별 패키지
+  ├── cmp/
+  ├── inventory/
+  └── monitoring/        
+```
 
 - **공통 스타일**은 libs/shared/style에서 관리합니다.
 - **컴포넌트별 스타일**은 libs/shared/ui 내에서 관리하며 Storybook 문서와 함께 구성됩니다.
@@ -30,15 +32,21 @@ packages/ # 서비스별 패키지
 
 ## **컴포넌트 구성 (with Storybook)**
 
+```
 cmp-button/
-├── cmp-button.scss
-├── CmpButon.stories.ts
-└── CmpButton.vue<template>
-<button class="cmp-button">Click me</button>
+  ├── cmp-button.scss
+  ├── CmpButon.stories.ts
+  └── CmpButton.vue
+```
+```javascript
+<template>
+  <button class="cmp-button">Click me</button>
 </template>
+
 <style lang="scss">
 @use './cmp-button.scss';
 </style>
+```
 
 - 모든 컴포넌트는 다음 3개 파일로 구성됩니다.
 
@@ -75,7 +83,9 @@ cmp-button/
 
 #### 클래스 선언 순서
 
+```javascript
 <a-alert class="cmp-alert status-success pd-0" />
+```
 
 1. 컴포넌트 구분 클래스
 2. 상태 클래스
@@ -83,20 +93,22 @@ cmp-button/
 
 #### 클래스 계층 정의 (상황에 따라 변동/생략 가능)
 
+```javascript
 <div class="container">
-<div class="blah-wrap">
-<div class="blah-list">
-<div class="blah-list-head">
-{{ construct.header }}
+  <div class="blah-wrap">
+    <div class="blah-list">
+      <div class="blah-list-head">
+        {{ construct.header }}
+      </div>
+      <div class="blah-list-body">
+        <div class="blah-list-item mb-4">
+          {{ item.name }}
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-<div class="blah-list-body">
-<div class="blah-list-item mb-4">
-{{ item.name }}
-</div>
-</div>
-</div>
-</div>
-</div>
+```
 
 1. container
 2. contents
@@ -115,25 +127,27 @@ cmp-button/
 
 ## **libs/shared/style 폴더구조**
 
+```
 libs/shared/style/
 ├── src/
-│ ├── scss/
-│ │ ├── index.scss
-│ │ ├── abstracts/
-│ │ ├── base/
-│ │ └── common/
-│ ├── css/
-│ │ ├── cmpbf-dark.css
-│ │ └── cmpbf-light.css
-│ ├── fonts/
-│ ├── images/
-│ │ ├── icon/
-│ │ │ ├── 아이콘.svg
-│ │ └── 이미지.png
-│ └── index.ts
+│   ├── scss/
+│   │   ├── index.scss
+│   │   ├── abstracts/
+│   │   ├── base/
+│   │   └── common/
+│   ├── css/
+│   │   ├── cmpbf-dark.css
+│   │   └── cmpbf-light.css
+│   ├── fonts/
+│   ├── images/
+│   │   ├── icon/
+│   │   │   ├── 아이콘.svg
+│   │   └── 이미지.png
+│   └── index.ts
 ├── package.json
 ├── project.json
 └── stylelint.config.js
+```
 
 - **SCSS는 세 가지로 구분**됩니다:
 

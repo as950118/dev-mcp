@@ -29,11 +29,13 @@ none
 
 - 와일드 카드 import을 사용하지 않는다.
 
-  - File > Settings > Editor > Code Style > Java > Imports
-    Use single class import : 체크
-    Class count to use import with '\*' : 최대값 999로 설정
-    Names count to use static import with '\*' : 최대값 999로 설정
+  - ```
+    File > Settings > Editor > Code Style > Java > Imports
 
+    Use single class import : 체크
+    Class count to use import with '*' : 최대값 999로 설정
+    Names count to use static import with '*' : 최대값 999로 설정
+    ```
     출처: <https://hianna.tistory.com/835>
 - import은 줄 바꿈을 하지 않는다.(열 제한은 import 구문에 적용되지 않는다.)
 - non-static, static import는 블록으로 구분하며 둘 다 있으면 개항으로 블럭을 나눈다.
@@ -191,10 +193,11 @@ PR 메시지 포맷
 - 꼬리말(Footer)
 
   - **예시**
-
+    ```
     CMP-123(feature): 인시던트 기능 추가
     신규 인시던트 등록, 조회, 수정 기능 API 구현
     Related: CMP-99, CMP-102
+    ```
 
 | **Type** | **설명** |
 | --- | --- |
@@ -268,16 +271,18 @@ PR 메시지 포맷
 | `@author` | (필요 시) 작성자 정보 |
 | `@since` | (선택) 도입 버전 명시 |
 
-java/\*\*
-\* 사용자의 인증 상태를 확인한다.
-\*
-\* @param userId 사용자 ID
-\* @return 인증된 경우 true, 그렇지 않으면 false
-\* @throws UserNotFoundException 사용자 정보가 없을 경우
-\*/
+```java
+/**
+ * 사용자의 인증 상태를 확인한다.
+ *
+ * @param userId 사용자 ID
+ * @return 인증된 경우 true, 그렇지 않으면 false
+ * @throws UserNotFoundException 사용자 정보가 없을 경우
+ */
 public boolean isAuthenticated(String userId) throws UserNotFoundException {
-...
+    ...
 }
+```
 
 #### 3.2.2. 한 줄 주석 (`//`)
 
@@ -292,11 +297,13 @@ validatePassword(password);
 - 여러 줄의 설명이 필요한 경우 사용
 - 일반적으로 JavaDoc 외의 설명이 필요할 때 제한적으로 사용
 
-java/\*
-\* 로그인 실패 시 처리 로직:
-\* - 실패 횟수 증가
-\* - 잠금 여부 확인
-\*/
+```java
+/*
+ * 로그인 실패 시 처리 로직:
+ * - 실패 횟수 증가
+ * - 잠금 여부 확인
+ */
+```
 
 #### 3.2.4. TODO / FIXME / NOTE 주석
 
@@ -306,9 +313,11 @@ java/\*
 | `FIXME:` | 오류/버그 표시 | 나중에 수정해야 할 부분 |
 | `NOTE:` | 중요 참고사항 | 주의가 필요한 로직 설명 등 |
 
-java// TODO: 소셜 로그인 로직 추가 예정
+```java
+// TODO: 소셜 로그인 로직 추가 예정
 // FIXME: NPE 가능성 있음 - null 체크 필요
 // NOTE: 이 로직은 B2B 전용 기능이므로 주의
+```
 
 #### 3.2.5. 금지사항
 

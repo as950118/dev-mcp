@@ -50,7 +50,8 @@ none
 
    - 최종 사용자(서비스 이용자)용 화면
    - 공통 코드 조회하여 드롭다운, 상태 표시 등에 활용
-8c5438cd-96d4-4c5b-a10b-dd06c1f5a7fc/f562d20f-bf6c-412c-affb-d78a16814320/static/mermaid-diagramcom.atlassian.ecosystem9efab9f0-9e28-4493-9e3a-499aed4c904aari:cloud:ecosystem::extension/8c5438cd-96d4-4c5b-a10b-dd06c1f5a7fc/f562d20f-bf6c-412c-affb-d78a16814320/static/mermaid-diagramMermaid diagramextensionPRODUCTIONgraph TD
+8c5438cd-96d4-4c5b-a10b-dd06c1f5a7fc/f562d20f-bf6c-412c-affb-d78a16814320/static/mermaid-diagramcom.atlassian.ecosystem9efab9f0-9e28-4493-9e3a-499aed4c904aari:cloud:ecosystem::extension/8c5438cd-96d4-4c5b-a10b-dd06c1f5a7fc/f562d20f-bf6c-412c-affb-d78a16814320/static/mermaid-diagramMermaid diagramextensionPRODUCTION
+graph TD
 DB[DB]
 Backend[Backend]
 Front[Front]
@@ -123,6 +124,7 @@ Front --> User
 - 배포: CI/CD를 통한 자동 반영
 
 8c5438cd-96d4-4c5b-a10b-dd06c1f5a7fc/f562d20f-bf6c-412c-affb-d78a16814320/static/mermaid-diagramcom.atlassian.ecosystemcabdf198-4881-4c3d-9a88-7c3272af1d77ari:cloud:ecosystem::extension/8c5438cd-96d4-4c5b-a10b-dd06c1f5a7fc/f562d20f-bf6c-412c-affb-d78a16814320/static/mermaid-diagramMermaid diagramextensionPRODUCTIONclassDiagram
+```mermaid
 class DB {
 +MariaDB
 +공통 코드 테이블
@@ -185,6 +187,7 @@ API\_Layer <.. Service\_Layer : 서비스 호출
 Service\_Layer <.. Front : API 호출
 Service\_Layer <.. AdminUI : 관리 기능 호출
 Mermaid diagramdefaultcabdf198-4881-4c3d-9a88-7c3272af1d77
+```
 
 ---
 
@@ -192,41 +195,46 @@ Mermaid diagramdefaultcabdf198-4881-4c3d-9a88-7c3272af1d77
 
 - GET /common-code/{groupId} → 그룹별 코드 목록
 
+```json
 응답 예시:
 [
-{
-"code": "A",
-"label": "활성",
-"sortOrder": 1
-},
-{
-"code": "I",
-"label": "비활성",
-"sortOrder": 2
-}
+  {
+    "code": "A",
+    "label": "활성",
+    "sortOrder": 1
+  },
+  {
+    "code": "I",
+    "label": "비활성",
+    "sortOrder": 2
+  }
 ]
+```
 
 - POST /common-code → 코드 등록 (관리자)
 
+```json
 요청 예시:
 {
-"groupId": "status",
-"code": "A",
-"labelKo": "활성",
-"labelEn": "Active",
-"sortOrder": 1
+  "groupId": "status",
+  "code": "A",
+  "labelKo": "활성",
+  "labelEn": "Active",
+  "sortOrder": 1
 }
+```
 
 - PUT /common-code/{codeId} → 코드 수정
 
+```json
 요청 예시:
 {
-"labelKo": "비활성",
-"labelEn": "Inactive",
-"sortOrder": 2,
-"isActive": false
+  "labelKo": "비활성",
+  "labelEn": "Inactive",
+  "sortOrder": 2,
+  "isActive": false
 }
-
+```
 ---
 
 # 7. DB 스키마 정의

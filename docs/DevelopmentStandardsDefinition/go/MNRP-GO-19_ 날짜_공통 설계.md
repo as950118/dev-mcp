@@ -25,21 +25,22 @@ Java 진영의 TimestampConverter, Formatter, Validator, DTO 구조와 동일한
 
 ## 2. 디렉토리 구조
 
+```
 time/
 ├── README.md
 ├── time.go
 ├── converter/
-│ ├── converter.go
-│ └── converter\_test.go
+│   ├── converter.go
+│   └── converter_test.go
 ├── formatter/
-│ ├── formatter.go
-│ └── formatter\_test.go
+│   ├── formatter.go
+│   └── formatter_test.go
 ├── validator/
-│ ├── validator.go
-│ └── validator\_test.go
+│   ├── validator.go
+│   └── validator_test.go
 ├── vo/
-│ └── time.go
-
+│   └── time.go
+```
 ---
 
 ## 3. 주요 기능
@@ -60,18 +61,23 @@ time/
 
 ## 4. 사용 예시
 
-goimport (
-"pkg/time/formatter"
-"pkg/time/validator"
-"pkg/time/converter"
+```go
+import (
+    "pkg/time/formatter"
+    "pkg/time/validator"
+    "pkg/time/converter"
 )
+
 // 유효성 검사
 if validator.IsValid(ts) { ... }
+
 // 로그 포맷 변환
 logStr := formatter.ToLogFormat(ts)
+
 // time.Time <-> timestamp 변환
 nowTs := converter.GetCurrentTimestamp()
-localTime, \_ := converter.ToLocalDateTime(nowTs)
+localTime, _ := converter.ToLocalDateTime(nowTs)
+```
 
 ---
 
@@ -79,7 +85,7 @@ localTime, \_ := converter.ToLocalDateTime(nowTs)
 
 - 각 하위 패키지별로 단위 테스트 파일(\*\_test.go) 제공
 - 정상/비정상/경계값/예외 케이스까지 폭넓게 커버
-- go test ./...
+- `go test ./...`
 
   명령으로 전체 자동화 테스트 가능
 

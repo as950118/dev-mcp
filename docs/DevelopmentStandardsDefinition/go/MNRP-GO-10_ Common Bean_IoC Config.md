@@ -41,28 +41,34 @@ Go는 Java/Spring처럼 Bean, IoC Container라는 용어를 공식적으로 사�
 
 #### (1) 공통 Provider 패키지 구조 예시
 
+```
 internal/ioc/
-├── common.go # 공통 Bean 등록
-├── db.go # DB Bean
-├── kafka.go # Kafka Bean
-├── config.go # 설정 Bean
-└── logger.go # 로거 Bean
+  ├── common.go      # 공통 Bean 등록
+  ├── db.go          # DB Bean
+  ├── kafka.go       # Kafka Bean
+  ├── config.go      # 설정 Bean
+  └── logger.go      # 로거 Bean
+```
 
 #### (2) 공통 Bean 등록 코드
 
-go// internal/ioc/common.go
+```go
+// internal/ioc/common.go
 package ioc
+
 import (
-"go.uber.org/fx"
+    "go.uber.org/fx"
 )
+
 var Module = fx.Options(
-fx.Provide(
-NewConfig, // 환경설정 Bean
-NewLogger, // 로거 Bean
-NewDB, // DB Bean
-NewKafkaClient, // Kafka Bean
-),
+    fx.Provide(
+        NewConfig,      // 환경설정 Bean
+        NewLogger,      // 로거 Bean
+        NewDB,          // DB Bean
+        NewKafkaClient, // Kafka Bean
+    ),
 )
+```
 
 - 한글 주석: 여러 프로젝트에서 재사용 가능한 Bean을 한 곳에 모아 관리
 
@@ -72,38 +78,42 @@ NewKafkaClient, // Kafka Bean
 
 ### 3.1 Config, Logger, DB, Kafka Bean 예시
 
-go// internal/ioc/config.go
-func NewConfig() (\*Config, error) {
-// 환경 변수, 파일 등에서 읽어와 Config 객체 생성
-return &Config{/\* ... \*/}, nil
+```go
+// internal/ioc/config.go
+func NewConfig() (*Config, error) {
+    // 환경 변수, 파일 등에서 읽어와 Config 객체 생성
+    return &Config{/* ... */}, nil
 }
+
 // internal/ioc/logger.go
-func NewLogger(cfg \*Config) (\*zap.Logger, error) {
-// 로그 레벨/포맷/로테이션 등 설정
-logger, err := zap.NewProduction()
-if err != nil {
-return nil, err
+func NewLogger(cfg *Config) (*zap.Logger, error) {
+    // 로그 레벨/포맷/로테이션 등 설정
+    logger, err := zap.NewProduction()
+    if err != nil {
+        return nil, err
+    }
+    return logger, nil
 }
-return logger, nil
-}
+
 // internal/ioc/db.go
-func NewDB(lc fx.Lifecycle, cfg \*Config, logger \*zap.Logger) (\*sql.DB, error) {
-db, err := sql.Open("mysql", cfg.DB.DSN)
-if err != nil {
-return nil, err
+func NewDB(lc fx.Lifecycle, cfg *Config, logger *zap.Logger) (*sql.DB, error) {
+    db, err := sql.Open("mysql", cfg.DB.DSN)
+    if err != nil {
+        return nil, err
+    }
+    lc.Append(fx.Hook{
+        OnStart: func(ctx context.Context) error {
+            logger.Info("DB 연결 시작")
+            return db.PingContext(ctx)
+        },
+        OnStop: func(ctx context.Context) error {
+            logger.Info("DB 연결 해제")
+            return db.Close()
+        },
+    })
+    return db, nil
 }
-lc.Append(fx.Hook{
-OnStart: func(ctx context.Context) error {
-logger.Info("DB 연결 시작")
-return db.PingContext(ctx)
-},
-OnStop: func(ctx context.Context) error {
-logger.Info("DB 연결 해제")
-return db.Close()
-},
-})
-return db, nil
-}
+```
 
 - 한글 주석: Bean 생성과 동시에 fx.Lifecycle로 리소스 관리
 
@@ -113,20 +123,24 @@ return db, nil
 
 ### 4.1 main.go에서의 사용 예시
 
-gopackage main
+```go
+package main
+
 import (
-"go.uber.org/fx"
-"jobs/agent/projects/internal/ioc"
-"jobs/agent/projects/server"
+    "go.uber.org/fx"
+    "jobs/agent/projects/internal/ioc"
+    "jobs/agent/projects/server"
 )
+
 func main() {
-app := fx.New(
-ioc.Module, // 공통 Bean 등록
-server.Module, // 비즈니스 로직 Bean 등록
-fx.Invoke(server.Run), // 서버 엔트리포인트
-)
-app.Run()
+    app := fx.New(
+        ioc.Module,        // 공통 Bean 등록
+        server.Module,     // 비즈니스 로직 Bean 등록
+        fx.Invoke(server.Run), // 서버 엔트리포인트
+    )
+    app.Run()
 }
+```
 
 - 한글 주석: 공통 Bean과 비즈니스 Bean을 조합해 DI 그래프 완성
 

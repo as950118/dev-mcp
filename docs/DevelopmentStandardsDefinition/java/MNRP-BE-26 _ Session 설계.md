@@ -60,26 +60,30 @@ Local Session 자세히 보기
 
 - 특별한 설정 없이 일반적인 Controller에서 `HttpSession`을 주입받아 사용
 
-javaimport org.springframework.stereotype.Controller;
+```java
+import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import jakarta.servlet.http.HttpSession;
 import java.util.UUID;
+
 @Controller
 @RequestMapping("/session-test")
 public class SessionTestController {
-@GetMapping("/local")
-@ResponseBody
-public String testLocalSession(HttpSession session) {
-String sessionId = (String) session.getAttribute("sessionId");
-if (sessionId == null) {
-sessionId = UUID.randomUUID().toString();
-session.setAttribute("sessionId", sessionId);
+
+    @GetMapping("/local")
+    @ResponseBody
+    public String testLocalSession(HttpSession session) {
+        String sessionId = (String) session.getAttribute("sessionId");
+        if (sessionId == null) {
+            sessionId = UUID.randomUUID().toString();
+            session.setAttribute("sessionId", sessionId);
+        }
+        return "Current Local Session ID: " + sessionId;
+    }
 }
-return "Current Local Session ID: " + sessionId;
-}
-}
+```
 
 ## 중앙 세션 저장소 (Redis 활용)
 
@@ -108,45 +112,54 @@ Redis Session 자세히 보기
 
 1. 의존성 추가
 
-yamldependencies {
-// 1. Spring Data Redis: Redis와 쉽게 연동하는 기능을 제공합니다.
-implementation("org.springframework.boot:spring-boot-starter-data-redis")
-// 2. Spring Session Data Redis: HttpSession을 Redis 기반으로 동작하도록 자동 설정합니다.
-implementation("org.springframework.session:spring-session-data-redis")
+```java
+dependencies {
+    // 1. Spring Data Redis: Redis와 쉽게 연동하는 기능을 제공합니다.
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    // 2. Spring Session Data Redis: HttpSession을 Redis 기반으로 동작하도록 자동 설정합니다.
+    implementation("org.springframework.session:spring-session-data-redis")
 }
+```
 
 2. `application.properties` 설정 추가
 
-yaml# Redis 설정
+```yml
+# Redis 설정
 spring.data.redis.host=localhost
 spring.data.redis.port=6379
+
 # Spring Session 저장소 타입을 redis로 지정
 spring.session.store-type=redis
 # 세션 타임아웃 설정 (예: 30분)
 spring.session.timeout=30m
+```
 
 3. Controller 코드는 로컬 세션 방식과 동일 (Spring Session이 처리)
 
-javaimport org.springframework.stereotype.Controller;
+```java
+import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import jakarta.servlet.http.HttpSession;
 import java.util.UUID;
+
 @Controller
 @RequestMapping("/session-test")
 public class SessionTestController {
-@GetMapping("/redis")
-@ResponseBody
-public String testRedisSession(HttpSession session) {
-String sessionId = (String) session.getAttribute("sessionId");
-if (sessionId == null) {
-sessionId = UUID.randomUUID().toString();
-session.setAttribute("sessionId", sessionId);
+
+    @GetMapping("/redis")
+    @ResponseBody
+    public String testRedisSession(HttpSession session) {
+        String sessionId = (String) session.getAttribute("sessionId");
+        if (sessionId == null) {
+            sessionId = UUID.randomUUID().toString();
+            session.setAttribute("sessionId", sessionId);
+        }
+        return "Current Local Session ID: " + sessionId;
+    }
 }
-return "Current Local Session ID: " + sessionId;
-}
-}
+```
 
 ## 토큰 기반 무상태(Stateless) 세션 (JWT 활용)
 
@@ -175,57 +188,66 @@ Token Session 자세히 보기
 
 1. 의존성 추가
 
-yamldependencies {
-implementation("io.jsonwebtoken:jjwt-api:0.12.5")
-runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.5")
-runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.5")
+```java
+dependencies {
+    implementation("io.jsonwebtoken:jjwt-api:0.12.5")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.5")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.5")
 }
+```
 
 1. JWT 유틸리티 및 필터, SecurityConfig 설정
 
-java// JwtUtil.java - JWT 생성 및 검증 유틸리티
+```java
+// JwtUtil.java - JWT 생성 및 검증 유틸리티
 @Component
 public class JwtUtil {
-private final SecretKey key = Jwts.SIG.HS256.key().build(); // 실제로는 application.properties 등에서 관리
-public String generateToken(String username) {
-return Jwts.builder()
-.subject(username)
-.issuedAt(new Date())
-.expiration(new Date(System.currentTimeMillis() + 1000 \* 60 \* 60)) // 1시간
-.signWith(key)
-.compact();
+    private final SecretKey key = Jwts.SIG.HS256.key().build(); // 실제로는 application.properties 등에서 관리
+
+    public String generateToken(String username) {
+        return Jwts.builder()
+                .subject(username)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60)) // 1시간
+                .signWith(key)
+                .compact();
+    }
+
+    public String getUsernameFromToken(String token) {
+        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject();
+    }
 }
-public String getUsernameFromToken(String token) {
-return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject();
-}
-}
+
 // JwtAuthenticationFilter.java - 요청 헤더에서 토큰을 검증하는 필터
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-private final JwtUtil jwtUtil;
-// ... doFilterInternal 구현 ...
-// 토큰 파싱 -> 유효성 검증 -> SecurityContext에 인증 정보 저장
+    private final JwtUtil jwtUtil;
+    // ... doFilterInternal 구현 ...
+    // 토큰 파싱 -> 유효성 검증 -> SecurityContext에 인증 정보 저장
 }
+
 // SecurityConfig.java - Spring Security 설정
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
-private final JwtAuthenticationFilter jwtAuthenticationFilter;
-@Bean
-public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-http
-.csrf(AbstractHttpConfigurer::disable)
-.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // 세션을 사용하지 않음
-.authorizeHttpRequests(auth -> auth
-.requestMatchers("/auth/login").permitAll()
-.anyRequest().authenticated()
-)
-.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
-return http.build();
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // 세션을 사용하지 않음
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/auth/login").permitAll()
+                .anyRequest().authenticated()
+            )
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
 }
-}
+```
 
 ## 비교 및 추천
 
@@ -262,13 +284,15 @@ return http.build();
 
   - 참조 사이트 : <https://develop-706.tistory.com/31>
 
+```yml
 server:
-servlet:
-session:
-cookie:
-http-only: true # Javascript에서 쿠키 접근 방지
-secure: true # HTTPS 환경에서만 쿠키 전송
-same-site: Strict # CSRF 공격 방지
+  servlet:
+    session:
+      cookie:
+        http-only: true   # Javascript에서 쿠키 접근 방지
+        secure: true      # HTTPS 환경에서만 쿠키 전송
+        same-site: Strict # CSRF 공격 방지
+```
 
 ## 구현
 
@@ -276,181 +300,224 @@ same-site: Strict # CSRF 공격 방지
 
 - 의존성 설정
 
-yamldependencies {
-implementation("org.springframework.boot:spring-boot-starter-data-redis")
-implementation("org.springframework.session:spring-session-data-redis")
+```java
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+    implementation("org.springframework.session:spring-session-data-redis")
 }
+```
 
 - 설정 파일 추가
 
-yamlspring:
-session:
-store-type: redis
-timeout: 30m # 유휴 만료 시간
-redis:
-host: localhost
-port: 6379
+```yml
+spring:
+  session:
+    store-type: redis
+    timeout: 30m # 유휴 만료 시간
+  redis:
+    host: localhost
+    port: 6379
+
 server:
-servlet:
-session:
-cookie:
-http-only: true # Javascript에서 쿠키 접근 방지
-secure: true # HTTPS 환경에서만 쿠키 전송
-same-site: Strict # CSRF 공격 방지
+  servlet:
+    session:
+      cookie:
+        http-only: true   # Javascript에서 쿠키 접근 방지
+        secure: true      # HTTPS 환경에서만 쿠키 전송
+        same-site: Strict # CSRF 공격 방지
+```
 
 ### SessionKeyTypeCd
 
-javapublic enum SessionKeyTypeCd {
-// --- Common Domain (공통) ---
-/\*\* 현재 로그인한 사용자 정보 객체 (가장 대표적인 세션 데이터) \*/
-COMMON\_USER\_INFO("common:userInfo", "사용자 정보", UserDto.class),
-/\*\* 2단계 인증(MFA)을 통과했는지 여부를 담는 임시 상태 \*/
-COMMON\_MFA\_AUTHENTICATED("common:mfaAuthenticated", "MFA 인증 여부", Boolean.class),
-/\*\* 사용자가 마지막으로 동의한 약관 버전 정보 \*/
-COMMON\_LAST\_AGREED\_TERMS\_VERSION("common:lastAgreedTermsVersion", "사용자 약관 정보", String.class),
-// finops
-// aws
-// vmware
-private final String key;
-private final String description;
-private final Class<?> valueType;
-SessionKeyTypeCd(String key, String description, Class<?> valueType) {
-this.key = key;
-this.description = description;
-this.valueType = valueType;
+```java
+public enum SessionKeyTypeCd {
+
+    // --- Common Domain (공통) ---
+    /** 현재 로그인한 사용자 정보 객체 (가장 대표적인 세션 데이터) */
+	COMMON_USER_INFO("common:userInfo", "사용자 정보", UserDto.class), 
+    /** 2단계 인증(MFA)을 통과했는지 여부를 담는 임시 상태 */
+    COMMON_MFA_AUTHENTICATED("common:mfaAuthenticated", "MFA 인증 여부", Boolean.class),
+    /** 사용자가 마지막으로 동의한 약관 버전 정보 */
+    COMMON_LAST_AGREED_TERMS_VERSION("common:lastAgreedTermsVersion", "사용자 약관 정보", String.class),
+
+   // finops
+   // aws
+   // vmware
+
+    private final String key;
+    private final String description;
+    private final Class<?> valueType;
+    
+    SessionKeyTypeCd(String key, String description, Class<?> valueType) {
+        this.key = key;
+        this.description = description;
+        this.valueType = valueType;
+    }
+    
+    public Class<?> getValueType() { return valueType; }
 }
-public Class<?> getValueType() { return valueType; }
-}
+```
 
 ### SessionUtil
 
-javaimport org.springframework.stereotype.Component;
+```java
+import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+
 @Component
 @Slf4j
 public class SessionUtil {
-public void setAttribute(SessionKeyTypeCd sessionKeyTypeCd, Object value) {
-HttpSession session = getSession(true);
-// 1. Null 체크
-if (value == null) {
-session.removeAttribute(key.getKey());
-return;
+    public void setAttribute(SessionKeyTypeCd sessionKeyTypeCd, Object value) {
+        HttpSession session = getSession(true);
+        
+        // 1. Null 체크
+        if (value == null) {
+            session.removeAttribute(key.getKey());
+            return;
+        }
+        
+        // 2. 타입 검증
+        if (!key.getValueType().isAssignableFrom(value.getClass())) {
+            throw new IllegalArgumentException(
+                String.format("Expected type %s for key %s, but got %s", 
+                    key.getValueType().getSimpleName(), 
+                    key.name(), 
+                    value.getClass().getSimpleName())
+            );
+        }
+        
+        // 3. Serializable 체크
+        if (!(value instanceof Serializable)) {
+            throw new IllegalArgumentException("Session value must be Serializable");
+        }
+        
+        session.setAttribute(key.getKey(), value);
+        log.debug("Session attribute set: {} = {} ({})", 
+            key, value, value.getClass().getSimpleName());
+
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T getAttribute(SessionKeyTypeCd sessionKeyTypeCd) {
+        HttpSession session = getSession(false);
+        if (session != null) {
+            Object value = session.getAttribute(sessionKeyTypeCd.getKey());
+            if (value != null) {
+                // 타입 검증 후 안전한 캐스팅
+                if (sessionKeyTypeCd.getValueType().isAssignableFrom(value.getClass())) {
+                    return (T) value;
+                } else {
+                    log.warn("Type mismatch for key {}: expected {}, got {}", 
+                        sessionKeyTypeCd, sessionKeyTypeCd.getValueType(), value.getClass());
+                }
+            }
+        }
+        return null;
+
+    }
+
+    public void invalidate() {
+        try {
+            HttpSession session = getSession(false);
+            
+            if (session != null) {
+                String jwt = getAttribute(SessionKeyTypeCd.COMMON_JWT_ACCESS_TOKEN);
+                // 인증 서버에 토큰 무효화 요청 (예: RestTemplate 호출 등)
+                authServerClient.invalidateToken(jwt);
+                session.invalidate();
+                log.info("Session invalidated and JWT token invalidated");
+            }
+            
+        } catch (Exception e) {
+            log.error("Failed to invalidate session", e);
+        }
+
+    }
+
+    // 추가 유틸리티 메서드들도 공통 getSession() 활용
+    public boolean hasSession() {
+        try {
+            return getSession(false) != null;
+        } catch (Exception e) {
+            return false;
+        }
+
+    }
+
+    public String getSessionId() {
+        try {
+            HttpSession session = getSession(false);
+            return session != null ? session.getId() : null;
+        } catch (Exception e) {
+            return null;
+        }
+
+    }
+
+    /**
+     * 현재 요청의 HttpSession을 안전하게 획득
+     */
+    private HttpSession getSession(boolean isCreate) {
+        try {
+            ServletRequestAttributes servletRequestAttributes = 
+                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            
+            // 만약 요청 속성이 없다면(예: HTTP 요청이 아닌 경우), null을 반환합니다.
+            if (servletRequestAttributes == null) {
+                throw new IllegalStateException("No request context available");
+            }
+            
+            // request.getSession(true)는 세션이 없으면 새로 생성하고, 있으면 기존 세션을 반환합니다.
+            // request.getSession(false)는 세션이 없으면 null을 반환합니다.
+            return servletRequestAttributes.getRequest().getSession(isCreate);
+            
+        } catch (Exception e) {
+            log.error("Failed to get session (isCreate={})", isCreate, e);
+            throw new RuntimeException("Session access failed", e);
+        }
+    }
+    
 }
-// 2. 타입 검증
-if (!key.getValueType().isAssignableFrom(value.getClass())) {
-throw new IllegalArgumentException(
-String.format("Expected type %s for key %s, but got %s",
-key.getValueType().getSimpleName(),
-key.name(),
-value.getClass().getSimpleName())
-);
-}
-// 3. Serializable 체크
-if (!(value instanceof Serializable)) {
-throw new IllegalArgumentException("Session value must be Serializable");
-}
-session.setAttribute(key.getKey(), value);
-log.debug("Session attribute set: {} = {} ({})",
-key, value, value.getClass().getSimpleName());
-}
-@SuppressWarnings("unchecked")
-public <T> T getAttribute(SessionKeyTypeCd sessionKeyTypeCd) {
-HttpSession session = getSession(false);
-if (session != null) {
-Object value = session.getAttribute(sessionKeyTypeCd.getKey());
-if (value != null) {
-// 타입 검증 후 안전한 캐스팅
-if (sessionKeyTypeCd.getValueType().isAssignableFrom(value.getClass())) {
-return (T) value;
-} else {
-log.warn("Type mismatch for key {}: expected {}, got {}",
-sessionKeyTypeCd, sessionKeyTypeCd.getValueType(), value.getClass());
-}
-}
-}
-return null;
-}
-public void invalidate() {
-try {
-HttpSession session = getSession(false);
-if (session != null) {
-String jwt = getAttribute(SessionKeyTypeCd.COMMON\_JWT\_ACCESS\_TOKEN);
-// 인증 서버에 토큰 무효화 요청 (예: RestTemplate 호출 등)
-authServerClient.invalidateToken(jwt);
-session.invalidate();
-log.info("Session invalidated and JWT token invalidated");
-}
-} catch (Exception e) {
-log.error("Failed to invalidate session", e);
-}
-}
-// 추가 유틸리티 메서드들도 공통 getSession() 활용
-public boolean hasSession() {
-try {
-return getSession(false) != null;
-} catch (Exception e) {
-return false;
-}
-}
-public String getSessionId() {
-try {
-HttpSession session = getSession(false);
-return session != null ? session.getId() : null;
-} catch (Exception e) {
-return null;
-}
-}
-/\*\*
-\* 현재 요청의 HttpSession을 안전하게 획득
-\*/
-private HttpSession getSession(boolean isCreate) {
-try {
-ServletRequestAttributes servletRequestAttributes =
-(ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-// 만약 요청 속성이 없다면(예: HTTP 요청이 아닌 경우), null을 반환합니다.
-if (servletRequestAttributes == null) {
-throw new IllegalStateException("No request context available");
-}
-// request.getSession(true)는 세션이 없으면 새로 생성하고, 있으면 기존 세션을 반환합니다.
-// request.getSession(false)는 세션이 없으면 null을 반환합니다.
-return servletRequestAttributes.getRequest().getSession(isCreate);
-} catch (Exception e) {
-log.error("Failed to get session (isCreate={})", isCreate, e);
-throw new RuntimeException("Session access failed", e);
-}
-}
-}
+```
 
 ### 사용 예시
 
-java@RestController
+```java
+@RestController
 public class UserController {
-@PostMapping("/login")
-public void login(@RequestBody UserDto userDto) {
-// ✅ 올바른 타입 - 성공
-sessionUtil.setAttribute(SessionKeyTypeCd.COMMON\_USER\_INFO, userDto);
-// 로그인 성공 시
-sessionUtil.setAttribute(SessionKeyTypeCd.COMMON\_JWT\_ACCESS\_TOKEN, jwtAccessToken);
-// ❌ 잘못된 타입 - 컴파일 타임에 안전, 런타임에서 명확한 에러
-// sessionUtil.setAttribute(SessionKeyTypeCd.USER\_INFO, "잘못된 문자열");
-// → IllegalArgumentException: Expected type UserDto for key USER\_INFO, but got String
+
+    @PostMapping("/login")
+    public void login(@RequestBody UserDto userDto) {
+        // ✅ 올바른 타입 - 성공
+        sessionUtil.setAttribute(SessionKeyTypeCd.COMMON_USER_INFO, userDto);
+
+        // 로그인 성공 시
+        sessionUtil.setAttribute(SessionKeyTypeCd.COMMON_JWT_ACCESS_TOKEN, jwtAccessToken);
+        
+        // ❌ 잘못된 타입 - 컴파일 타임에 안전, 런타임에서 명확한 에러
+        // sessionUtil.setAttribute(SessionKeyTypeCd.USER_INFO, "잘못된 문자열"); 
+        // → IllegalArgumentException: Expected type UserDto for key USER_INFO, but got String
+    }
+
+    @GetMapping("/my-info")
+    public UserDto getMyInfo() {
+        // 세션에서 사용자 정보를 조회
+        return sessionUtil.getAttribute(SessionKeyTypeCd.COMMON_USER_INFO);
+    }
+    
+    @GetMapping("/login-time")
+    public Boolean getLoginTime() {
+        // ✅ 각 키마다 정확한 타입 반환
+        return sessionUtil.getAttribute(SessionKeyTypeCd.COMMON_MFA_AUTHENTICATED);
+    }
+
+    @PostMapping("/logout")
+    public void logout() {
+        // 세션 무효화
+        sessionUtil.invalidate();
+    }
 }
-@GetMapping("/my-info")
-public UserDto getMyInfo() {
-// 세션에서 사용자 정보를 조회
-return sessionUtil.getAttribute(SessionKeyTypeCd.COMMON\_USER\_INFO);
-}
-@GetMapping("/login-time")
-public Boolean getLoginTime() {
-// ✅ 각 키마다 정확한 타입 반환
-return sessionUtil.getAttribute(SessionKeyTypeCd.COMMON\_MFA\_AUTHENTICATED);
-}
-@PostMapping("/logout")
-public void logout() {
-// 세션 무효화
-sessionUtil.invalidate();
-}
-}
+```

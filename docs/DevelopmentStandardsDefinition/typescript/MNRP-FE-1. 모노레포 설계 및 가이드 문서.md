@@ -23,22 +23,25 @@ Okestro CMP 애플리케이션은 NX와 pnpm을 활용한 모노레포 구조로
 
 ### 폴더 구조
 
+```
 okestro-cmp-app/
-├── apps/ # 최종 애플리케이션
-│ └── okestro-cmp/ # CMP 메인 애플리케이션
-├── libs/ # 공유 라이브러리
-│ └── shared/ # 공유 코드
-│ ├── api/ # API 관련 코드
-│ ├── common/ # 공통 유틸리티 및 기능
-│ ├── style/ # 전역 스타일 정의
-│ └── ui/ # 공유 UI 컴포넌트 및 스토리북
-├── packages/ # 기능별 패키지
-│ ├── cmp/ # CMP 관련 기능
-│ ├── inventory/ # 인벤토리 관련 기능
-│ ├── monitoring/ # 모니터링 관련 기능
-│ └── sample/ # 추가 패키지를 위한 샘플 코드
-├── tools/ # 로컬 토큰 세팅 스크립트
-└── .husky/ # Git 훅 설정
+├── apps/                    # 최종 애플리케이션
+│   └── okestro-cmp/         # CMP 메인 애플리케이션
+├── libs/                    # 공유 라이브러리
+│   └── shared/              # 공유 코드
+│       ├── api/             # API 관련 코드
+│       ├── common/          # 공통 유틸리티 및 기능
+│       ├── style/           # 전역 스타일 정의
+│       └── ui/              # 공유 UI 컴포넌트 및 스토리북
+├── packages/                # 기능별 패키지
+│   ├── cmp/                 # CMP 관련 기능
+│   ├── inventory/           # 인벤토리 관련 기능
+│   ├── monitoring/          # 모니터링 관련 기능
+│   └── sample/              # 추가 패키지를 위한 샘플 코드
+├── tools/                   # 로컬 토큰 세팅 스크립트
+└── .husky/                  # Git 훅 설정
+
+```
 
 ## 기술 스택
 
@@ -114,15 +117,17 @@ okestro-cmp-app/
 
 ### 공유 라이브러리 의존성
 
+```
 apps/okestro-cmp
-├── packages/cmp
-├── packages/inventory
-├── packages/monitoring
-└── libs/shared
-├── api
-├── common
-├── style
-└── ui
+  ├── packages/cmp
+  ├── packages/inventory
+  ├── packages/monitoring
+  └── libs/shared
+      ├── api
+      ├── common
+      ├── style
+      └── ui
+```
 
 ### 버전 관리
 
@@ -161,44 +166,63 @@ apps/okestro-cmp
 - **Node.js**: 버전 20.19.0
 
   # NVM(Node Version Manager)을 사용한 설치 권장
-  nvm install 20.19.0
-  nvm use 20.19.0
+```sh
+# NVM(Node Version Manager)을 사용한 설치 권장
+nvm install 20.19.0
+nvm use 20.19.0
+```
+
 - **pnpm**: 버전 10.4.1 이상
 
+  ```sh
   # 글로벌 설치
   npm install -g pnpm@10.4.1
+
   # 또는 curl을 이용한 설치
-  PNPM\_VERSION=10.4.1 curl -fsSL https://get.pnpm.io/install.sh | sh -
+  PNPM_VERSION=10.4.1 curl -fsSL https://get.pnpm.io/install.sh | sh -
+
   # 최초 설치 시 사용자 쉘 환경에 맞게 설정
   pnpm setup
-  source ~/.zshrc # 또는 해당하는 쉘 설정 파일
-- **Nx CLI**: 버전 21.2.1
+  source ~/.zshrc  # 또는 해당하는 쉘 설정 파일
+  ```
 
+- **Nx CLI**: 버전 21.2.1
+  ```sh
   pnpm add --global nx@21.2.1
+  ```
 
 ### 프로젝트 설치 및 실행
 
 #### 프로젝트 클론 및 의존성 설치
 
+```sh
 # 리포지토리 클론
 git clone git@bitbucket.org:okestrolab/okestro-cmp-app.git
+
 # 프로젝트 디렉토리로 이동
 cd okestro-cmp-app
+
 # 올바른 Node.js 버전 사용 확인
 nvm use
+
 # 의존성 설치
 pnpm install
+```
 
 #### 개발 서버 실행
 
+```sh
 # 일반 개발 서버 실행
 pnpx nx serve okestro-cmp
+
 # 또는 로그인 토큰 정보를 자동으로 가져와서 서버 실행
 pnpm local okestro-cmp
+```
 
 #### 스토리북 실행
-
+```
 pnpm run storybook
+```
 
 ### IDE 환경 설정
 
@@ -225,16 +249,18 @@ Okestro CMP 모노레포 프로젝트는 일관된 코드 스타일과 품질을
 
 코드 포맷팅을 위한 Prettier 설정:
 
+```json
 {
-"singleQuote": true, // 홑따옴표 사용
-"trailingComma": "es5", // es5 문법에만 쉼표 붙임
-"tabWidth": 2, // 들여쓰기 2칸
-"semi": true, // 코드 마지막에 세미콜론 사용
-"useTabs": false, // 스페이스를 사용하여 들여쓰기
-"printWidth": 80, // 한 줄에 80칸까지만 사용
-"htmlWhitespaceSensitivity": "ignore", // HTML 요소의 공백 무시
-"vueIndentScriptAndStyle": false // Vue 파일의 script와 style 태그 내용 들여쓰기 안함
+  "singleQuote": true,      // 홑따옴표 사용
+  "trailingComma": "es5",   // es5 문법에만 쉼표 붙임
+  "tabWidth": 2,            // 들여쓰기 2칸
+  "semi": true,             // 코드 마지막에 세미콜론 사용
+  "useTabs": false,         // 스페이스를 사용하여 들여쓰기
+  "printWidth": 80,         // 한 줄에 80칸까지만 사용
+  "htmlWhitespaceSensitivity": "ignore",  // HTML 요소의 공백 무시
+  "vueIndentScriptAndStyle": false        // Vue 파일의 script와 style 태그 내용 들여쓰기 안함
 }
+```
 
 #### ESLint 규칙
 
@@ -308,17 +334,21 @@ SCSS 코드 스타일링을 위한 주요 규칙:
 - 템플릿, 스크립트, 스타일 순으로 작성
 - 스타일은 scoped 속성 사용 권장
 
+```javascript
 <template>
-<div class="component-name">
-<!-- 템플릿 내용 -->
-</div>
+  <div class="component-name">
+    <!-- 템플릿 내용 -->
+  </div>
 </template>
+
 <script setup lang="ts">
 // 스크립트 내용
 </script>
+
 <style lang="scss" scoped>
 // 스타일 내용
 </style>
+```
 
 ### Git 커밋 규칙
 

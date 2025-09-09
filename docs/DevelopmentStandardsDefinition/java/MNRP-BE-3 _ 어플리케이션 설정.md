@@ -33,9 +33,11 @@ none
 
 ### 3.1 어플리케이션 버전
 
+```yml
 application:
-name: maestro-finops
-version: 1.0.3 # CI/CD 시 자동 반영, git commit 주소 등 활용
+  name: maestro-finops
+  version: 1.0.3  # CI/CD 시 자동 반영, git commit 주소 등 활용
+```
 
 - 버전은 git tag 또는 CI 환경변수에서 주입(환경변수 범위 : 전체 제품)
 - 배포 추적 및 롤백 시 중요 정보로 활용됨
@@ -44,8 +46,10 @@ version: 1.0.3 # CI/CD 시 자동 반영, git commit 주소 등 활용
 
 ### 3.2 포트 설정
 
+```yml
 server:
-port: 8080
+  port: 8080 
+```
 
 - 기본 포트는 `8080` 사용
 - 충돌 우려 시 서비스별 포트 정책 가이드에 따라 지정
@@ -54,14 +58,16 @@ port: 8080
 
 ### 3.3 로깅 정책
 
+```yml
 logging:
-level:
-root: INFO
-com.example: DEBUG
-pattern:
-console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
-file:
-name: /var/log/app/app.log
+  level:
+    root: INFO
+    com.example: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: /var/log/app/app.log
+```
 
 - 기본 로그 레벨은 `INFO`, 일부 환경 `DEBUG` 조정
 - 운영 환경에서는 `DEBUG` 지양
@@ -74,10 +80,11 @@ name: /var/log/app/app.log
 
 ### 3.4 프로파일 구분
 
+```yml
 spring:
-profiles:
-active: dev
-
+  profiles:
+    active: dev
+```
 - `dev`, `stage`, `prd` 구분
 - 운영 배포 시 `prd` 외 다른 프로파일 비활성화
 - 필요시 `local` 추가 정의 가능
@@ -86,10 +93,12 @@ active: dev
 
 ### 3.5 개발환경/빌드 정보
 
+```yml
 build:
-time: ${BUILD\_TIME} # CI 시점 주입
-commit: ${GIT\_COMMIT}
-branch: ${GIT\_BRANCH}
+  time: ${BUILD_TIME}  # CI 시점 주입
+  commit: ${GIT_COMMIT}
+  branch: ${GIT_BRANCH}
+```
 
 - git 정보는 CI 파이프라인에서 주입되도록 설정
 - `/actuator/info` 엔드포인트에서 조회 가능
@@ -98,16 +107,19 @@ branch: ${GIT\_BRANCH}
 
 ### 3.6 헬스 체크 설정
 
+```yml
 management:
-endpoints:
-web:
-exposure:
-include: "health,info"
-health:
-livenessstate:
-enabled: true
-readinessstate:
-enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: "health,info"
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+```
 
 - `/actuator/health` 기반 liveness/readiness 체크 활성화(적용범위 : Java, Go, Vue)
 - Kubernetes 및 모니터링 연동 고려
@@ -116,13 +128,15 @@ enabled: true
 
 ### 3.7 보안 및 접근 제어
 
+```yml
 server:
-forward-headers-strategy: native
-spring:
-security:
-csrf:
-enabled: false
+  forward-headers-strategy: native
 
+spring:
+  security:
+    csrf:
+      enabled: false
+```
 - 내부 서비스에 대해서는 CSRF 비활성화
 - 외부 노출 시 Security Layer 적용 필수
 

@@ -55,26 +55,29 @@ Java 21부터 공식 도입된 **Virtual Thread**는 이러한 문제를 해결�
 
 ## 3.3 기본 코드 예시
 
+```java
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
 public class VirtualThreadPoC {
-public static void main(String[] args) throws InterruptedException {
-try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-for (int i = 0; i < 1\_000\_000; i++) {
-executor.submit(() -> {
-try {
-Thread.sleep(1000); // 블로킹 코드도 문제 없음
-} catch (InterruptedException e) {
-Thread.currentThread().interrupt();
-}
-System.out.println("Hello from " + Thread.currentThread());
-return null;
-});
-}
-}
-}
+    public static void main(String[] args) throws InterruptedException {
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 1_000_000; i++) {
+              executor.submit(() -> {
+                try {
+                    Thread.sleep(1000); // 블로킹 코드도 문제 없음
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                System.out.println("Hello from " + Thread.currentThread());
+                return null;
+              });
+            }
+        }
+    }
 }
 
+```
 `Executors.newVirtualThreadPerTaskExecutor()` 사용으로 각 작업마다 Virtual Thread가 할당됨
 
 ## 3.4 실험 조건 및 측정 지표 (PoC 설계)
@@ -101,13 +104,16 @@ return null;
 - `@Async`, `@Scheduled`, Web 비동기 Task 등에 적용 가능
 - 별도 스레드풀 구성 없이 요청마다 Virtual Thread 할당 가능
 
+```java
 @Configuration
 public class ThreadConfig {
-@Bean
-public Executor taskExecutor() {
-return Executors.newVirtualThreadPerTaskExecutor();
+    @Bean
+    public Executor taskExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
+    }
 }
-}
+
+```
 
 #### 3.5.3 오픈소스 명시
 
@@ -129,26 +135,30 @@ return Executors.newVirtualThreadPerTaskExecutor();
 - **서버단 (Tomcat)**:
   Tomcat의 `ProtocolHandler`에 Virtual Thread 기반 Executor를 설정
 
+```java
 @Bean
 WebServerFactoryCustomizer<TomcatServletWebServerFactory> virtualThreadTomcat() {
-return factory -> factory.addConnectorCustomizers(connector -> {
-connector.getProtocolHandler()
-.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-});
+    return factory -> factory.addConnectorCustomizers(connector -> {
+        connector.getProtocolHandler()
+                 .setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+    });
 }
+```
 
 - **애플리케이션단 (Spring MVC Controller)**:
   블로킹 처리가 포함된 HTTP API를 구현하고, 이를 동시 요청으로 테스트하여 Virtual Thread가 병렬성을 어떻게 처리하는지 분석
 
+```java
 @RestController
 public class TestController {
-@GetMapping("/simulate")
-public String simulate() throws InterruptedException {
-System.out.println("Executing in: " + Thread.currentThread());
-Thread.sleep(2000); // 블로킹 작업
-return "done";
+    @GetMapping("/simulate")
+    public String simulate() throws InterruptedException {
+        System.out.println("Executing in: " + Thread.currentThread());
+        Thread.sleep(2000); // 블로킹 작업
+        return "done";
+    }
 }
-}
+```
 
 #### [2] 검증 포인트
 
@@ -241,8 +251,10 @@ Virtual Thread 적용 전후의 성능 차이를 비교하기 위해 동일한 �
 
 컨트롤러 내부에 아래 코드 삽입 시 JMeter 테스트 중 실제 Virtual Thread 사용 여부 확인 가능:
 
+```java
 System.out.println("Thread: " + Thread.currentThread().toString());
 System.out.println("isVirtual: " + Thread.currentThread().isVirtual());
+```
 
 ## 3.8 공통 자원 접근 동시성 제어 규약
 
@@ -260,13 +272,16 @@ System.out.println("isVirtual: " + Thread.currentThread().isVirtual());
 
 - 기본: \*\*낙관적 락(Optimistic Lock)\*\*을 우선 적용
 
-@Version
+```java
+@Version 
 private Long version;
+```
 
 - 동일 트랜잭션 내 병행 업데이트 실패 시 재시도 정책 적용
 - 비즈니스 로직상 반드시 필요할 경우 비관적 락(Pessimistic Lock) 사용
-
+```java
 entityManager.lock(entity, LockModeType.PESSIMISTIC\_WRITE);
+```
 
 2. **분산 환경(Global Resource)**
 
@@ -275,8 +290,10 @@ entityManager.lock(entity, LockModeType.PESSIMISTIC\_WRITE);
   - `SETNX` 명령 기반으로 일정 TTL을 두고 잠금
   - Redisson 등 라이브러리 사용 권장
 
+```java
 RLock lock = redissonClient.getLock("resourceLock");
 lock.tryLock(5, 30, TimeUnit.SECONDS);
+```
 
 3. **이벤트 큐 기반 처리 (비동기 작업)**
 
@@ -291,7 +308,7 @@ lock.tryLock(5, 30, TimeUnit.SECONDS);
 - **큐:** 순차 처리 보장이 필요한 경우
 
 #### (4) 예시 아키텍처
-
+```
 [요청]
 ↓
 [Lock 획득(Redis)] → 실패 시 대기 또는 오류
@@ -301,6 +318,7 @@ lock.tryLock(5, 30, TimeUnit.SECONDS);
 [후처리 큐 전송(Kafka)]
 ↓
 [응답 반환]
+```
 
 ## 3. 기대 효과
 

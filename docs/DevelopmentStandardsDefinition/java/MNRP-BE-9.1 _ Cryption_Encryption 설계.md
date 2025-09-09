@@ -106,112 +106,136 @@ CMP 시스템에서는 양방향 암호화(AES-256)를 통해 복호화된 민�
 
 양방향, 단방향 모두에게 사용되는 행위 및 정보 정의
 
-javapackage com.okestro.common.secret;
+```java
+package com.okestro.common.secret;
+
 import com.okestro.common.utils.StringUtils;
 import java.security.SecureRandom;
 import java.util.Base64;
+
 interface SecretService {
-SecureRandom secureRandom = new SecureRandom();
-/\*\*
-\* 평문을 암호화
-\* @param plainText 암호화할 평문
-\* @return 인코딩된 암호문
-\*/
-String encrypt(String plainText);
-/\*\*
-\* 평문을 솔트와 함께 암호화
-\* @param plainText 암호화할 평문
-\* @param salt 사용할 솔트
-\* @return 인코딩된 암호문
-\*/
-String encryptWithSalt(String plainText, String salt);
-/\*\*
-\* 평문을 시스템 솔트와 함께 암호화
-\* @param plainText 암호화할 평문
-\* @return 인코딩된 암호문
-\*/
-String encryptWithSystemSalt(String plainText);
-/\*\*
-\* 유효하지 않은 평문인지 검사
-\* @param plaintText 유효성 검사 대상 평문
-\* @return true : 유효하지 않은 평문, false : 유효한 평문
-\*/
-default boolean isInValidPlainText(String plaintText) {
-return StringUtils.isEmptyStrict(plaintText);
+
+  SecureRandom secureRandom = new SecureRandom();
+
+  /**
+   * 평문을 암호화
+   * @param plainText 암호화할 평문
+   * @return 인코딩된 암호문
+   */
+  String encrypt(String plainText);
+
+  /**
+   * 평문을 솔트와 함께 암호화
+   * @param plainText 암호화할 평문
+   * @param salt      사용할 솔트
+   * @return 인코딩된 암호문
+   */
+  String encryptWithSalt(String plainText, String salt);
+
+  /**
+   * 평문을 시스템 솔트와 함께 암호화
+   * @param plainText 암호화할 평문
+   * @return 인코딩된 암호문
+   */
+  String encryptWithSystemSalt(String plainText);
+
+  /**
+   * 유효하지 않은 평문인지 검사
+   * @param plaintText 유효성 검사 대상 평문
+   * @return true : 유효하지 않은 평문, false : 유효한 평문
+   */
+  default boolean isInValidPlainText(String plaintText) {
+    return StringUtils.isEmptyStrict(plaintText);
+  }
+
+  /**
+   * 유효하지 않은 솔트인지 검사
+   * @param salt 유효성 검사 대상 솔트
+   * @return true : 유효하지 않은 솔트, false : 유효한 솔트
+   */
+  default boolean isInValidationSalt(String salt) {
+    return StringUtils.isEmptyStrict(salt);
+  }
+
+  /**
+   * 랜덤 솔트 생성
+   * @param saltLength 솔트 길이(32 : 256bit)
+   * @return 생성된 솔트 문자열
+   */
+  default String generateSalt(int saltLength) {
+    byte[] saltBytes = new byte[saltLength];
+    secureRandom.nextBytes(saltBytes);
+    return Base64.getEncoder().encodeToString(saltBytes);
+  }
 }
-/\*\*
-\* 유효하지 않은 솔트인지 검사
-\* @param salt 유효성 검사 대상 솔트
-\* @return true : 유효하지 않은 솔트, false : 유효한 솔트
-\*/
-default boolean isInValidationSalt(String salt) {
-return StringUtils.isEmptyStrict(salt);
-}
-/\*\*
-\* 랜덤 솔트 생성
-\* @param saltLength 솔트 길이(32 : 256bit)
-\* @return 생성된 솔트 문자열
-\*/
-default String generateSalt(int saltLength) {
-byte[] saltBytes = new byte[saltLength];
-secureRandom.nextBytes(saltBytes);
-return Base64.getEncoder().encodeToString(saltBytes);
-}
-}
+```
 
 **HashingSecretService(interface) : 단방향**
 
 단방향에서 사용되는 행위 및 정보 정의
 
-javapackage com.okestro.common.secret;
+```java
+package com.okestro.common.secret;
+
 public interface HashingSecretService extends SecretService {
-/\*\*
-\* 솔트가 포함된 해시값 검증
-\* @param plainText 검증할 평문
-\* @param hashedText 해시 형태의 문자열
-\* @param salt 암호화에 사용된 솔트
-\* @return true : 유효한 해시값, false : 유효하지 않은 해시값
-\*/
-boolean verifyWithSalt(String plainText, String hashedText, String salt);
-/\*\*
-\* 솔트 없는 해시값 검증
-\* @param plainText 검증할 평문
-\* @param hashedText 해시 형태의 문자열
-\* @return true : 유효한 해시값, false : 유효하지 않은 해시값
-\*/
-boolean verify(String plainText, String hashedText);
-/\*\*
-\* 시스템 솔트 해시값 검증
-\* @param plainText 검증할 평문
-\* @param hashedText 해시 형태의 문자열
-\* @return true : 유효한 해시값, false : 유효하지 않은 해시값
-\*/
-boolean verifyWithSystemSalt(String plainText, String hashedText);
+
+  /**
+   * 솔트가 포함된 해시값 검증
+   * @param plainText 검증할 평문
+   * @param hashedText 해시 형태의 문자열
+   * @param salt 암호화에 사용된 솔트
+   * @return true : 유효한 해시값, false : 유효하지 않은 해시값
+   */
+   boolean verifyWithSalt(String plainText, String hashedText, String salt);
+
+  /**
+   * 솔트 없는 해시값 검증
+   * @param plainText 검증할 평문
+   * @param hashedText 해시 형태의 문자열
+   * @return true : 유효한 해시값, false : 유효하지 않은 해시값
+   */
+   boolean verify(String plainText, String hashedText);
+
+  /**
+   * 시스템 솔트 해시값 검증
+   * @param plainText 검증할 평문
+   * @param hashedText 해시 형태의 문자열
+   * @return true : 유효한 해시값, false : 유효하지 않은 해시값
+   */
+  boolean verifyWithSystemSalt(String plainText, String hashedText);
 }
+```
 
 **SyetricSecretService(interface) : 양방향**
 
 양방향에서 사용되는 행위 및 정보 정의
 
-javapackage com.okestro.common.secret;
-public interface SymmetricSecretService extends SecretService {
-/\*\*
-\* 솙트 없는 암호화된 데이터 복호화
-\* @param encryptedText 인코딩된 암호문
-\* @return 복호화된 평문
-\*/
-String decrypt(String encryptedText);
-/\*\*
-\* 시스템 솔트로 암호화된 데이터 복호화
-\* @param encryptedText 인코딩된 암호문
-\* @return 복호화된 평문
-\*/
-String decryptWithSystemSalt(String encryptedText);
-/\*\*
-\* 솔트 기반 암호화된 데이터 복호화
-\* @param encryptedText 인코딩된 암호문
-\* @param salt 복호화에 사용할 솔트
-\* @return 복호화된 평문
-\*/
-String decryptWithSalt(String encryptedText, String salt);
+```java
+package com.okestro.common.secret;
+
+public interface SymmetricSecretService extends  SecretService {
+
+  /**
+   * 솙트 없는 암호화된 데이터 복호화
+   * @param encryptedText 인코딩된 암호문
+   * @return 복호화된 평문
+   */
+  String decrypt(String encryptedText);
+
+  /**
+   * 시스템 솔트로 암호화된 데이터 복호화
+   * @param encryptedText 인코딩된 암호문
+   * @return 복호화된 평문
+   */
+  String decryptWithSystemSalt(String encryptedText);
+
+  /**
+   * 솔트 기반 암호화된 데이터 복호화
+   * @param encryptedText 인코딩된 암호문
+   * @param salt 복호화에 사용할 솔트
+   * @return 복호화된 평문
+   */
+  String decryptWithSalt(String encryptedText, String salt);
+
 }
+```

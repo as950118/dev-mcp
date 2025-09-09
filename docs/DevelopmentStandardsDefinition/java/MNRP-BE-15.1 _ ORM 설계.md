@@ -274,15 +274,20 @@ E --- E\_desc
   - 도메인별 커스텀 메서드 정의
   - 타입 안전성 보장
 
+```java
 public interface UserRepository extends JpaRepository<User, Long>, UserRepositoryCustom {
     Optional<User> findByEmail(String email);
     List<User> findByStatusAndCreatedDateAfter(UserStatus status, LocalDateTime date);
-}2. Custom Repository Implementation
+}
+```
+
+2. Custom Repository Implementation
 
 - **목적**: 복잡한 쿼리 로직 구현
 - **기술**: QueryDSL 활용한 타입 안전한 동적 쿼리
 - **장점**: 컴파일 타임 쿼리 검증, IDE 자동완성 지원
 
+```java
 @Repository
 @RequiredArgsConstructor
 public class UserRepositoryImpl implements UserRepositoryCustom {
@@ -292,7 +297,10 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
     public Page<User> findUsersByCondition(UserSearchCondition condition, Pageable pageable) {
         // QueryDSL 동적 쿼리 구현
     }
-}3. Query Interface
+}
+```
+
+3. Query Interface
 
 - **목적**: Repository Interface와 Custom Repository Implementation 사이의 중간 계층
 - **역할**:
@@ -301,10 +309,14 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
   - 쿼리 파라미터 검증 및 전처리
   - 쿼리 결과의 후처리 로직 정의
 
+```java
 public interface UserQueryInterface {
     List<UserDto> findUsersByComplexCondition(UserSearchCondition condition);
     PageResult<UserSummary> getUserSummaryWithPaging(SearchCriteria criteria);
-}4. Custom Repository Implementation (핵심 처리 계층)
+}
+```
+
+4. Custom Repository Implementation (핵심 처리 계층)
 
 - **목적**: 모든 데이터 액세스 로직의 중앙 집중 처리
 - **핵심 역할**:
@@ -315,6 +327,7 @@ public interface UserQueryInterface {
   - Spring Data JPA 기본 기능 확장
 - **기술 스택**: QueryDSL + JPA + 커스텀 매핑 로직
 
+```java
 @Repository
 @RequiredArgsConstructor
 public class UserRepositoryImpl implements UserRepositoryCustom, UserQueryInterface {
@@ -339,7 +352,10 @@ public class UserRepositoryImpl implements UserRepositoryCustom, UserQueryInterf
         // Data Mapper를 활용한 복잡한 집계 쿼리
         return dataMapper.mapToSummaryPage(criteria);
     }
-}5. Type Convert
+}
+```
+
+5. Type Convert
 
 - **목적**: 엔티티와 DTO 간 효율적인 변환 처리
 - **위치**: Custom Repository Implementation 내에서 호출
@@ -350,6 +366,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom, UserQueryInterf
   - 복합 객체 매핑
   - 성능 최적화된 변환
 
+```java
 // MapStruct 방식
 @Mapper(componentModel = "spring")
 public interface UserConverter {
@@ -402,7 +419,11 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
         UserEntity savedEntity = entityManager.merge(entity);
         return userConverter.toDto(savedEntity);
     }
-}6. QueryDSL
+}
+```
+
+
+6. QueryDSL
 
 - **목적**: 타입 안전한 동적 쿼리 생성
 - **위치**: Custom Repository Implementation의 핵심 구성 요소
@@ -412,6 +433,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
   - 동적 쿼리 지원
   - SQL, JPQL과 유사한 문법
 
+```java
 // Q클래스 생성 (자동 생성됨)
 public class QUserEntity extends EntityPathBase<UserEntity> {
     public static final QUserEntity userEntity = new QUserEntity("userEntity");
@@ -499,7 +521,10 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
          
         return new PageImpl<>(content, pageable, total);
     }
-}7. Data Mapper
+}
+```
+
+7. Data Mapper
 
 - **목적**: 복잡한 데이터 매핑 및 집계 처리
 - **역할**:
@@ -507,16 +532,16 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
   - 여러 테이블 조인 결과 매핑
   - 집계 쿼리 결과 변환
   - 성능 최적화된 프로젝션 처리
-
+```java
 @Component
 public class UserDataMapper {
      
     @PersistenceContext
     private EntityManager entityManager;
      
-    /\*\*
-     \* 복잡한 조인 쿼리 결과를 DTO로 매핑
-     \*/
+    /**
+     * 복잡한 조인 쿼리 결과를 DTO로 매핑
+     */
     public List<UserOrderSummaryDTO> getUserOrderSummaries(Long userId) {
         String jpql = """
             SELECT new com.example.dto.UserOrderSummaryDTO(
@@ -538,24 +563,24 @@ public class UserDataMapper {
                 .getResultList();
     }
      
-    /\*\*
-     \* Native Query 결과를 수동 매핑
-     \*/
+    /**
+     * Native Query 결과를 수동 매핑
+     */
     public List<UserStatisticsDTO> getUserStatistics() {
         String nativeQuery = """
             SELECT
                 u.id,
                 u.name,
                 u.email,
-                COUNT(DISTINCT o.id) as order\_count,
-                COALESCE(SUM(o.total\_amount), 0) as total\_spent,
-                AVG(o.total\_amount) as avg\_order\_amount,
-                RANK() OVER (ORDER BY COUNT(o.id) DESC) as user\_rank
+                COUNT(DISTINCT o.id) as order_count,
+                COALESCE(SUM(o.total_amount), 0) as total_spent,
+                AVG(o.total_amount) as avg_order_amount,
+                RANK() OVER (ORDER BY COUNT(o.id) DESC) as user_rank
             FROM users u
-            LEFT JOIN orders o ON u.id = o.user\_id
+            LEFT JOIN orders o ON u.id = o.user_id
             WHERE u.status = 'ACTIVE'
             GROUP BY u.id, u.name, u.email
-            ORDER BY order\_count DESC
+            ORDER BY order_count DESC
             """;
          
         List<Object[]> results = entityManager.createNativeQuery(nativeQuery)
@@ -578,9 +603,9 @@ public class UserDataMapper {
                 .build();
     }
      
-    /\*\*
-     \* 배치 처리를 위한 대용량 데이터 매핑
-     \*/
+    /**
+     * 배치 처리를 위한 대용량 데이터 매핑
+     */
     @Transactional
     public void processBulkUserUpdate(List<UserUpdateDTO> updates) {
         int batchSize = 50;
@@ -612,7 +637,10 @@ public class UserDataMapper {
             entity.setStatus(UserStatus.valueOf(dto.getStatus()));
         }
     }
-}8. Spring Data JPA
+}
+```
+
+8. Spring Data JPA
 
 - **목적**: 기본적인 CRUD 연산 자동 제공
 - **연결**: Repository Interface에서 직접 호출 또는 Custom Repository에서 활용
@@ -621,7 +649,7 @@ public class UserDataMapper {
   - 메서드 이름 기반 쿼리 자동 생성
   - 페이징 및 정렬 기본 지원
   - 트랜잭션 관리
-
+```java
 // Repository Interface
 public interface UserRepository extends JpaRepository<UserEntity, Long>, UserRepositoryCustom {
      
@@ -636,7 +664,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long>, UserRep
     List<UserEntity> findUsersCreatedAfter(@Param("startDate") LocalDateTime startDate);
      
     // Native Query 사용
-    @Query(value = "SELECT \* FROM users WHERE email LIKE %:domain%", nativeQuery = true)
+    @Query(value = "SELECT * FROM users WHERE email LIKE %:domain%", nativeQuery = true)
     List<UserEntity> findByEmailDomain(@Param("domain") String domain);
      
     // 수정 쿼리
@@ -694,7 +722,10 @@ public class UserService {
          
         log.info("Deactivated {} inactive users", updatedCount);
     }
-}9. Entity Manager
+}
+```
+
+9. Entity Manager
 
 - **목적**: JPA 영속성 컨텍스트 관리 및 엔티티 생명주기 제어
 - **위치**: Custom Repository Implementation과 Spring Data JPA에서 공통으로 사용
@@ -711,6 +742,7 @@ public class UserService {
   - 영속성 컨텍스트는 트랜잭션 생명주기와 동일
   - 애플리케이션과 데이터베이스 사이의 버퍼 역할
 
+```java
 // Entity Manager 기본 사용법
 @Repository
 public class EntityManagerExampleRepository {
@@ -718,9 +750,9 @@ public class EntityManagerExampleRepository {
     @PersistenceContext
     private EntityManager entityManager;
      
-    /\*\*
-     \* 엔티티 영속성 상태 관리
-     \*/
+    /**
+     * 엔티티 영속성 상태 관리
+     */
     @Transactional
     public void demonstrateEntityStates() {
         // 1. 비영속 상태 (Transient)
@@ -747,9 +779,9 @@ public class EntityManagerExampleRepository {
         entityManager.remove(managedUser);
     }
      
-    /\*\*
-     \* 1차 캐시 활용
-     \*/
+    /**
+     * 1차 캐시 활용
+     */
     @Transactional(readOnly = true)
     public void demonstrateFirstLevelCache() {
         Long userId = 1L;
@@ -766,9 +798,9 @@ public class EntityManagerExampleRepository {
         System.out.println("같은 객체인가? " + (user1 == user2)); // true
     }
      
-    /\*\*
-     \* 더티 체킹 (변경 감지)
-     \*/
+    /**
+     * 더티 체킹 (변경 감지)
+     */
     @Transactional
     public void demonstrateDirtyChecking() {
         UserEntity user = entityManager.find(UserEntity.class, 1L);
@@ -781,9 +813,9 @@ public class EntityManagerExampleRepository {
         // entityManager.merge(user) 호출할 필요 없음
     }
      
-    /\*\*
-     \* 지연 로딩 제어
-     \*/
+    /**
+     * 지연 로딩 제어
+     */
     @Transactional(readOnly = true)
     public void demonstrateLazyLoading() {
         UserEntity user = entityManager.find(UserEntity.class, 1L);
@@ -797,9 +829,9 @@ public class EntityManagerExampleRepository {
         Hibernate.initialize(user.getOrders());
     }
      
-    /\*\*
-     \* JPQL 사용
-     \*/
+    /**
+     * JPQL 사용
+     */
     public List<UserEntity> findUsersWithJPQL(String namePattern) {
         String jpql = "SELECT u FROM UserEntity u WHERE u.name LIKE :pattern";
          
@@ -808,9 +840,9 @@ public class EntityManagerExampleRepository {
                 .getResultList();
     }
      
-    /\*\*
-     \* Criteria API 사용
-     \*/
+    /**
+     * Criteria API 사용
+     */
     public List<UserEntity> findUsersWithCriteria(String name, Integer minAge) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<UserEntity> query = cb.createQuery(UserEntity.class);
@@ -831,20 +863,20 @@ public class EntityManagerExampleRepository {
         return entityManager.createQuery(query).getResultList();
     }
      
-    /\*\*
-     \* Native Query 사용
-     \*/
+    /**
+     * Native Query 사용
+     */
     public List<UserEntity> findUsersWithNativeQuery(String email) {
-        String sql = "SELECT \* FROM users WHERE email = ?1";
+        String sql = "SELECT * FROM users WHERE email = ?1";
          
         return entityManager.createNativeQuery(sql, UserEntity.class)
                 .setParameter(1, email)
                 .getResultList();
     }
      
-    /\*\*
-     \* 배치 처리 최적화
-     \*/
+    /**
+     * 배치 처리 최적화
+     */
     @Transactional
     public void batchProcessUsers(List<UserEntity> users) {
         int batchSize = 50;
@@ -860,9 +892,9 @@ public class EntityManagerExampleRepository {
         }
     }
      
-    /\*\*
-     \* 영속성 컨텍스트 관리
-     \*/
+    /**
+     * 영속성 컨텍스트 관리
+     */
     @Transactional
     public void managePersistenceContext() {
         UserEntity user = entityManager.find(UserEntity.class, 1L);
@@ -883,7 +915,10 @@ public class EntityManagerExampleRepository {
         // 엔티티를 데이터베이스에서 다시 로드
         entityManager.refresh(user);
     }
-}10. JPA Entity
+}
+```
+
+10. JPA Entity
 
 - **목적**: 데이터베이스 테이블과 Java 객체 간의 객체-관계 매핑
 - **위치**: 모든 데이터 액세스 구성요소에서 사용되는 핵심 도메인 객체
@@ -900,580 +935,317 @@ public class EntityManagerExampleRepository {
   - Hibernate에 의해 프록시 객체로 지연 로딩 지원
   - Entity Manager에 의해 영속성 상태 관리
   - 도메인 주도 설계(DDD)의 핵심 구성요소
-
+```java
 // 기본 JPA Entity 정의
 @Entity
 @Table(name = "users",
-       indexes = {
-           @Index(name = "idx\_user\_email", columnList = "email"),
-           @Index(name = "idx\_user\_status", columnList = "status")
-       },
-       uniqueConstraints = {
-           @UniqueConstraint(name = "uk\_user\_email", columnNames = "email")
-       })
+       indexes = {
+           @Index(name = "idx_user_email", columnList = "email"),
+           @Index(name = "idx_user_status", columnList = "status")
+       },
+       uniqueConstraints = {
+           @UniqueConstraint(name = "uk_user_email", columnNames = "email")
+       })
 @EntityListeners(AuditingEntityListener.class)
 public class UserEntity extends BaseAuditEntity {
-     
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "user\_id")
-    private Long id;
-     
-    @Column(name = "user\_name", nullable = false, length = 100)
-    @NotBlank(message = "사용자 이름은 필수입니다")
-    private String name;
-     
-    @Column(name = "email", nullable = false, unique = true, length = 150)
-    @Email(message = "올바른 이메일 형식이 아닙니다")
-    @NotBlank(message = "이메일은 필수입니다")
-    private String email;
-     
-    @Column(name = "age")
-    @Min(value = 0, message = "나이는 0 이상이어야 합니다")
-    @Max(value = 150, message = "나이는 150 이하여야 합니다")
-    private Integer age;
-     
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
-    private UserStatus status = UserStatus.ACTIVE;
-     
-    @Column(name = "profile\_image\_url", length = 500)
-    private String profileImageUrl;
-     
-    @Column(name = "last\_login\_at")
-    private LocalDateTime lastLoginAt;
-     
-    // 연관관계 매핑
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<OrderEntity> orders = new ArrayList<>();
-     
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "department\_id", foreignKey = @ForeignKey(name = "fk\_user\_department"))
-    private DepartmentEntity department;
-     
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private UserProfileEntity profile;
-     
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "user\_roles",
-        joinColumns = @JoinColumn(name = "user\_id"),
-        inverseJoinColumns = @JoinColumn(name = "role\_id"),
-        foreignKey = @ForeignKey(name = "fk\_user\_roles\_user"),
-        inverseForeignKey = @ForeignKey(name = "fk\_user\_roles\_role")
-    )
-    private Set<RoleEntity> roles = new HashSet<>();
-     
-    // 생성자
-    protected UserEntity() {
-        // JPA를 위한 기본 생성자
-    }
-     
-    public UserEntity(String name, String email) {
-        this.name = name;
-        this.email = email;
-        this.status = UserStatus.ACTIVE;
-    }
-     
-    // 비즈니스 메서드
-    public void updateProfile(String name, String email, Integer age) {
-        this.name = name;
-        this.email = email;
-        this.age = age;
-    }
-     
-    public void changeStatus(UserStatus newStatus) {
-        if (this.status == UserStatus.DELETED) {
-            throw new IllegalStateException("삭제된 사용자의 상태는 변경할 수 없습니다");
-        }
-        this.status = newStatus;
-    }
-     
-    public void addOrder(OrderEntity order) {
-        orders.add(order);
-        order.setUser(this);
-    }
-     
-    public void removeOrder(OrderEntity order) {
-        orders.remove(order);
-        order.setUser(null);
-    }
-     
-    public void assignToDepartment(DepartmentEntity department) {
-        this.department = department;
-        department.getUsers().add(this);
-    }
-     
-    public void addRole(RoleEntity role) {
-        roles.add(role);
-        role.getUsers().add(this);
-    }
-     
-    public void removeRole(RoleEntity role) {
-        roles.remove(role);
-        role.getUsers().remove(this);
-    }
-     
-    public boolean hasRole(String roleName) {
-        return roles.stream()
-                .anyMatch(role -> role.getName().equals(roleName));
-    }
-     
-    public void updateLastLoginTime() {
-        this.lastLoginAt = LocalDateTime.now();
-    }
-     
-    // JPA 생명주기 이벤트
-    @PrePersist
-    public void prePersist() {
-        if (status == null) {
-            status = UserStatus.ACTIVE;
-        }
-    }
-     
-    @PreUpdate
-    public void preUpdate() {
-        // 업데이트 전 검증 로직
-        if (status == UserStatus.DELETED && orders.stream().anyMatch(order -> !order.isCompleted())) {
-            throw new IllegalStateException("완료되지 않은 주문이 있는 사용자는 삭제할 수 없습니다");
-        }
-    }
-     
-    @PostLoad
-    public void postLoad() {
-        // 엔티티 로드 후 초기화 로직
-    }
-     
-    // equals & hashCode (중요: ID 기반으로 구현)
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof UserEntity)) return false;
-        UserEntity that = (UserEntity) o;
-        return Objects.equals(getId(), that.getId());
-    }
-     
-    @Override
-    public int hashCode() {
-        return Objects.hashCode(getId());
-    }
-     
-    @Override
-    public String toString() {
-        return "UserEntity{" +
-                "id=" + id +
-                ", name='" + name + '\'' +
-                ", email='" + email + '\'' +
-                ", status=" + status +
-                '}';
-    }
-     
-    // Getter, Setter (Lombok @Getter, @Setter 사용 권장)
-    // ... getter, setter methods
+     
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
+    private Long id;
+     
+    @Column(name = "user_name", nullable = false, length = 100)
+    @NotBlank(message = "사용자 이름은 필수입니다")
+    private String name;
+     
+    @Column(name = "email", nullable = false, unique = true, length = 150)
+    @Email(message = "올바른 이메일 형식이 아닙니다")
+    @NotBlank(message = "이메일은 필수입니다")
+    private String email;
+     
+    @Column(name = "age")
+    @Min(value = 0, message = "나이는 0 이상이어야 합니다")
+    @Max(value = 150, message = "나이는 150 이하여야 합니다")
+    private Integer age;
+     
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private UserStatus status = UserStatus.ACTIVE;
+     
+    @Column(name = "profile_image_url", length = 500)
+    private String profileImageUrl;
+     
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+     
+    // 연관관계 매핑
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<OrderEntity> orders = new ArrayList<>();
+     
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id", foreignKey = @ForeignKey(name = "fk_user_department"))
+    private DepartmentEntity department;
+     
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private UserProfileEntity profile;
+     
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "user_roles",
+        joinColumns = @JoinColumn(name = "user_id"),
+        inverseJoinColumns = @JoinColumn(name = "role_id"),
+        foreignKey = @ForeignKey(name = "fk_user_roles_user"),
+        inverseForeignKey = @ForeignKey(name = "fk_user_roles_role")
+    )
+    private Set<RoleEntity> roles = new HashSet<>();
+     
+    // 생성자
+    protected UserEntity() {
+        // JPA를 위한 기본 생성자
+    }
+     
+    public UserEntity(String name, String email) {
+        this.name = name;
+        this.email = email;
+        this.status = UserStatus.ACTIVE;
+    }
+     
+    // 비즈니스 메서드
+    public void updateProfile(String name, String email, Integer age) {
+        this.name = name;
+        this.email = email;
+        this.age = age;
+    }
+     
+    public void changeStatus(UserStatus newStatus) {
+        if (this.status == UserStatus.DELETED) {
+            throw new IllegalStateException("삭제된 사용자의 상태는 변경할 수 없습니다");
+        }
+        this.status = newStatus;
+    }
+     
+    public void addOrder(OrderEntity order) {
+        orders.add(order);
+        order.setUser(this);
+    }
+     
+    public void removeOrder(OrderEntity order) {
+        orders.remove(order);
+        order.setUser(null);
+    }
+     
+    public void assignToDepartment(DepartmentEntity department) {
+        this.department = department;
+        department.getUsers().add(this);
+    }
+     
+    public void addRole(RoleEntity role) {
+        roles.add(role);
+        role.getUsers().add(this);
+    }
+     
+    public void removeRole(RoleEntity role) {
+        roles.remove(role);
+        role.getUsers().remove(this);
+    }
+     
+    public boolean hasRole(String roleName) {
+        return roles.stream()
+                .anyMatch(role -> role.getName().equals(roleName));
+    }
+     
+    public void updateLastLoginTime() {
+        this.lastLoginAt = LocalDateTime.now();
+    }
+     
+    // JPA 생명주기 이벤트
+    @PrePersist
+    public void prePersist() {
+        if (status == null) {
+            status = UserStatus.ACTIVE;
+        }
+    }
+     
+    @PreUpdate
+    public void preUpdate() {
+        // 업데이트 전 검증 로직
+        if (status == UserStatus.DELETED && orders.stream().anyMatch(order -> !order.isCompleted())) {
+            throw new IllegalStateException("완료되지 않은 주문이 있는 사용자는 삭제할 수 없습니다");
+        }
+    }
+     
+    @PostLoad
+    public void postLoad() {
+        // 엔티티 로드 후 초기화 로직
+    }
+     
+    // equals & hashCode (중요: ID 기반으로 구현)
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof UserEntity)) return false;
+        UserEntity that = (UserEntity) o;
+        return Objects.equals(getId(), that.getId());
+    }
+     
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(getId());
+    }
+     
+    @Override
+    public String toString() {
+        return "UserEntity{" +
+                "id=" + id +
+                ", name='" + name + '\'' +
+                ", email='" + email + '\'' +
+                ", status=" + status +
+                '}';
+    }
+     
+    // Getter, Setter (Lombok @Getter, @Setter 사용 권장)
+    // ... getter, setter methods
 }
- 
+
 // Enum 정의
 public enum UserStatus {
-    ACTIVE("활성"),
-    INACTIVE("비활성"),
-    SUSPENDED("일시정지"),
-    DELETED("삭제");
-     
-    private final String description;
-     
-    UserStatus(String description) {
-        this.description = description;
-    }
-     
-    public String getDescription() {
-        return description;
-    }
+    ACTIVE("활성"),
+    INACTIVE("비활성"),
+    SUSPENDED("일시정지"),
+    DELETED("삭제");
+     
+    private final String description;
+     
+    UserStatus(String description) {
+        this.description = description;
+    }
+     
+    public String getDescription() {
+        return description;
+    }
 }
- 
+ 
 // 연관 엔티티 예시
 @Entity
 @Table(name = "orders")
 public class OrderEntity extends BaseAuditEntity {
-     
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-     
-    @Column(name = "order\_number", unique = true)
-    private String orderNumber;
-     
-    @Column(name = "total\_amount")
-    private BigDecimal totalAmount;
-     
-    @Enumerated(EnumType.STRING)
-    private OrderStatus status;
-     
-    @Column(name = "order\_date")
-    private LocalDateTime orderDate;
-     
-    // 연관관계 주인
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user\_id", nullable = false)
-    private UserEntity user;
-     
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<OrderItemEntity> orderItems = new ArrayList<>();
-     
-    // 비즈니스 메서드
-    public boolean isCompleted() {
-        return status == OrderStatus.COMPLETED;
-    }
-     
-    public void complete() {
-        if (status != OrderStatus.PROCESSING) {
-            throw new IllegalStateException("처리 중인 주문만 완료할 수 있습니다");
-        }
-        this.status = OrderStatus.COMPLETED;
-    }
-     
-    // ... 기타 메서드들
+     
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+     
+    @Column(name = "order_number", unique = true)
+    private String orderNumber;
+     
+    @Column(name = "total_amount")
+    private BigDecimal totalAmount;
+     
+    @Enumerated(EnumType.STRING)
+    private OrderStatus status;
+     
+    @Column(name = "order_date")
+    private LocalDateTime orderDate;
+     
+    // 연관관계 주인
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private UserEntity user;
+     
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItemEntity> orderItems = new ArrayList<>();
+     
+    // 비즈니스 메서드
+    public boolean isCompleted() {
+        return status == OrderStatus.COMPLETED;
+    }
+     
+    public void complete() {
+        if (status != OrderStatus.PROCESSING) {
+            throw new IllegalStateException("처리 중인 주문만 완료할 수 있습니다");
+        }
+        this.status = OrderStatus.COMPLETED;
+    }
+     
+    // ... 기타 메서드들
 }
- 
+
 // 값 타입 예시 (Embeddable)
 @Embeddable
 public class Address {
-     
-    @Column(name = "street\_address")
-    private String street;
-     
-    @Column(name = "city")
-    private String city;
-     
-    @Column(name = "postal\_code")
-    private String postalCode;
-     
-    @Column(name = "country")
-    private String country;
-     
-    // 기본 생성자
-    protected Address() {}
-     
-    public Address(String street, String city, String postalCode, String country) {
-        this.street = street;
-        this.city = city;
-        this.postalCode = postalCode;
-        this.country = country;
-    }
-     
-    // 불변 객체로 설계
-    public Address changeStreet(String newStreet) {
-        return new Address(newStreet, this.city, this.postalCode, this.country);
-    }
-     
-    public String getFullAddress() {
-        return String.format("%s, %s, %s, %s", street, city, postalCode, country);
-    }
-     
-    // equals, hashCode, toString 구현
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Address)) return false;
-        Address address = (Address) o;
-        return Objects.equals(street, address.street) &&
-               Objects.equals(city, address.city) &&
-               Objects.equals(postalCode, address.postalCode) &&
-               Objects.equals(country, address.country);
-    }
-     
-    @Override
-    public int hashCode() {
-        return Objects.hash(street, city, postalCode, country);
-    }
+     
+    @Column(name = "street_address")
+    private String street;
+     
+    @Column(name = "city")
+    private String city;
+     
+    @Column(name = "postal_code")
+    private String postalCode;
+     
+    @Column(name = "country")
+    private String country;
+     
+    // 기본 생성자
+    protected Address() {}
+     
+    public Address(String street, String city, String postalCode, String country) {
+        this.street = street;
+        this.city = city;
+        this.postalCode = postalCode;
+        this.country = country;
+    }
+     
+    // 불변 객체로 설계
+    public Address changeStreet(String newStreet) {
+        return new Address(newStreet, this.city, this.postalCode, this.country);
+    }
+     
+    public String getFullAddress() {
+        return String.format("%s, %s, %s, %s", street, city, postalCode, country);
+    }
+     
+    // equals, hashCode, toString 구현
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Address)) return false;
+        Address address = (Address) o;
+        return Objects.equals(street, address.street) &&
+               Objects.equals(city, address.city) &&
+               Objects.equals(postalCode, address.postalCode) &&
+               Objects.equals(country, address.country);
+    }
+     
+    @Override
+    public int hashCode() {
+        return Objects.hash(street, city, postalCode, country);
+    }
 }
- 
+
 // 컨버터 예시
 @Converter
 public class UserStatusConverter implements AttributeConverter<UserStatus, String> {
-     
-    @Override
-    public String convertToDatabaseColumn(UserStatus userStatus) {
-        if (userStatus == null) {
-            return null;
-        }
-        return userStatus.name();
-    }
-     
-    @Override
-    public UserStatus convertToEntityAttribute(String dbData) {
-        if (dbData == null) {
-            return null;
-        }
-        return UserStatus.valueOf(dbData);
-    }
+     
+    @Override
+    public String convertToDatabaseColumn(UserStatus userStatus) {
+        if (userStatus == null) {
+            return null;
+        }
+        return userStatus.name();
+    }
+     
+    @Override
+    public UserStatus convertToEntityAttribute(String dbData) {
+        if (dbData == null) {
+            return null;
+        }
+        return UserStatus.valueOf(dbData);
+    }
 }
-```\_login\_at")
-    private LocalDateTime lastLoginAt;
-     
-    // 연관관계 매핑
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    private List<OrderEntity> orders = new ArrayList<>();
-     
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "department\_id", foreignKey = @ForeignKey(name = "fk\_user\_department"))
-    private DepartmentEntity department;
-     
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private UserProfileEntity profile;
-     
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "user\_roles",
-        joinColumns = @JoinColumn(name = "user\_id"),
-        inverseJoinColumns = @JoinColumn(name = "role\_id"),
-        foreignKey = @ForeignKey(name = "fk\_user\_roles\_user"),
-        inverseForeignKey = @ForeignKey(name = "fk\_user\_roles\_role")
-    )
-    private Set<RoleEntity> roles = new HashSet<>();
-     
-    // 생성자
-    protected UserEntity() {
-        // JPA를 위한 기본 생성자
-    }
-     
-    public UserEntity(String name, String email) {
-        this.name = name;
-        this.email = email;
-        this.status = UserStatus.ACTIVE;
-    }
-     
-    // 비즈니스 메서드
-    public void updateProfile(String name, String email, Integer age) {
-        this.name = name;
-        this.email = email;
-        this.age = age;
-    }
-     
-    public void changeStatus(UserStatus newStatus) {
-        if (this.status == UserStatus.DELETED) {
-            throw new IllegalStateException("삭제된 사용자의 상태는 변경할 수 없습니다");
-        }
-        this.status = newStatus;
-    }
-     
-    public void addOrder(OrderEntity order) {
-        orders.add(order);
-        order.setUser(this);
-    }
-     
-    public void removeOrder(OrderEntity order) {
-        orders.remove(order);
-        order.setUser(null);
-    }
-     
-    public void assignToDepartment(DepartmentEntity department) {
-        this.department = department;
-        department.getUsers().add(this);
-    }
-     
-    public void addRole(RoleEntity role) {
-        roles.add(role);
-        role.getUsers().add(this);
-    }
-     
-    public void removeRole(RoleEntity role) {
-        roles.remove(role);
-        role.getUsers().remove(this);
-    }
-     
-    public boolean hasRole(String roleName) {
-        return roles.stream()
-                .anyMatch(role -> role.getName().equals(roleName));
-    }
-     
-    public void updateLastLoginTime() {
-        this.lastLoginAt = LocalDateTime.now();
-    }
-     
-    // JPA 생명주기 이벤트
-    @PrePersist
-    public void prePersist() {
-        if (status == null) {
-            status = UserStatus.ACTIVE;
-        }
-    }
-     
-    @PreUpdate
-    public void preUpdate() {
-        // 업데이트 전 검증 로직
-        if (status == UserStatus.DELETED && orders.stream().anyMatch(order -> !order.isCompleted())) {
-            throw new IllegalStateException("완료되지 않은 주문이 있는 사용자는 삭제할 수 없습니다");
-        }
-    }
-     
-    @PostLoad
-    public void postLoad() {
-        // 엔티티 로드 후 초기화 로직
-    }
-     
-    // equals & hashCode (중요: ID 기반으로 구현)
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof UserEntity)) return false;
-        UserEntity that = (UserEntity) o;
-        return Objects.equals(getId(), that.getId());
-    }
-     
-    @Override
-    public int hashCode() {
-        return Objects.hashCode(getId());
-    }
-     
-    @Override
-    public String toString() {
-        return "UserEntity{" +
-                "id=" + id +
-                ", name='" + name + '\'' +
-                ", email='" + email + '\'' +
-                ", status=" + status +
-                '}';
-    }
-     
-    // Getter, Setter (Lombok @Getter, @Setter 사용 권장)
-    // ... getter, setter methods
-}
- 
-// Enum 정의
-public enum UserStatus {
-    ACTIVE("활성"),
-    INACTIVE("비활성"),
-    SUSPENDED("일시정지"),
-    DELETED("삭제");
-     
-    private final String description;
-     
-    UserStatus(String description) {
-        this.description = description;
-    }
-     
-    public String getDescription() {
-        return description;
-    }
-}
- 
-// 연관 엔티티 예시
-@Entity
-@Table(name = "orders")
-public class OrderEntity extends BaseAuditEntity {
-     
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-     
-    @Column(name = "order\_number", unique = true)
-    private String orderNumber;
-     
-    @Column(name = "total\_amount")
-    private BigDecimal totalAmount;
-     
-    @Enumerated(EnumType.STRING)
-    private OrderStatus status;
-     
-    @Column(name = "order\_date")
-    private LocalDateTime orderDate;
-     
-    // 연관관계 주인
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user\_id", nullable = false)
-    private UserEntity user;
-     
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<OrderItemEntity> orderItems = new ArrayList<>();
-     
-    // 비즈니스 메서드
-    public boolean isCompleted() {
-        return status == OrderStatus.COMPLETED;
-    }
-     
-    public void complete() {
-        if (status != OrderStatus.PROCESSING) {
-            throw new IllegalStateException("처리 중인 주문만 완료할 수 있습니다");
-        }
-        this.status = OrderStatus.COMPLETED;
-    }
-     
-    // ... 기타 메서드들
-}
- 
-// 값 타입 예시 (Embeddable)
-@Embeddable
-public class Address {
-     
-    @Column(name = "street\_address")
-    private String street;
-     
-    @Column(name = "city")
-    private String city;
-     
-    @Column(name = "postal\_code")
-    private String postalCode;
-     
-    @Column(name = "country")
-    private String country;
-     
-    // 기본 생성자
-    protected Address() {}
-     
-    public Address(String street, String city, String postalCode, String country) {
-        this.street = street;
-        this.city = city;
-        this.postalCode = postalCode;
-        this.country = country;
-    }
-     
-    // 불변 객체로 설계
-    public Address changeStreet(String newStreet) {
-        return new Address(newStreet, this.city, this.postalCode, this.country);
-    }
-     
-    public String getFullAddress() {
-        return String.format("%s, %s, %s, %s", street, city, postalCode, country);
-    }
-     
-    // equals, hashCode, toString 구현
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Address)) return false;
-        Address address = (Address) o;
-        return Objects.equals(street, address.street) &&
-               Objects.equals(city, address.city) &&
-               Objects.equals(postalCode, address.postalCode) &&
-               Objects.equals(country, address.country);
-    }
-     
-    @Override
-    public int hashCode() {
-        return Objects.hash(street, city, postalCode, country);
-    }
-}
- 
-// 컨버터 예시
-@Converter
-public class UserStatusConverter implements AttributeConverter<UserStatus, String> {
-     
-    @Override
-    public String convertToDatabaseColumn(UserStatus userStatus) {
-        if (userStatus == null) {
-            return null;
-        }
-        return userStatus.name();
-    }
-     
-    @Override
-    public UserStatus convertToEntityAttribute(String dbData) {
-        if (dbData == null) {
-            return null;
-        }
-        return UserStatus.valueOf(dbData);
-    }
-}11. Hibernate Core
+```
+
+
+11. Hibernate Core
 
 - **목적**: JPA 구현체로서 실제 ORM 기능 제공 및 데이터베이스 연동
 - **위치**: Entity Manager 하위에서 실제 데이터베이스 작업을 처리하는 구현체
@@ -1491,6 +1263,7 @@ public class UserStatusConverter implements AttributeConverter<UserStatus, Strin
   - 고급 성능 최적화 기능 제공
   - 다양한 데이터베이스 지원
 
+```java
 // Hibernate 설정
 @Configuration
 @EnableTransactionManagement
@@ -1512,27 +1285,27 @@ public class HibernateConfig {
         // 기본 설정
         properties.put("hibernate.dialect", "org.hibernate.dialect.MySQL8Dialect");
         properties.put("hibernate.hbm2ddl.auto", "validate");
-        properties.put("hibernate.show\_sql", "true");
-        properties.put("hibernate.format\_sql", "true");
-        properties.put("hibernate.use\_sql\_comments", "true");
+        properties.put("hibernate.show_sql", "true");
+        properties.put("hibernate.format_sql", "true");
+        properties.put("hibernate.use_sql_comments", "true");
          
         // 성능 최적화
-        properties.put("hibernate.jdbc.batch\_size", "50");
-        properties.put("hibernate.jdbc.fetch\_size", "50");
-        properties.put("hibernate.order\_inserts", "true");
-        properties.put("hibernate.order\_updates", "true");
-        properties.put("hibernate.batch\_versioned\_data", "true");
+        properties.put("hibernate.jdbc.batch_size", "50");
+        properties.put("hibernate.jdbc.fetch_size", "50");
+        properties.put("hibernate.order_inserts", "true");
+        properties.put("hibernate.order_updates", "true");
+        properties.put("hibernate.batch_versioned_data", "true");
          
         // 2차 캐시 설정
-        properties.put("hibernate.cache.use\_second\_level\_cache", "true");
-        properties.put("hibernate.cache.use\_query\_cache", "true");
-        properties.put("hibernate.cache.region.factory\_class",
+        properties.put("hibernate.cache.use_second_level_cache", "true");
+        properties.put("hibernate.cache.use_query_cache", "true");
+        properties.put("hibernate.cache.region.factory_class",
                       "org.hibernate.cache.jcache.JCacheRegionFactory");
         properties.put("hibernate.javax.cache.provider",
                       "org.ehcache.jsr107.EhcacheCachingProvider");
          
         // 통계 및 모니터링
-        properties.put("hibernate.generate\_statistics", "true");
+        properties.put("hibernate.generate_statistics", "true");
          
         return properties;
     }
@@ -1552,9 +1325,9 @@ public class HibernateAdvancedRepository {
     @Autowired
     private SessionFactory sessionFactory;
      
-    /\*\*
-     \* Hibernate Session 직접 사용
-     \*/
+    /**
+     * Hibernate Session 직접 사용
+     */
     public List<UserEntity> findUsersWithHibernateSession(String namePattern) {
         Session session = sessionFactory.getCurrentSession();
          
@@ -1566,9 +1339,9 @@ public class HibernateAdvancedRepository {
                 .getResultList();
     }
      
-    /\*\*
-     \* Hibernate Criteria API 사용
-     \*/
+    /**
+     * Hibernate Criteria API 사용
+     */
     public List<UserEntity> findUsersWithCriteria(UserSearchCondition condition) {
         Session session = sessionFactory.getCurrentSession();
         CriteriaBuilder cb = session.getCriteriaBuilder();
@@ -1603,9 +1376,9 @@ public class HibernateAdvancedRepository {
                 .getResultList();
     }
      
-    /\*\*
-     \* Hibernate 배치 처리 최적화
-     \*/
+    /**
+     * Hibernate 배치 처리 최적화
+     */
     @Transactional
     public void batchInsertUsers(List<UserEntity> users) {
         Session session = sessionFactory.getCurrentSession();
@@ -1626,9 +1399,9 @@ public class HibernateAdvancedRepository {
         session.clear();
     }
      
-    /\*\*
-     \* Hibernate 2차 캐시 활용
-     \*/
+    /**
+     * Hibernate 2차 캐시 활용
+     */
     @Transactional(readOnly = true)
     public UserEntity findUserWithCache(Long id) {
         Session session = sessionFactory.getCurrentSession();
@@ -1645,26 +1418,26 @@ public class HibernateAdvancedRepository {
         return user;
     }
      
-    /\*\*
-     \* Hibernate Native SQL 활용
-     \*/
+    /**
+     * Hibernate Native SQL 활용
+     */
     public List<UserStatisticsDTO> getUserStatisticsWithNativeSQL() {
         Session session = sessionFactory.getCurrentSession();
          
         String nativeQuery = """
             SELECT
-                u.user\_id as userId,
-                u.user\_name as userName,
+                u.user_id as userId,
+                u.user_name as userName,
                 u.email,
-                COUNT(DISTINCT o.order\_id) as orderCount,
-                COALESCE(SUM(o.total\_amount), 0) as totalSpent,
-                COALESCE(AVG(o.total\_amount), 0) as avgOrderAmount,
-                RANK() OVER (ORDER BY COUNT(o.order\_id) DESC) as userRank
+                COUNT(DISTINCT o.order_id) as orderCount,
+                COALESCE(SUM(o.total_amount), 0) as totalSpent,
+                COALESCE(AVG(o.total_amount), 0) as avgOrderAmount,
+                RANK() OVER (ORDER BY COUNT(o.order_id) DESC) as userRank
             FROM users u
-            LEFT JOIN orders o ON u.user\_id = o.user\_id
+            LEFT JOIN orders o ON u.user_id = o.user_id
             WHERE u.status = :status
-              AND u.created\_at >= :startDate
-            GROUP BY u.user\_id, u.user\_name, u.email
+              AND u.created_at >= :startDate
+            GROUP BY u.user_id, u.user_name, u.email
             ORDER BY orderCount DESC
             LIMIT :limit
             """;
@@ -1677,9 +1450,9 @@ public class HibernateAdvancedRepository {
                 .getResultList();
     }
      
-    /\*\*
-     \* Hibernate 멀티테넌시 지원
-     \*/
+    /**
+     * Hibernate 멀티테넌시 지원
+     */
     public List<UserEntity> findUsersByTenant(String tenantId) {
         Session session = sessionFactory.getCurrentSession();
          
@@ -1691,9 +1464,9 @@ public class HibernateAdvancedRepository {
                 .getResultList();
     }
      
-    /\*\*
-     \* Hibernate 인터셉터 활용
-     \*/
+    /**
+     * Hibernate 인터셉터 활용
+     */
     @Component
     public static class CustomHibernateInterceptor extends EmptyInterceptor {
          
@@ -1737,9 +1510,9 @@ public class HibernateAdvancedRepository {
         }
     }
      
-    /\*\*
-     \* Hibernate 성능 모니터링
-     \*/
+    /**
+     * Hibernate 성능 모니터링
+     */
     @Component
     public class HibernatePerformanceMonitor {
          
@@ -1759,10 +1532,10 @@ public class HibernateAdvancedRepository {
                 log.info("쿼리 실행 횟수: {}", statistics.getQueryExecutionCount());
                 log.info("평균 쿼리 실행 시간: {}ms", statistics.getQueryExecutionMaxTime());
                 log.info("2차 캐시 히트율: {}%",
-                        (statistics.getSecondLevelCacheHitCount() \* 100.0) /
+                        (statistics.getSecondLevelCacheHitCount() * 100.0) /
                         Math.max(statistics.getSecondLevelCacheRequestCount(), 1));
                 log.info("쿼리 캐시 히트율: {}%",
-                        (statistics.getQueryCacheHitCount() \* 100.0) /
+                        (statistics.getQueryCacheHitCount() * 100.0) /
                         Math.max(statistics.getQueryCacheRequestCount(), 1));
                  
                 // 통계 리셋 (선택적)
@@ -1779,7 +1552,7 @@ public class CustomMySQLDialect extends MySQL8Dialect {
         super();
          
         // 커스텀 함수 등록
-        registerFunction("match\_against",
+        registerFunction("match_against",
                         new StandardSQLFunction("match", StandardBasicTypes.DOUBLE));
          
         // 커스텀 타입 등록
@@ -1800,26 +1573,26 @@ public class CustomMySQLDialect extends MySQL8Dialect {
 // Entity에서 Hibernate 전용 기능 활용
 @Entity
 @Table(name = "users")
-@Cache(usage = CacheConcurrencyStrategy.READ\_WRITE, region = "userCache")
+@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "userCache")
 @FilterDef(name = "tenantFilter", parameters = @ParamDef(name = "tenantId", type = "string"))
-@Filter(name = "tenantFilter", condition = "tenant\_id = :tenantId")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class CachedUserEntity extends BaseAuditEntity {
      
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
      
-    @Column(name = "tenant\_id")
+    @Column(name = "tenant_id")
     private String tenantId;
      
-    @Column(name = "user\_name")
+    @Column(name = "user_name")
     private String name;
      
     @Column(name = "email")
     private String email;
      
     // Hibernate 전용 어노테이션 활용
-    @Formula("(SELECT COUNT(\*) FROM orders o WHERE o.user\_id = user\_id)")
+    @Formula("(SELECT COUNT(*) FROM orders o WHERE o.user_id = user_id)")
     private Integer orderCount;
      
     @CreationTimestamp
@@ -1834,7 +1607,10 @@ public class CachedUserEntity extends BaseAuditEntity {
     private List<OrderEntity> orders = new ArrayList<>();
      
     // getter, setter...
-}12. Auditing
+}
+```
+
+12. Auditing
 
 - **목적**: 엔티티 생성/수정 정보 자동 관리
 - **적용 범위**: 모든 JPA Entity
@@ -1844,6 +1620,7 @@ public class CachedUserEntity extends BaseAuditEntity {
   - 생성자, 수정자 정보 추적
   - 소프트 삭제 지원
 
+```java
 // Auditing 설정
 @EnableJpaAuditing
 @Configuration
@@ -1867,19 +1644,19 @@ public class AuditingConfig {
 public abstract class BaseAuditEntity {
      
     @CreatedDate
-    @Column(name = "created\_at", nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
      
     @LastModifiedDate
-    @Column(name = "updated\_at", nullable = false)
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
      
     @CreatedBy
-    @Column(name = "created\_by", length = 100, updatable = false)
+    @Column(name = "created_by", length = 100, updatable = false)
     private String createdBy;
      
     @LastModifiedBy
-    @Column(name = "updated\_by", length = 100)
+    @Column(name = "updated_by", length = 100)
     private String updatedBy;
      
     // getter, setter...
@@ -1888,14 +1665,14 @@ public abstract class BaseAuditEntity {
 // 소프트 삭제 지원 Auditing Entity
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
-@SQLDelete(sql = "UPDATE {h-schema}#{h-table} SET deleted\_at = NOW() WHERE id = ?")
-@Where(clause = "deleted\_at IS NULL")
+@SQLDelete(sql = "UPDATE {h-schema}#{h-table} SET deleted_at = NOW() WHERE id = ?")
+@Where(clause = "deleted_at IS NULL")
 public abstract class SoftDeleteAuditEntity extends BaseAuditEntity {
      
-    @Column(name = "deleted\_at")
+    @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
      
-    @Column(name = "deleted\_by", length = 100)
+    @Column(name = "deleted_by", length = 100)
     private String deletedBy;
      
     public void softDelete() {
@@ -2009,13 +1786,14 @@ public class AuditService {
         userRepository.save(user);
     }
 }
+```
 
 - 프로젝트 설정
 
 1. Dependencies
 
 gradle
-
+```java
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'com.querydsl:querydsl-jpa:5.0.0:jakarta'
@@ -2023,10 +1801,13 @@ dependencies {
     annotationProcessor 'com.querydsl:querydsl-apt:5.0.0:jakarta'
     annotationProcessor 'jakarta.annotation:jakarta.annotation-api'
     annotationProcessor 'jakarta.persistence:jakarta.persistence-api'
-}2. QueryDSL 설정
+}
+```
+
+2. QueryDSL 설정
 
 gradle
-
+```java
 // build.gradle
 def querydslDir = "$buildDir/generated/querydsl"
  
@@ -2048,7 +1829,12 @@ configurations {
         extendsFrom annotationProcessor
     }
     querydsl.extendsFrom compileClasspath
-}3. QueryDSL Configuration@Configuration
+}
+```
+
+3. QueryDSL Configuration
+```java
+@Configuration
 public class QueryDslConfig {
      
     @PersistenceContext
@@ -2059,10 +1845,14 @@ public class QueryDslConfig {
         return new JPAQueryFactory(entityManager);
     }
 }
+```
+
 
 - 엔티티 설계 가이드
 
-1. 기본 엔티티 템플릿@Entity
+1. 기본 엔티티 템플릿
+```java
+@Entity
 @Table(name = "products")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Getter
@@ -2083,7 +1873,7 @@ public class Product extends BaseEntity {
     private ProductStatus status;
      
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category\_id")
+    @JoinColumn(name = "category_id")
     private Category category;
      
     @Builder
@@ -2101,27 +1891,37 @@ public class Product extends BaseEntity {
         }
         this.price = newPrice;
     }
-}2. 공통 BaseEntity@MappedSuperclass
+}
+```
+
+2. 공통 BaseEntity
+```java
+@MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
 @Getter
 public abstract class BaseEntity {
      
     @CreatedDate
-    @Column(name = "created\_at", nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
      
     @LastModifiedDate
-    @Column(name = "updated\_at")
+    @Column(name = "updated_at")
     private LocalDateTime updatedAt;
      
     @CreatedBy
-    @Column(name = "created\_by", updatable = false)
+    @Column(name = "created_by", updatable = false)
     private String createdBy;
      
     @LastModifiedBy
-    @Column(name = "updated\_by")
+    @Column(name = "updated_by")
     private String updatedBy;
-}3. 연관관계 설계 원칙@Entity
+}
+```
+
+3. 연관관계 설계 원칙
+```java
+@Entity
 public class Order extends BaseEntity {
      
     @Id
@@ -2130,7 +1930,7 @@ public class Order extends BaseEntity {
      
     // 1. 단방향 매핑으로 시작 (필수 관계)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "customer\_id", nullable = false)
+    @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
      
     // 2. 컬렉션은 지연 로딩 + 영속성 전이
@@ -2148,10 +1948,13 @@ public class Order extends BaseEntity {
         item.setOrder(null);
     }
 }
+```
 
 - Repository 구현 패턴
 
-1. Repository 인터페이스 구조// 1. 기본 JPA Repository
+1. Repository 인터페이스 구조
+```java
+// 1. 기본 JPA Repository
 public interface ProductRepository extends JpaRepository<Product, Long>, ProductRepositoryCustom {
      
     // 간단한 쿼리 메서드
@@ -2174,7 +1977,13 @@ public interface ProductRepositoryCustom {
     Page<Product> findProductsWithFilter(ProductSearchFilter filter, Pageable pageable);
     List<ProductStatistics> getProductStatistics();
     List<Product> findTopSellingProducts(int limit);
-}2. QueryDSL Repository 구현체@Repository
+}
+```
+ 
+
+2. QueryDSL Repository 구현체
+```java
+@Repository
 @RequiredArgsConstructor
 public class ProductRepositoryCustomImpl implements ProductRepositoryCustom {
      
@@ -2258,10 +2067,13 @@ public class ProductRepositoryCustomImpl implements ProductRepositoryCustom {
         return QProduct.product.id.desc();
     }
 }
+```
 
 - QueryDSL 활용 전략
 
-1. 복잡한 조인 쿼리@Override
+1. 복잡한 조인 쿼리
+```java
+@Override
 public List<OrderSummaryDto> getOrderSummaryWithDetails() {
     QOrder order = QOrder.order;
     QCustomer customer = QCustomer.customer;
@@ -2287,7 +2099,12 @@ public List<OrderSummaryDto> getOrderSummaryWithDetails() {
         .where(order.status.eq(OrderStatus.COMPLETED))
         .orderBy(order.createdAt.desc())
         .fetch();
-}2. 서브쿼리 활용@Override
+}
+```
+
+2. 서브쿼리 활용
+```java
+@Override
 public List<Product> findProductsAboveAveragePrice() {
     QProduct product = QProduct.product;
     QProduct productSub = new QProduct("productSub");
@@ -2301,7 +2118,12 @@ public List<Product> findProductsAboveAveragePrice() {
                 .where(productSub.category.eq(product.category))
         ))
         .fetch();
-}3. Case When 활용@Override
+}
+```
+
+3. Case When 활용
+```java
+@Override
 public List<ProductPriceGradeDto> getProductsWithPriceGrade() {
     QProduct product = QProduct.product;
      
@@ -2317,7 +2139,12 @@ public List<ProductPriceGradeDto> getProductsWithPriceGrade() {
         ))
         .from(product)
         .fetch();
-}4. 집계 함수와 Group By@Override
+}
+```
+
+4. 집계 함수와 Group By
+```java
+@Override
 public List<CategoryStatistics> getCategoryStatistics() {
     QProduct product = QProduct.product;
     QCategory category = QCategory.category;
@@ -2337,10 +2164,13 @@ public List<CategoryStatistics> getCategoryStatistics() {
         .orderBy(product.count().desc())
         .fetch();
 }
+```
 
 - 성능 최적화
+1. N+1 문제 해결
 
-1. N+1 문제 해결/// 1. Fetch Join 사용
+```java
+// 1. Fetch Join 사용
 @Override
 public List<Order> findOrdersWithCustomerAndItems() {
     QOrder order = QOrder.order;
@@ -2363,7 +2193,13 @@ spring:
   jpa:
     properties:
       hibernate:
-        default\_batch\_fetch\_size: 1002. 쿼리 최적화// 1. Projection으로 필요한 컬럼만 조회
+        default_batch_fetch_size: 100
+```
+
+2. 쿼리 최적화
+
+```java
+// 1. Projection으로 필요한 컬럼만 조회
 @Override
 public List<ProductSummaryDto> getProductSummaries() {
     QProduct product = QProduct.product;
@@ -2400,7 +2236,13 @@ public Page<Product> findProductsOptimized(Pageable pageable) {
         .fetchOne();
      
     return new PageImpl<>(results, pageable, total);
-}3. 벌크 연산// 1. QueryDSL 벌크 업데이트
+}
+```
+
+3. 벌크 연산
+
+```java
+// 1. QueryDSL 벌크 업데이트
 @Override
 @Modifying
 public long updateProductStatusBulk(List<Long> productIds, ProductStatus status) {
@@ -2426,10 +2268,15 @@ public void processBatchUpdate(List<Product> products) {
         entityManager.clear();  // 1차 캐시 클리어
     }
 }
+```
 
 - WebFlux → MVC 전환 가이드
 
-1. 코드 변경 패턴Before: R2DBC + WebFlux// Repository
+1. 코드 변경 패턴
+
+Before: R2DBC + WebFlux
+```java
+// Repository
 public interface UserRepository extends ReactiveCrudRepository<User, Long> {
     Flux<User> findByStatus(UserStatus status);
     Mono<User> findByEmail(String email);
@@ -2458,7 +2305,12 @@ public class UserController {
         return userService.createUser(request)
             .map(UserResponse::from);
     }
-}After: JPA + MVC// Repository
+}
+```
+
+After: JPA + MVC
+```java
+// Repository
 public interface UserRepository extends JpaRepository<User, Long>, UserRepositoryCustom {
     List<User> findByStatus(UserStatus status);
     Optional<User> findByEmail(String email);
@@ -2562,10 +2414,13 @@ public class UserController {
          
         return ResponseEntity.ok(response);
     }
-}2. 설정 변경사항
+}
+```
+
+2. 설정 변경사항
 
 #### application.yml 변경
-
+```yml
 # Before: R2DBC
 spring:
   r2dbc:
@@ -2589,13 +2444,14 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQL8Dialect
-        format\_sql: true
-        default\_batch\_fetch\_size: 100
+        format_sql: true
+        default_batch_fetch_size: 100
     show-sql: false
-
+```
 - 트랜잭션 관리
 
 1. 기본 설정
+```java
 @Service
 public class UserService {
      
@@ -2611,7 +2467,10 @@ public class UserService {
     public User findUser(Long id) {
         return userRepository.findById(id).orElse(null);
     }
-}2. 주요 속성
+}
+```
+
+2. 주요 속성
 
 #### Propagation (전파 방식)
 
@@ -2625,14 +2484,18 @@ public class UserService {
 - **READ\_COMMITTED**: 기본 설정, 실용적 선택
 - **REPEATABLE\_READ**: 높은 일관성, MySQL InnoDB 기본값
 - **SERIALIZABLE**: 완전한 일관성, 성능 저하 감수
-3. 실무 가이드라인Propagation 선택// 기본 비즈니스 로직
+
+3. 실무 가이드라인
+Propagation 선택
+```java
+// 기본 비즈니스 로직
 @Transactional  // REQUIRED (기본값)
 public void normalBusinessLogic() {
     // 일반적인 CRUD 작업
 }
  
 // 독립적 처리
-@Transactional(propagation = Propagation.REQUIRES\_NEW)
+@Transactional(propagation = Propagation.REQUIRES_NEW)
 public void independentProcessing() {
     // 로그, 알림, 통계 등
 }
@@ -2641,14 +2504,19 @@ public void independentProcessing() {
 @Transactional(propagation = Propagation.NESTED)
 public void optionalProcessing() {
     // 할인, 이메일 등
-}Isolation 선택// 기본 비즈니스 로직
-@Transactional(isolation = Isolation.READ\_COMMITTED)
+}
+```
+
+Isolation 선택
+```java
+// 기본 비즈니스 로직
+@Transactional(isolation = Isolation.READ_COMMITTED)
 public void normalBusinessLogic() {
     // 일반적인 CRUD 작업
 }
  
 // 데이터 일관성 중요
-@Transactional(isolation = Isolation.REPEATABLE\_READ)
+@Transactional(isolation = Isolation.REPEATABLE_READ)
 public void criticalDataProcessing() {
     // 재고 관리, 결제 처리 등
 }
@@ -2658,10 +2526,13 @@ public void criticalDataProcessing() {
 public void financialAuditing() {
     // 회계 마감, 감사 등
 }
+```
 
 - 특수 트랜잭션 시나리오 예시
 
-1. 금융 거래 시스템 - 분산 트랜잭션@Service
+1. 금융 거래 시스템 - 분산 트랜잭션
+```java
+@Service
 public class TransferService {
      
     @Transactional
@@ -2677,7 +2548,12 @@ public class TransferService {
             throw new TransferFailedException("Transfer failed", e);
         }
     }
-}2. 전자상거래 - 재고 관리@Service
+}
+```
+
+2. 전자상거래 - 재고 관리
+```java
+@Service
 public class OrderService {
      
     @Retryable(value = {OptimisticLockingFailureException.class}, maxAttempts = 3)
@@ -2699,7 +2575,12 @@ public class OrderService {
         processPaymentAsync(order);
         return order;
     }
-}3. 배치 처리 - 대용량 데이터@Service
+}
+```
+
+3. 배치 처리 - 대용량 데이터
+```java
+@Service
 public class BatchProcessingService {
      
     public void processBigData(List<DataRecord> records) {
@@ -2721,7 +2602,12 @@ public class BatchProcessingService {
             }
         }
     }
-}4. 메시지 큐 처리 - 중복 방지@Service
+}
+```
+
+4. 메시지 큐 처리 - 중복 방지
+```java
+@Service
 public class MessageProcessingService {
      
     @Transactional
@@ -2745,7 +2631,13 @@ public class MessageProcessingService {
             throw e;
         }
     }
-}5. 캐시 일관성 보장@Service
+}
+```
+
+5. 캐시 일관성 보장
+
+```java
+@Service
 public class CacheConsistencyService {
      
     @Transactional
@@ -2766,6 +2658,7 @@ public class CacheConsistencyService {
         );
     }
 }
+```
 
 ---
 

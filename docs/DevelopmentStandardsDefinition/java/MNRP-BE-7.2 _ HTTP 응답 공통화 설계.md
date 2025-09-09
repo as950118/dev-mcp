@@ -15,48 +15,52 @@ none
 
 ## 5.1. 응답 양식
 
-json{
-"success": boolean,
-"code": string(enum),
-"message": string,
-"data": {
-"type": string,
-"id": string,
-"name": string,
-"attributes": {},
-"linkedResources": {}
-},
-"pageInfo": {
-"page": integer,
-"size": integer,
-"totalCount": integer,
-"lastPage": boolean,
-"sort": {
-"empty": boolean,
-"sorted": boolean,
-"unsorted": boolean
+```json
+{
+  "success": boolean,
+  "code": string(enum),
+  "message": string,
+  "data": {
+    "type": string,
+    "id": string,
+    "name": string,
+    "attributes": {},
+    "linkedResources": {}
+  },
+  "pageInfo": {
+    "page": integer,
+    "size": integer,
+    "totalCount": integer,
+    "lastPage": boolean,
+    "sort": {
+      "empty": boolean,
+      "sorted": boolean,
+      "unsorted": boolean
+    }
+  },
+  "timestamp": long,
+  "requestPath": string
 }
-},
-"timestamp": long,
-"requestPath": string
-}
+```
 
 ## 5.2. 응답 예시
 
-json{
-"success": true,
-"code": "CIS-SUCCESS-000001",
-"message": "요청이 성공적으로 처리되었습니다.",
-"data": [{ # -> 데이터가 없다면 빈 배열로, null 안됨.
-"type": "instance",
-"id": "1",
-"name": "홍길동",
-attributes: {},
-linkedResources: {}
-}]
-"timestamp": 1704067200000,
-"requestPath": "/api/v1/users"
+```json
+{
+  "success": true,
+  "code": "CIS-SUCCESS-000001",
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "data": [{  # -> 데이터가 없다면 빈 배열로, null 안됨.
+    "type": "instance", 
+    "id": "1", 
+    "name": "홍길동", 
+    attributes: {}, 
+    linkedResources: {} 
+  }]
+  "timestamp": 1704067200000,
+  "requestPath": "/api/v1/users"
 }
+```
 
 ## **5.3. 필드 설명**
 
@@ -94,50 +98,60 @@ linkedResources: {}
 
 ## 5.4. 코드
 
-공통 코드java...
-@Getter
-@Builder
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
-@AllArgsConstructor(access = AccessLevel.PROTECTED)
-@JsonInclude(JsonInclude.Include.ALWAYS)
-@Schema(description = "개별 리소스 정보")
-public static class Resource {
-@Schema(description = "리소스의 유형", example = "instance", required = true)
-private String type;
-@Schema(description = "리소스의 고유 ID", example = "inst-001", required = true)
-private String id;
-@Schema(description = "리소스의 이름 (name이 별도로 존재하지 않는 리소스의 경우, id와 같은 값을 사용)", example = "Web Server", required = true)
-private String name;
-@Schema(description = "리소스의 구체적인 (하위) 속성들 (빈 json 가능)", example = "{\"status\":\"running\",\"ip\":\"192.168.1.100\",\"cpu\":\"4\",\"memory\":\"8GB\"}", required = true)
-private Map<String, Object> attributes;
-@Schema(description = "리소스와 관련된 다른 리소스들의 정보 (빈 json 가능)", example = "{\"parent\":\"cluster-001\",\"network\":\"net-001\",\"securityGroup\":\"sg-001\"}", required = true)
-private Map<String, Object> linkedResources;
-/\*\*
-\* 리소스 생성 편의 메서드
-\* @param type 리소스 타입
-\* @param id 리소스 ID
-\* @param name 리소스 이름
-\* @return Resource 빌더
-\*/
-public static ResourceBuilder builder(String type, String id, String name) {
-return new ResourceBuilder()
-.type(type)
-.id(id)
-.name(name != null ? name : id) // name이 null이면 id와 같은 값 사용
-.attributes(Map.of()) // 기본 빈 맵
-.linkedResources(Map.of()); // 기본 빈 맵
-}
-/\*\*
-\* 리소스 생성 편의 메서드 (name이 id와 같은 경우)
-\* @param type 리소스 타입
-\* @param id 리소스 ID
-\* @return Resource 빌더
-\*/
-public static ResourceBuilder builder(String type, String id) {
-return builder(type, id, id);
-}
-}
+- 공통코드
+```java
 ...
+    @Getter
+    @Builder
+    @NoArgsConstructor(access = AccessLevel.PROTECTED)
+    @AllArgsConstructor(access = AccessLevel.PROTECTED)
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(description = "개별 리소스 정보")
+    public static class Resource {
+
+        @Schema(description = "리소스의 유형", example = "instance", required = true)
+        private String type;
+
+        @Schema(description = "리소스의 고유 ID", example = "inst-001", required = true)
+        private String id;
+
+        @Schema(description = "리소스의 이름 (name이 별도로 존재하지 않는 리소스의 경우, id와 같은 값을 사용)", example = "Web Server", required = true)
+        private String name;
+
+        @Schema(description = "리소스의 구체적인 (하위) 속성들 (빈 json 가능)", example = "{\"status\":\"running\",\"ip\":\"192.168.1.100\",\"cpu\":\"4\",\"memory\":\"8GB\"}", required = true)
+        private Map<String, Object> attributes;
+
+        @Schema(description = "리소스와 관련된 다른 리소스들의 정보 (빈 json 가능)", example = "{\"parent\":\"cluster-001\",\"network\":\"net-001\",\"securityGroup\":\"sg-001\"}", required = true)
+        private Map<String, Object> linkedResources;
+
+        /**
+         * 리소스 생성 편의 메서드
+         * @param type 리소스 타입
+         * @param id 리소스 ID
+         * @param name 리소스 이름
+         * @return Resource 빌더
+         */
+        public static ResourceBuilder builder(String type, String id, String name) {
+            return new ResourceBuilder()
+                    .type(type)
+                    .id(id)
+                    .name(name != null ? name : id) // name이 null이면 id와 같은 값 사용
+                    .attributes(Map.of()) // 기본 빈 맵
+                    .linkedResources(Map.of()); // 기본 빈 맵
+        }
+
+        /**
+         * 리소스 생성 편의 메서드 (name이 id와 같은 경우)
+         * @param type 리소스 타입
+         * @param id 리소스 ID
+         * @return Resource 빌더
+         */
+        public static ResourceBuilder builder(String type, String id) {
+            return builder(type, id, id);
+        }
+    }
+...
+```
 
 ---
 
@@ -145,44 +159,57 @@ return builder(type, id, id);
 
 ## 6.1. 성공 응답 예시
 
-java// 기본 성공 응답
+```java
+// 기본 성공 응답
 return CommonResponse.Response.ok(userData);
+
 // 코드와 함께 함께
 return CommonResponse.Response.ok(baseCode, userData);
+
 // 리스트 응답
 return CommonResponse.Response.ok(userList);
+
 // 페이징 응답
 return CommonResponse.PagingResponse.ok(page);
+```
+
 
 ## 6.2. 에러 응답 예시
 
-java// 기본 성공 응답
+```java
+// 기본 성공 응답
 return CommonResponse.ErrorResponse.error(userData);
+
 // 에러 코드와 함께 함께
 return CommonResponse.ErrorResponse.error(baseCode, userData);
+```
 
 ## 6.3. 컨트롤러 코드 예시
 
-java@RestController
+```java
+@RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
-@GetMapping("/{id}")
-public CommonResponse.Response<UserDto> getUser(@PathVariable Long id) {
-try {
-UserDto user = userService.getUser(id);
-return ResponseEntity.ok(StandardResponse.success(user));
-} catch (UserNotFoundException e) {
-return CommonResponse.ErrorResponse.error("사용자 ID " + id + "를 찾을 수 없습니다.");
+
+    @GetMapping("/{id}")
+    public CommonResponse.Response<UserDto> getUser(@PathVariable Long id) {
+        try {
+            UserDto user = userService.getUser(id);
+            return ResponseEntity.ok(StandardResponse.success(user));
+        } catch (UserNotFoundException e) {
+            return CommonResponse.ErrorResponse.error("사용자 ID " + id + "를 찾을 수 없습니다.");
+        }
+    }
+
+    @GetMapping
+    public CommonResponse.Response<List<UserDto>> getUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Page<UserDto> userPage = userService.getUsers(page, size);
+        return CommonResponse.Response.success(userPage);
+    }
 }
-}
-@GetMapping
-public CommonResponse.Response<List<UserDto>> getUsers(
-@RequestParam(defaultValue = "0") int page,
-@RequestParam(defaultValue = "10") int size) {
-Page<UserDto> userPage = userService.getUsers(page, size);
-return CommonResponse.Response.success(userPage);
-}
-}
+```
 
 ---
 
@@ -190,54 +217,63 @@ return CommonResponse.Response.success(userPage);
 
 ## 7.1. 기존 응답 구조 변경
 
-json// 기존 응답
+```json
+// 기존 응답
 status code : 200, 400, 500 ..
-body :
+body : 
 {
-"data": {...},
-"message": "success"
+  "data": {...},
+  "message": "success"
 }
+
 // 새로운 응답
 status code : 200
 {
-"success": true,
-"code": "CIS-SUCCESS-000001",
-"message": "요청이 성공적으로 처리되었습니다.",
-"data": {...},
-"timestamp": 1704067200000
+  "success": true,
+  "code": "CIS-SUCCESS-000001",
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "data": {...},
+  "timestamp": 1704067200000
 }
+```
 
 ## 7.2. 컨트롤러 변경
 
-java// 기존 코드
+```java
+// 기존 코드
 @GetMapping("/{id}")
 public ResponseEntity<UserDto> getUser(@PathVariable Long id) {
-UserDto user = userService.getUser(id);
-return ResponseEntity.ok(user);
+    UserDto user = userService.getUser(id);
+    return ResponseEntity.ok(user);
 }
+
 // 새로운 코드
 @GetMapping("/{id}")
 public CommonResponse.Response<UserDto> getUser(@PathVariable Long id) {
-UserDto user = userService.getUser(id);
-return CommonResponse.Response.success(user);
+    UserDto user = userService.getUser(id);
+    return CommonResponse.Response.success(user);
 }
+```
 
 ## 7.3. 클라이언트 변경
 
-js// 기존 코드
+```javascript
+// 기존 코드
 fetch('/api/v1/users/1')
-.then(response => response.json())
-.then(data => console.log(data));
+  .then(response => response.json())
+  .then(data => console.log(data));
+
 // 새로운 코드
 fetch('/api/v1/users/1')
-.then(response => response.json())
-.then(response => {
-if (response.success) {
-console.log(response.data);
-} else {
-console.error(response.message);
-}
-});
+  .then(response => response.json())
+  .then(response => {
+    if (response.success) {
+      console.log(response.data);
+    } else {
+      console.error(response.message);
+    }
+  });
+``
 
 ---
 
@@ -247,31 +283,41 @@ console.error(response.message);
 
 메시지 작성시에는 명확한 상세한 이유 및 다국어를 위해 코드를 필요로 합니다
 
-java// 좋은 예시
-CommonResponse.Response.ok(data, GENERAL\_SUCCESS);
-CommonResponse.Response.error(GENERAL\_ERROR);
+```java
+// 좋은 예시
+CommonResponse.Response.ok(data, GENERAL_SUCCESS);
+CommonResponse.Response.error(GENERAL_ERROR);
+
 // 피해야 할 예시
 CommonResponse.Response.ok(data, "OK");
 CommonResponse.Response.error("Error");
+```
 
 ## 8.2. 에러 처리
 
-java@ExceptionHandler(UserNotFoundException.class)
+```java
+@ExceptionHandler(UserNotFoundException.class)
 public ResponseEntity<StandardResponse<Void>> handleUserNotFound(UserNotFoundException e) {
-return CommonResponse.ErrorResponse.error("사용자를 찾을 수 없습니다: " + e.getMessage());
+    return CommonResponse.ErrorResponse.error("사용자를 찾을 수 없습니다: " + e.getMessage());
 }
+```
+
 
 ## 8.3. 페이징 처리
 
-java@GetMapping
+```java
+@GetMapping
 public ResponseEntity<StandardResponse<List<UserDto>>> getUsers(
-@RequestParam(defaultValue = "0") int page,
-@RequestParam(defaultValue = "10") int size,
-@RequestParam(defaultValue = "id") String sortBy) {
-Pageable pageable = PageRequest.of(page, size, Sort.by(sortBy));
-Page<UserDto> userPage = userService.getUsers(pageable);
-return CommonResponse.PagingResponse.success(userPage);
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "id") String sortBy) {
+    
+    Pageable pageable = PageRequest.of(page, size, Sort.by(sortBy));
+    Page<UserDto> userPage = userService.getUsers(pageable);
+    
+    return CommonResponse.PagingResponse.success(userPage);
 }
+```
 
 ---
 
@@ -279,15 +325,18 @@ return CommonResponse.PagingResponse.success(userPage);
 
 ## 9.1. 테스트 코드
 
-java@Test
+```java
+@Test
 public void testSuccessResponse() {
-UserDto user = new UserDto(1L, "홍길동");
-CommonResponse.Response<UserDto> response = CommonResponse.Respons.success(user);
-assertTrue(response.getSuccess());
-assertEquals("200", response.getcode());
-assertEquals("요청이 성공적으로 처리되었습니다.", response.getMessage());
-assertEquals(user, response.getData());
+    UserDto user = new UserDto(1L, "홍길동");
+    CommonResponse.Response<UserDto> response = CommonResponse.Respons.success(user);
+    
+    assertTrue(response.getSuccess());
+    assertEquals("200", response.getcode());
+    assertEquals("요청이 성공적으로 처리되었습니다.", response.getMessage());
+    assertEquals(user, response.getData());
 }
+```
 
 ## 9.2. 다국어 처리
 
@@ -295,43 +344,54 @@ assertEquals(user, response.getData());
 
 이해 편의상 enum으로 표현했으나, 실제는 db로 관리되며, 데이터에 대한 추상화 인터페이스 제공
 
-java// 향후 다국어 처리 예시, 혹은 DB로 관리
+```java
+// 향후 다국어 처리 예시, 혹은 DB로 관리
 public enum ErrorCode {
-...
-BAD\_REQUEST\_ERROR("CIS-ERR-011", BAD\_REQUEST, "잘못된 요청입니다.", "error.bad.request"),
-// messageKey를 추가하여 다국어 처리 가능
-...
-}javapackage com.okestro.common.enums;
-/\*\*
-\* 공통 코드 기본 인터페이스
-\* 각 모듈에서 이 인터페이스를 구현하여 성공/에러 코드를 확장 가능
-\*/
+  ...
+    BAD_REQUEST_ERROR("CIS-ERR-011", BAD_REQUEST, "잘못된 요청입니다.", "error.bad.request"),
+    // messageKey를 추가하여 다국어 처리 가능
+  ...
+}
+```
+```java
+package com.okestro.common.enums;
+
+/**
+ * 공통 코드 기본 인터페이스
+ * 각 모듈에서 이 인터페이스를 구현하여 성공/에러 코드를 확장 가능
+ */
 public interface BaseCode {
-/\*\*
-\* 코드 반환
-\* @return 코드 문자열 (예: CIS-ERR-001, CIS-SUCCESS-001)
-\*/
-String getCode();
-/\*\*
-\* 메시지 반환
-\* @return 메시지
-\*/
-String getMessage();
-/\*\*
-\* 모듈명 반환
-\* @return 모듈명 (예: CIS, MON, AUTH 등)
-\*/
-String getModule();
-/\*\*
-\* 코드 타입 반환
-\* @return 코드 타입 (SUCCESS, ERROR)
-\*/
-CodeType getCodeType();
-/\*\*
-\* 코드 타입 열거형
-\*/
-enum CodeType {
-SUCCESS,
-ERROR
-}
-}
+    
+    /**
+     * 코드 반환
+     * @return 코드 문자열 (예: CIS-ERR-001, CIS-SUCCESS-001)
+     */
+    String getCode();
+    
+    /**
+     * 메시지 반환
+     * @return 메시지
+     */
+    String getMessage();
+    
+    /**
+     * 모듈명 반환
+     * @return 모듈명 (예: CIS, MON, AUTH 등)
+     */
+    String getModule();
+    
+    /**
+     * 코드 타입 반환
+     * @return 코드 타입 (SUCCESS, ERROR)
+     */
+    CodeType getCodeType();
+    
+    /**
+     * 코드 타입 열거형
+     */
+    enum CodeType {
+        SUCCESS,
+        ERROR
+    }
+} 
+```

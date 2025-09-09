@@ -36,35 +36,45 @@ Go 언어는 GC 기반 언어이지만, **불필요한 메모리 할당, 복사,
 
 ### 3.1 슬라이스 복사 지양
 
-go// Bad
+```go
+// Bad
 copy := make([]byte, len(src))
 copy(copy, src)
+
 // Good
 dst := src[:len(src)] // 복사 없이 슬라이싱
+```
 
 ### 3.2 `sync.Pool` 기반 객체 재사용
 
+```go
 var bufPool = sync.Pool{
-New: func() interface{} { return new(bytes.Buffer) },
+	New: func() interface{} { return new(bytes.Buffer) },
 }
+```
 
 - `Get` → 사용 → `Reset()` → `Put`
 - JSON Decoder, Buffer, 구조체 재사용에 활용
 
 ### 3.3 불필요한 메모리 보관 금지
 
-go// Bad: 사용 끝난 데이터를 계속 보유
-cache := make([]byte, 1024\*1024)
+```go
+// Bad: 사용 끝난 데이터를 계속 보유
+cache := make([]byte, 1024*1024)
+
 // Good: nil 처리
 cache = nil
+```
 
 ### 3.4 string 변환 시 주의사항
 
-gob := []byte("data")
+```go
+b := []byte("data")
 // 안전하지만 복사 발생
 s := string(b)
 // zero-copy는 위험하므로 제한적으로만 사용
 s := \*(\*string)(unsafe.Pointer(&b)) // ⚠️ 읽기 전용일 때만
+```
 
 ### 3.5 깊은 복사(Deep Copy) vs 얕은 복사(Shallow Copy)
 
@@ -73,17 +83,21 @@ s := \*(\*string)(unsafe.Pointer(&b)) // ⚠️ 읽기 전용일 때만
 | 얕은 복사 | 참조만 복사됨 → 원본과 복사본이 같은 메모리 | 슬라이스 할당 `dst := src` | 원본 변경 시 복사본도 영향 받음 |
 | 깊은 복사 | 데이터까지 복사됨 → 메모리 완전히 분리 | `copy(dst, src)` 또는 수동 복사 | 성능 비용 큼, 필요할 때만 사용 |
 
-gosrc := []int{1, 2, 3}
+```go
+src := []int{1, 2, 3}
+
 // 얕은 복사 (참조)
 shallow := src
 shallow[0] = 99
-fmt.Println(src) // [99 2 3] ← 원본도 변함
+fmt.Println(src)     // [99 2 3] ← 원본도 변함
+
 // 깊은 복사
 deep := make([]int, len(src))
 copy(deep, src)
 deep[0] = 42
-fmt.Println(src) // [99 2 3]
-fmt.Println(deep) // [42 2 3]
+fmt.Println(src)     // [99 2 3]
+fmt.Println(deep)    // [42 2 3]
+```
 
 ### 3.6 명시적 메모리 해제 전략
 
@@ -94,32 +108,42 @@ Go 언어는 GC 기반이지만, **대용량 객체를 참조 상태로 오래 �
 - 슬라이스나 맵은 참조를 유지하고 있으면 GC가 수거하지 않음
 - 사용 후 반드시 `nil` 또는 `make([]T, 0)`으로 초기화 권장
 
-go// Bad: 참조 유지로 GC 미수거
-large := make([]int, 10\_000\_000)
+```go
+// Bad: 참조 유지로 GC 미수거
+large := make([]int, 10_000_000)
 // 사용 후 아무 처리 없음
+
 // Good: 참조 끊기
 large = nil // or large = make([]int, 0)
+```
 
 #### 3.6.2 구조체 포인터 필드 해제
 
 - 구조체 내부에 참조형 필드가 있는 경우, 해당 필드도 `nil` 처리 필요
 
-gotype Result struct {
-RawData []byte
+```go
+type Result struct {
+	RawData []byte
 }
-func clearResult(r \*Result) {
-r.RawData = nil
+
+func clearResult(r *Result) {
+	r.RawData = nil
 }
+```
 
 #### 3.6.3 sync.Pool 객체 초기화/재사용
 
 - `Put` 전에 `.Reset()`을 호출하여 내부 데이터 초기화
 
-gobuf := bufPool.Get().(\*bytes.Buffer)
-buf.Reset() // 내부 메모리 초기화
-bufPool.Put(buf) // 재사용을 위해 반납
+```go
+buf := bufPool.Get().(*bytes.Buffer)
+buf.Reset()            // 내부 메모리 초기화
+bufPool.Put(buf)       // 재사용을 위해 반납
+```
 
 #### 3.6.4 context.Cancel 호출
 
-goctx, cancel := context.WithTimeout(context.Background(), time.Second\*5)
+```go
+ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 defer cancel() // 반드시 호출하여 타이머, 채널 해제
+```

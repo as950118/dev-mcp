@@ -32,26 +32,45 @@ none
 
 ### 4.3. 공통 필수 헤더 목록
 
-| **요청구분** | 헤더 이름 | 필수 여부 | 설명 | 예시 값 |
-| --- | --- | --- | --- | --- |
-| g/w | `traceparent` | 필수 | 요청 추적용 고유 ID (UUID 또는 trace id)  게이트웨이에서 식별해준 데이터가 셋팅된  국제표준 준수  <https://www.w3.org/TR/trace-context/#traceparent-header> | `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01` |
-| client | `Request-Origin-Name` | 필수 | 서비스 요청지 이름 | `CMP-USER-CONSOLE` |
-| client | `Request-Origin-Version` | 필수 | 서비스 요청지 버전 | `v1.0` |
-| client | `Cmp-User-Id` | 필수 | 로그인 사용자 식별자 현재 클라이언트에서는 auth token으로 대체함 | `123e4567-e89b-12d3-a456-426614174000` |
-| client | `Cmp-Workspace-Id` | 선택 | 워크스페이스 ID | `corp-a123` |
-| client | `Cmp-Attr-Id` | 선택 | 속성 ID |  |
+| 발생시점        | 헤더명                   | 필수여부 | 설명                                                                                          | 예시데이터                          |
+|-----------------|--------------------------|----------|---------------------------------------------------------------------------------------------|-------------------------------------|
+| g/w             | traceparent              | 필수     | 요청 추적용 고유 ID. version-traceid-spanid-flag (version,flag는 00,01로 고정해 사용. 길이 8바이트) | traceparent: 00-4bf92f3577b34da6a3ce929d0e04736-00f067aa0ba902b7-1 |
+| g/w             | Cmp-Gw-UserId            | 필수     | 토큰에서 추출된 사용자 정보                                                                    | UUID                                |
+| g/w             | Cmp-Gw-AttributeIds      | 선택 (서버에 의해 리소스 필터링이 필요한 API의 경우 한정적으로 제공) | 게이트웨이에서 사용자가 접근 가능한 속성 목록. 쉼표 형태의 목록으로 제공                  | key:value,key:value,key:value        |
+| client          | Cmp-Channel-OriginName   | 필수     | 요청 채널(요청지, client) 이름                                                                | CMP-USER-CONSOLE INTERFACE-BRIDGE   |
+| client          | Cmp-Channel-OriginVersion| 필수     | 요청 채널 버전                                                                                | v1.0                                |
+| client          | Cmp-Channel-WorkspaceId  | 선택 (사용자콘솔에서는 미입력 시 Resource성 API 조회 불가)   | 요청 채널 워크스페이스 ID                                                             | UUID                                |
+| client (Cookie) | Cmp-Channel-AccessToken  | 필수     | 요청 채널 인증 단기성 JWT 토큰. 재발급 시 기존 토큰 재사용 불가                                 | JWT                                 |
+| client (Cookie) | Cmp-Channel-RefreshToken | 필수     | 요청 채널 토큰 재발급 받기 위한 토큰. 세션과 연동되어 있으며, 서버에 의해 회수 가능함                | UUID                                |
 
 ---
 
 ### 4.4. 예시 요청 헤더
 
+클라이언트에서 전송하는 요청은 다음과 같습니다.
+```
 POST /api/resource HTTP/1.1
 Host: api.example.com
 traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
-Request-Origin-Name: CMP-USER-CONSOLE
-Request-Origin-Version: v1.0
-Governance-User-Id: 123e4567-e89b-12d3-a456-426614174000
-Governance-Workspace-Id: corp-a123
+Cmp-Channel-OriginName: CMP-USER-CONSOLE
+Cmp-Channel-OriginVersion: v1.0
+Cmp-Channel-WorkspaceId: 456e4567-e89b-12d3-a456-426614174000
+Cookie: Cmp-Channel-AccessToken=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...;Cmp-Channel-RefreshToken=567e4567-e89b-12d3-a456-426614174000
+```
+
+게이트웨이에서 서버로 전송하는 요청은 다음과 같습니다.
+Cmp-Gw로 시작하는 헤더가 추가되고, 나머지 헤더와 쿠키는 그대로 전달됩니다.
+```
+POST /api/resource HTTP/1.1
+Host: api.example.com
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+Cmp-Gw-UserId: 123e4567-e89b-12d3-a456-426614174000
+Cmp-Gw-AttributeIds: work-code:WC123456, catalog:a1234567 
+Cmp-Channel-OriginName: CMP-USER-CONSOLE
+Cmp-Channel-OriginVersion: v1.0
+Cmp-Channel-WorkspaceId: 456e4567-e89b-12d3-a456-426614174000
+Cookie: Cmp-Channel-AccessToken=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...;Cmp-Channel-RefreshToken=567e4567-e89b-12d3-a456-426614174000
+```
 
 ---
 
@@ -69,6 +88,16 @@ Governance-Workspace-Id: corp-a123
 1. URI : `/{ResourceType}/{ResourceId}`
 2. 각 API에 대상 ResourceType을 사전에 정의
 
-uri 기반으로 리소스에 대해 명시적으로 구분
+> 일관된 속성 포맷을 위해, Rest 규격을 통한 관리
+> - 단일 대상 : Gateway에서 접근 가능한지 검증  (Rest 기반)
+> - 목록 대상 : Gateway에서 접근 가능한 속성 목록(헤더참조)을 제공, 각 서버에서 속성에 해당되는 데이터만 필터링하여 제공
 
-API 컨트롤러에 어노테이션 형태로, 해당 API가 어떤 ResourceType인지, 어떤 권한이 있어야하는지에 대한 제어 기능 제공 예정
+- URL 기반으로 리소스에 대해 명시적으로 구분
+- API 컨트롤러에 어노테이션 형태로, 해당 API가 어떤 ResourceType인지, 어떤 권한이 있어야하는지에 대한 제어 기능 제공 예정
+- 사전에 ResourceType을 정의  (별칭과 함께)
+    - Instance  (instances)
+    - Namespace (namespaces)
+    - Pod (pods)
+- 각 Endpoint들은 어떤 리소스 타입을 대상으로 하는 API인지 명시한다.
+    - (방법은 거버넌스 팀에서 어노테이션 라이브러리를 제공하며, resourceType이 비어있는 경우 ABAC 대상이 아님)
+- 서버에서는 /resource-type/{value} 형태의 쌍을 이루는 가장 마지막 값을 찾아 ABAC 판단 재료로 사용
