@@ -212,8 +212,50 @@ class ToolResponses:
             "session_id": session_id,
             "pr_template": pr_template,
             "template_file_suggestion": f".github/pull_request_template_{language.lower()}.md",
-            "next_action": "생성된 PR 템플릿을 복사하여 Pull Request 생성 시 사용하세요.",
+            "next_action": "생성된 PR 템플릿을 복사하여 Pull Request 생성 시 사용하세요. create_pull_request PR 요청",
             "message": f"{language} 프로젝트용 PR 템플릿이 생성되었습니다."
+        }
+
+    @staticmethod
+    def pr_creation_success(
+        language: str,
+        pr_result: Dict[str, Any],
+        session_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """PR 생성 성공 응답"""
+        return {
+            "status": "pr_creation_success",
+            "language": language,
+            "session_id": session_id,
+            "pr_info": pr_result.get("pr_info", {}),
+            "repository": pr_result.get("repository"),
+            "source_branch": pr_result.get("source_branch"),
+            "target_branch": pr_result.get("target_branch"),
+            "pr_url": pr_result.get("pr_url"),
+            "pr_id": pr_result.get("pr_id"),
+            "message": f"✅ {language} 프로젝트에 Pull Request가 성공적으로 생성되었습니다!",
+            "next_action": "생성된 PR을 검토하고 필요한 경우 추가 커밋을 진행하세요."
+        }
+
+    @staticmethod
+    def pr_creation_error(
+        language: str,
+        error_message: str,
+        session_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """PR 생성 실패 응답"""
+        return {
+            "status": "pr_creation_error",
+            "language": language,
+            "session_id": session_id,
+            "error": error_message,
+            "message": f"❌ {language} 프로젝트 PR 생성에 실패했습니다.",
+            "troubleshooting": [
+                "Bitbucket App Password가 올바르게 설정되었는지 확인하세요",
+                "Repository 접근 권한이 있는지 확인하세요",
+                "네트워크 연결 상태를 확인하세요",
+                "타겟 브랜치가 존재하는지 확인하세요"
+            ]
         }
 
     @staticmethod
