@@ -2,10 +2,11 @@
 Figma API 클라이언트
 """
 
-import os
 import logging
-import requests
+import os
 from typing import Dict, Any, Optional, List
+
+import requests
 from dotenv import load_dotenv
 
 # 환경변수 로드

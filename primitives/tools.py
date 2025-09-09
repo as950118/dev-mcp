@@ -13,7 +13,6 @@ from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
 from clients.figma_client import figma_client
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 from clients.bitbucket_client import create_bitbucket_client
-from figma_client import figma_client
 from config import FIGMA_CONFIG
 from .prompts import K8sClusterManager
 from .responses import ToolResponses, PromptTemplates, TestFrameworks
@@ -167,99 +166,99 @@ def setup_tools(mcp):
     # Figma 디자인 조회 도구들 (TypeScript 전용)
     # =================================================================
 
-    @mcp.tool()
-    def query_figma_design(
-            project_info: str,
-            language: str = "TypeScript",
-            figma_url: Optional[str] = None,
-            ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        Figma 디자인 조회 Tool (TypeScript 워크플로우 전용)
-        Args:
-            project_info: 프로젝트 정보
-            language: 프로그래밍 언어 (TypeScript)
-            figma_url: Figma 파일 URL (선택사항, 환경변수에서 기본값 사용)
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-
-        logger.info(f"Figma 디자인 조회 요청 - 프로젝트: {project_info}")
-
-        # Figma URL 또는 파일 키 결정
-        target_url = figma_url or FIGMA_CONFIG.get("file_url")
-        file_key = None
-
-        if target_url:
-            file_key = figma_client.extract_file_key_from_url(target_url)
-        elif FIGMA_CONFIG.get("file_key"):
-            file_key = FIGMA_CONFIG["file_key"]
-
-        # Figma API 연결 테스트
-        if not figma_client.test_connection():
-            return ToolResponses.figma_connection_error(
-                language, project_info, session_id
-            )
-
-        if not file_key:
-            return ToolResponses.figma_file_missing(
-                language, project_info, session_id
-            )
-
-        # 실제 Figma 디자인 정보 조회
-        try:
-            design_info = figma_client.get_comprehensive_design_info(file_key)
-
-            if design_info.get("error"):
-                return ToolResponses.figma_api_error(
-                    language, project_info, design_info["error"], session_id
-                )
-
-            # 개발에 유용한 정보 추출
-            extracted_info = {
-                "file_name": design_info["file_info"].get("name", ""),
-                "last_modified": design_info["file_info"].get("lastModified", ""),
-                "pages": design_info.get("pages", []),
-                "design_tokens": design_info.get("design_tokens", {}),
-                "components_count": len(design_info.get("design_tokens", {}).get("components", [])),
-                "colors_count": len(design_info.get("design_tokens", {}).get("colors", {})),
-                "typography_count": len(design_info.get("design_tokens", {}).get("typography", {}))
-            }
-
-            # TypeScript 개발을 위한 구체적인 가이드라인 생성
-            development_guidelines = []
-
-            # 컴포넌트 기반 가이드라인
-            components = design_info.get("design_tokens", {}).get("components", [])
-            if components:
-                development_guidelines.append(f"🧩 **컴포넌트 구조**: {len(components)}개의 재사용 가능한 컴포넌트 확인됨")
-                for comp in components[:3]:  # 처음 3개만 표시
-                    development_guidelines.append(f"  - {comp.get('name', 'Unknown')}")
-                if len(components) > 3:
-                    development_guidelines.append(f"  - ... 외 {len(components) - 3}개")
-
-            # 색상 시스템 가이드라인
-            colors = design_info.get("design_tokens", {}).get("colors", {})
-            if colors:
-                development_guidelines.append(f"🎨 **색상 시스템**: {len(colors)}개의 색상 토큰 확인됨")
-                development_guidelines.append("  - CSS 변수 또는 TypeScript 상수로 정의 권장")
-
-            # 타이포그래피 가이드라인
-            typography = design_info.get("design_tokens", {}).get("typography", {})
-            if typography:
-                development_guidelines.append(f"📝 **타이포그래피**: {len(typography)}개의 텍스트 스타일 확인됨")
-                development_guidelines.append("  - styled-components 또는 CSS-in-JS로 구현 권장")
-
-            return ToolResponses.figma_data_retrieved(
-                language, project_info, extracted_info,
-                design_info.get("design_tokens", {}), development_guidelines, session_id
-            )
-
-        except Exception as e:
-            logger.error(f"Figma 디자인 조회 중 오류: {e}")
-            return ToolResponses.figma_processing_error(
-                language, project_info, str(e), session_id
-            )
+    # @mcp.tool()
+    # def query_figma_design(
+    #         project_info: str,
+    #         language: str = "TypeScript",
+    #         figma_url: Optional[str] = None,
+    #         ctx: Context = None
+    # ) -> Dict[str, Any]:
+    #     """
+    #     Figma 디자인 조회 Tool (TypeScript 워크플로우 전용)
+    #     Args:
+    #         project_info: 프로젝트 정보
+    #         language: 프로그래밍 언어 (TypeScript)
+    #         figma_url: Figma 파일 URL (선택사항, 환경변수에서 기본값 사용)
+    #         ctx: MCP 실행 컨텍스트
+    #     """
+    #     session_id = getattr(ctx, "session_id", None) if ctx else None
+    #
+    #     logger.info(f"Figma 디자인 조회 요청 - 프로젝트: {project_info}")
+    #
+    #     # Figma URL 또는 파일 키 결정
+    #     target_url = figma_url or FIGMA_CONFIG.get("file_url")
+    #     file_key = None
+    #
+    #     if target_url:
+    #         file_key = figma_client.extract_file_key_from_url(target_url)
+    #     elif FIGMA_CONFIG.get("file_key"):
+    #         file_key = FIGMA_CONFIG["file_key"]
+    #
+    #     # Figma API 연결 테스트
+    #     if not figma_client.test_connection():
+    #         return ToolResponses.figma_connection_error(
+    #             language, project_info, session_id
+    #         )
+    #
+    #     if not file_key:
+    #         return ToolResponses.figma_file_missing(
+    #             language, project_info, session_id
+    #         )
+    #
+    #     # 실제 Figma 디자인 정보 조회
+    #     try:
+    #         design_info = figma_client.get_comprehensive_design_info(file_key)
+    #
+    #         if design_info.get("error"):
+    #             return ToolResponses.figma_api_error(
+    #                 language, project_info, design_info["error"], session_id
+    #             )
+    #
+    #         # 개발에 유용한 정보 추출
+    #         extracted_info = {
+    #             "file_name": design_info["file_info"].get("name", ""),
+    #             "last_modified": design_info["file_info"].get("lastModified", ""),
+    #             "pages": design_info.get("pages", []),
+    #             "design_tokens": design_info.get("design_tokens", {}),
+    #             "components_count": len(design_info.get("design_tokens", {}).get("components", [])),
+    #             "colors_count": len(design_info.get("design_tokens", {}).get("colors", {})),
+    #             "typography_count": len(design_info.get("design_tokens", {}).get("typography", {}))
+    #         }
+    #
+    #         # TypeScript 개발을 위한 구체적인 가이드라인 생성
+    #         development_guidelines = []
+    #
+    #         # 컴포넌트 기반 가이드라인
+    #         components = design_info.get("design_tokens", {}).get("components", [])
+    #         if components:
+    #             development_guidelines.append(f"🧩 **컴포넌트 구조**: {len(components)}개의 재사용 가능한 컴포넌트 확인됨")
+    #             for comp in components[:3]:  # 처음 3개만 표시
+    #                 development_guidelines.append(f"  - {comp.get('name', 'Unknown')}")
+    #             if len(components) > 3:
+    #                 development_guidelines.append(f"  - ... 외 {len(components) - 3}개")
+    #
+    #         # 색상 시스템 가이드라인
+    #         colors = design_info.get("design_tokens", {}).get("colors", {})
+    #         if colors:
+    #             development_guidelines.append(f"🎨 **색상 시스템**: {len(colors)}개의 색상 토큰 확인됨")
+    #             development_guidelines.append("  - CSS 변수 또는 TypeScript 상수로 정의 권장")
+    #
+    #         # 타이포그래피 가이드라인
+    #         typography = design_info.get("design_tokens", {}).get("typography", {})
+    #         if typography:
+    #             development_guidelines.append(f"📝 **타이포그래피**: {len(typography)}개의 텍스트 스타일 확인됨")
+    #             development_guidelines.append("  - styled-components 또는 CSS-in-JS로 구현 권장")
+    #
+    #         return ToolResponses.figma_data_retrieved(
+    #             language, project_info, extracted_info,
+    #             design_info.get("design_tokens", {}), development_guidelines, session_id
+    #         )
+    #
+    #     except Exception as e:
+    #         logger.error(f"Figma 디자인 조회 중 오류: {e}")
+    #         return ToolResponses.figma_processing_error(
+    #             language, project_info, str(e), session_id
+    #         )
 
     # =================================================================
     # 개발 요청 및 코드 생성 도구들
@@ -827,9 +826,9 @@ def setup_tools(mcp):
                 ]
             }
 
-# =================================================================
-# PR 요청 생성 도구
-# =================================================================
+    # =================================================================
+    # PR 요청 생성 도구
+    # =================================================================
     @mcp.tool()
     def create_pull_request(
             language: str,
@@ -899,7 +898,6 @@ def setup_tools(mcp):
                 return ToolResponses.pr_creation_error(
                     language, f"Repository '{repo_name}'를 찾을 수 없습니다", session_id
                 )
-
 
             # 자동화된 PR 생성 (커밋 포함)
             pr_result = bitbucket_client.create_automated_pr(
