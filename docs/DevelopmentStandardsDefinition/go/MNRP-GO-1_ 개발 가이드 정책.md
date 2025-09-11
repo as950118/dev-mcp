@@ -37,17 +37,17 @@ none
 
 - 내부에서 panic이 발생할 수 있다면 must prefix를 붙이는게 관례 (e.g. `regexp.MustCompile()`, `netip.MustParseAddr()`)
 - must 류 함수는 주로 `main.go`같은 초기화 시점에서만 사용
-
+```go
 // MustAtoi parses the string value as an int value.
 // This function panics on error.
 func MustAtoi(s string) int {
-i, err := strconv.Atoi(s)
-if err != nil {
-panic(err)
+	i, err := strconv.Atoi(s)
+	if err != nil {
+		panic(err)
+	}
+	return i
 }
-return i
-}
-
+```
 ---
 
 ### 1.3 Panic vs Fatal
@@ -91,25 +91,32 @@ Go의 goroutine은 기본적으로 fire-and-forget(죽어도 아무도 책임지
 
 **테스트 코드:**
 
-gofunc Test\_GoroutinePanic(t \*testing.T) {
-t.Log("❌ goroutine에서 panic 발생 시 복구되지 않음 - 프로그램 전체가 죽을 수 있음")
-go func() {
-panic("this will crash the process")
-}()
-time.Sleep(1 \* time.Second)
-t.Log("실행됨 - 하지만 panic은 복구되지 않았음")
+```go
+func Test_GoroutinePanic(t *testing.T) {
+	t.Log("❌ goroutine에서 panic 발생 시 복구되지 않음 - 프로그램 전체가 죽을 수 있음")
+
+	go func() {
+		panic("this will crash the process")
+	}()
+
+	time.Sleep(1 * time.Second)
+	t.Log("실행됨 - 하지만 panic은 복구되지 않았음")
 }
+```
 
 **실행 결과:**
 
-=== RUN Test\_GoroutinePanic
-panic\_group\_test.go:16: ❌ goroutine에서 panic 발생 시 복구되지 않음 - 프로그램 전체가 죽을 수 있음
+```sh
+=== RUN   Test_GoroutinePanic
+    panic_group_test.go:16: ❌ goroutine에서 panic 발생 시 복구되지 않음 - 프로그램 전체가 죽을 수 있음
 panic: this will crash the process
+
 goroutine 21 [running]:
-goroutineTest.Test\_GoroutinePanic.func1()
-C:/Users/wo420/GolandProjects/goroutineTest/panic\_group\_test.go:19 +0x25
-created by goroutineTest.Test\_GoroutinePanic in goroutine 20
-C:/Users/wo420/GolandProjects/goroutineTest/panic\_group\_test.go:18 +0x51
+goroutineTest.Test_GoroutinePanic.func1()
+	C:/Users/wo420/GolandProjects/goroutineTest/panic_group_test.go:19 +0x25
+created by goroutineTest.Test_GoroutinePanic in goroutine 20
+	C:/Users/wo420/GolandProjects/goroutineTest/panic_group_test.go:18 +0x51
+```
 
 **결과 분석:**
 
@@ -122,28 +129,36 @@ C:/Users/wo420/GolandProjects/goroutineTest/panic\_group\_test.go:18 +0x51
 
 **테스트 코드:**
 
-gofunc Test\_WaitGroupPanic(t \*testing.T) {
-t.Log("⚠️ WaitGroup을 사용하면 goroutine 대기는 가능하지만 panic 복구는 불가능")
-var wg sync.WaitGroup
-wg.Add(1)
-go func() {
-defer wg.Done()
-panic("this panic is not recovered") // 이 panic은 recover되지 않음
-}()
-wg.Wait()
-t.Log("goroutine 대기는 완료되었지만 panic 복구는 되지 않음")
+```go
+func Test_WaitGroupPanic(t *testing.T) {
+	t.Log("⚠️ WaitGroup을 사용하면 goroutine 대기는 가능하지만 panic 복구는 불가능")
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+
+	go func() {
+		defer wg.Done()
+		panic("this panic is not recovered") // 이 panic은 recover되지 않음
+	}()
+
+	wg.Wait()
+	t.Log("goroutine 대기는 완료되었지만 panic 복구는 되지 않음")
 }
+```
 
 **실행 결과:**
 
-=== RUN Test\_WaitGroupPanic
-panic\_group\_test.go:27: ⚠️ WaitGroup을 사용하면 goroutine 대기는 가능하지만 panic 복구는 불가능
+```sh
+=== RUN   Test_WaitGroupPanic
+    panic_group_test.go:27: ⚠️ WaitGroup을 사용하면 goroutine 대기는 가능하지만 panic 복구는 불가능
 panic: this panic is not recovered
+
 goroutine 21 [running]:
-goroutineTest.Test\_WaitGroupPanic.func1()
-C:/Users/wo420/GolandProjects/goroutineTest/panic\_group\_test.go:34 +0x51
-created by goroutineTest.Test\_WaitGroupPanic in goroutine 20
-C:/Users/wo420/GolandProjects/goroutineTest/panic\_group\_test.go:32 +0xa5
+goroutineTest.Test_WaitGroupPanic.func1()
+	C:/Users/wo420/GolandProjects/goroutineTest/panic_group_test.go:34 +0x51
+created by goroutineTest.Test_WaitGroupPanic in goroutine 20
+	C:/Users/wo420/GolandProjects/goroutineTest/panic_group_test.go:32 +0xa5
+```
 
 **결과 분석:**
 
@@ -162,70 +177,83 @@ C:/Users/wo420/GolandProjects/goroutineTest/panic\_group\_test.go:32 +0xa5
 
 **구현 코드 요약**
 
-gotype PanicSafeGroup struct {
-mu sync.Mutex
-err \*multierror.Error
-wg sync.WaitGroup
+```go
+type PanicSafeGroup struct {
+	mu  sync.Mutex
+	err *multierror.Error
+	wg  sync.WaitGroup
 }
-func (g \*PanicSafeGroup) Go(f func() error) {
-g.wg.Add(1)
-go func() {
-defer g.wg.Done()
-defer func() {
-var err error
-if x := recover(); x != nil {
-switch x := x.(type) {
-case error:
-err = x
-default:
-err = errors.Errorf("%s", x)
+
+func (g *PanicSafeGroup) Go(f func() error) {
+	g.wg.Add(1)
+	go func() {
+		defer g.wg.Done()
+		defer func() {
+			var err error
+			if x := recover(); x != nil {
+				switch x := x.(type) {
+				case error:
+					err = x
+				default:
+					err = errors.Errorf("%s", x)
+				}
+			}
+			if err != nil {
+				g.mu.Lock()
+				g.err = multierror.Append(g.err, errors.Wrap(err, "recovered"))
+				g.mu.Unlock()
+			}
+		}()
+		if err := f(); err != nil {
+			g.mu.Lock()
+			g.err = multierror.Append(g.err, err)
+			g.mu.Unlock()
+		}
+	}()
 }
+
+func (g *PanicSafeGroup) Wait() error {
+	g.wg.Wait()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.err.ErrorOrNil()
 }
-if err != nil {
-g.mu.Lock()
-g.err = multierror.Append(g.err, errors.Wrap(err, "recovered"))
-g.mu.Unlock()
-}
-}()
-if err := f(); err != nil {
-g.mu.Lock()
-g.err = multierror.Append(g.err, err)
-g.mu.Unlock()
-}
-}()
-}
-func (g \*PanicSafeGroup) Wait() error {
-g.wg.Wait()
-g.mu.Lock()
-defer g.mu.Unlock()
-return g.err.ErrorOrNil()
-}
+```
 
 **테스트 코드:**
 
-gofunc Test\_PanicSafeGroup(t \*testing.T) {
-t.Log("✅ PanicSafeGroup을 사용하면 panic + error 모두 안전하게 수집 가능")
-var g safegroup.PanicSafeGroup
-// panic 발생 goroutine
-g.Go(func() error {
-panic("this panic is safely recovered")
-})
-// 에러 반환하는 goroutine
-g.Go(func() error {
-return errors.New("this is a normal error")
-})
-err := g.Wait()
-require.Error(t, err)
-t.Logf("PanicSafeGroup 결과: %v", err)
+```go
+func Test_PanicSafeGroup(t *testing.T) {
+	t.Log("✅ PanicSafeGroup을 사용하면 panic + error 모두 안전하게 수집 가능")
+
+	var g safegroup.PanicSafeGroup
+
+	// panic 발생 goroutine
+	g.Go(func() error {
+		panic("this panic is safely recovered")
+	})
+
+	// 에러 반환하는 goroutine
+	g.Go(func() error {
+		return errors.New("this is a normal error")
+	})
+
+	err := g.Wait()
+	require.Error(t, err)
+	t.Logf("PanicSafeGroup 결과: %v", err)
 }
+```
+
 
 **실행 결과:**
 
-=== RUN Test\_PanicSafeGroup
-panic\_group\_test.go:68: ✅ PanicSafeGroup을 사용하면 panic + error 모두 안전하게 수집 가능
-panic\_group\_test.go:84: PanicSafeGroup 결과: 2 errors occurred:
-\* this is a normal error
-\* recovered panic: panic: this panic is safely recovered
+```sh
+=== RUN   Test_PanicSafeGroup
+    panic_group_test.go:68: ✅ PanicSafeGroup을 사용하면 panic + error 모두 안전하게 수집 가능
+    panic_group_test.go:84: PanicSafeGroup 결과: 2 errors occurred:
+        	* this is a normal error
+        	* recovered panic: panic: this panic is safely recovered
+```
 
 **결과 분석:**
 
@@ -260,10 +288,13 @@ Go 언어에서 에러가 발생한 위치를 추적할 수 있도록 스택 트
   `errors.WithStack(errors.New("..."))`처럼 중첩해서 사용할 필요는 없습니다.
 - 반면, 패키지 레벨 상수로 선언한 **Sentinel Error**는 생성 시 스택이 고정되므로, **최초 반환 시점**에서 `errors.WithStack()`으로 감싸야 정확한 위치를 추적할 수 있습니다.
 
-go// Sentinel Error 예시
+```go
+// Sentinel Error 예시
 var ErrTimeout = errors.New("i/o timeout")
+
 // 에러 반환 시점에서 스택을 덧붙여야 함
 return errors.WithStack(ErrTimeout)
+```
 
 ---
 
@@ -276,17 +307,19 @@ return errors.WithStack(ErrTimeout)
   - 해당 에러가 다른 곳에서 **특별한 분기 처리나 조건 분기**가 필요한 경우
   - 예: `var ErrInvalidToken = errors.New("invalid token")` 등
 - 일반적인 에러 흐름에서는 별도의 Sentinel Error를 선언하지 않으며, 아래와 같이 처리합니다:
-
-  goreturn errors.Wrap(err, "read file failed")
+  ```go
+  return errors.Wrap(err, "read file failed")
   return errors.WithStack(err)
+  ```
 
 #### 1.7.2 에러 비교 (에러 판별) 방식
 
 - 특정 에러 값을 기준으로 분기 처리가 필요한 경우에는 다음과 같은 방식으로 비교합니다:
-
-goif errors.Cause(err) == sql.ErrNoRows {
-// Cause를 추출한 뒤 비교
+```go
+if errors.Cause(err) == sql.ErrNoRows {
+    // Cause를 추출한 뒤 비교
 }
+```
 
 #### 1.7.3 에러 메시지 네이밍 규칙
 
@@ -296,17 +329,23 @@ goif errors.Cause(err) == sql.ErrNoRows {
 
 ❌ Bad
 
-goreturn errors.New("failed to open file.")
+```go
+return errors.New("failed to open file.")
 return errors.New("cannot read from input.")
+```
 
 ✅ Good
 
-goreturn errors.New("file open error")
+```go
+return errors.New("file open error")
 return errors.New("input read error")
+```
 
 - 다만, **최상위 에러 로깅 시점**에서는 원인과 액션을 포함한 형태로 로깅하는 것이 바람직합니다.
 
-golog.WithError(err).Error("failed to close db")
+```go
+log.WithError(err).Error("failed to close db")
+```
 
 ---
 
@@ -315,28 +354,32 @@ golog.WithError(err).Error("failed to close db")
 - 핸들러 내부에서 발생한 에러는 인터셉터 혹은 미들웨어에 의해 로깅하길 권장
 - defer에서 발생한 에러는 무시하지 않고 에러 레벨로 로깅함
 
+```go
 // ❌
 defer db.Close()
 // ✅
 defer func() {
-if err := db.Close(); err != nil {
-logrus.WithError(err).Error("failed to close db")
-}
+	if err := db.Close(); err != nil {
+		logrus.WithError(err).Error("failed to close db")
+	}
 }()
 // ✅
 defer logutil.CloseWithLog(db, "close db")
+```
 
 - 에러 로깅은 parent에게 맡기는게 원칙
 
+```go
 // ❌
 if err := nil {
-log.Println("failed to get user id: %d", userID)
-return err
+	log.Println("failed to get user id: %d", userID)
+	return err
 }
 // ✅
 if err := nil {
-return err
+	return err
 }
+```
 
 ---
 
@@ -349,12 +392,14 @@ Go 언어에서는 반환값에 이름을 지정할 수 있는 **Named Return** 
 - 함수 시그니처에서 반환 변수명을 명시하면, 함수 내부에서 해당 변수들이 **기본값(zero value)** 으로 자동 선언됩니다.
 - 이후 `return` 구문만으로 명명된 변수들의 값을 암묵적으로 반환할 수 있습니다.
 
-go// Named return 예시
+```go
+// Named return 예시
 func nextInt(b []byte, pos int) (value, nextPos int) {
-value = int(b[pos])
-nextPos = pos + 1
-return // value, nextPos 가 암묵적으로 반환됨
+    value = int(b[pos])
+    nextPos = pos + 1
+    return // value, nextPos 가 암묵적으로 반환됨
 }
+```
 
 - 위 예시와 같이 함수의 반환값이 어떤 의미를 가지는지 직관적으로 전달될 수 있다는 장점이 있습니다.
 
@@ -376,12 +421,14 @@ return // value, nextPos 가 암묵적으로 반환됨
 - **반환값은 항상 명시적으로 리턴합니다.**
 - 반환값의 의미가 필요한 경우에는, 호출부나 주석을 통해 설명하거나 구조체를 반환합니다.
 
-go// Named return 지양 (권장 방식)
+```go
+// Named return 지양 (권장 방식)
 func nextInt(b []byte, pos int) (int, int) {
-value := int(b[pos])
-nextPos := pos + 1
-return value, nextPos
+    value := int(b[pos])
+    nextPos := pos + 1
+    return value, nextPos
 }
+```
 
 ---
 
@@ -407,13 +454,17 @@ return value, nextPos
 
 #### 1.10.2 권장 사용 방식
 
-go// 전역 또는 서비스 레벨에서 1회만 생성 후 재사용
+```go
+// 전역 또는 서비스 레벨에서 1회만 생성 후 재사용
 var customHTTPClient = NewCustomHTTPClient()
+
 func callExternalAPI() error {
-req, \_ := http.NewRequest("GET", "https://api.example.com/data", nil)
-resp, err := customHTTPClient.Do(req)
-// ...
+	req, _ := http.NewRequest("GET", "https://api.example.com/data", nil)
+	resp, err := customHTTPClient.Do(req)
+	// ...
 }
+```
+
 > 필요한 경우 서비스별로 `MyService{httpClient *http.Client}` 형태로 주입하거나 DI Container를 통해 관리하세요.
 
 ---
@@ -436,18 +487,20 @@ Go의 `http.Client`는 내부적으로 **TCP Keep-Alive 커넥션 풀을 재사�
 
 - 아래처럼 코드를 구성해 사용 함. (DOS 공격을 고려해 `io.CopyN`을 사용해도 좋음)
 
+```go
 resp, err := httpClient.Do(req)
 if err != nil {
-return nil, errors.WithStack(err)
+	return nil, errors.WithStack(err)
 }
 defer func() {
-if \_, err := io.Copy(io.Discard, resp.Body); err != nil {
-log.WithError(err).Error("failed to drain http response body")
-}
-if err := resp.Body.Close(); err != nil {
-log.WithError(err).Error("failed to close http response body")
-}
+	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+		log.WithError(err).Error("failed to drain http response body")
+	}
+	if err := resp.Body.Close(); err != nil {
+		log.WithError(err).Error("failed to close http response body")
+	}
 }()
+```
 
 ---
 
@@ -463,28 +516,35 @@ Slice 또는 Map을 선언할 때 **예상되는 크기(capacity)를 명시적�
 
 **❌ 비효율적인 방식**
 
-govar ids []string
-for \_, u := range users {
-ids = append(ids, u.id)
+```go
+var ids []string
+for _, u := range users {
+	ids = append(ids, u.id)
 }
+```
 
 **✅ 권장 방식**
-
-goids := make([]string, len(users))
+```go
+ids := make([]string, len(users))
 for i, u := range users {
-ids[i] = u.id
+	ids[i] = u.id
 }
+```
 
 ✅ `append`를 써야 할 경우라도 `cap` 설정
 
-goresults := make([]int, 0, 1000) // 최대 1000개 예상
-for \_, v := range values {
-results = append(results, v)
+```go
+results := make([]int, 0, 1000) // 최대 1000개 예상
+for _, v := range values {
+	results = append(results, v)
 }
+```
 
 ✅ Map 초기화 시에도 `cap` 설정 권장
 
-gouserMap := make(map[string]string, 500) // 약 500개 예상
+```go
+userMap := make(map[string]string, 500) // 약 500개 예상
+```
 > 📌 `map`의 capacity 설정은 성능에 직접적으로 영향을 주며, 초기 해시 버킷 재배치를 줄일 수 있습니다.
 
 ---
@@ -503,9 +563,11 @@ gouserMap := make(map[string]string, 500) // 약 500개 예상
 - `s := []T{}`와 같은 empty slice는 실제 메모리를 점유하고 있으나 `len(s) == 0`임은 동일합니다.
 - 대부분의 상황에서 `nil` slice는 empty slice처럼 동작하며, 가독성과 메모리 측면에서 더 효율적입니다.
 
-govar results []string // ✅ nil slice 권장
+```go
+var results []string // ✅ nil slice 권장
 // ❌ 메모리 할당 발생
 // results := []string{}
+```
 
 #### 1.13.3 slice/map의 비어있음을 확인할 땐 `len()` 사용
 
@@ -514,15 +576,19 @@ govar results []string // ✅ nil slice 권장
 
 ❌ 잘못된 방식
 
-goif results == nil {
-// 비어있다고 판단 ❌
+```go
+if results == nil {
+    // 비어있다고 판단 ❌
 }
+```
 
 ✅ 올바른 방식
 
-goif len(results) == 0 {
-// 비어있음 ✅
+```go
+if len(results) == 0 {
+    // 비어있음 ✅
 }
+```
 
 ---
 
@@ -531,16 +597,19 @@ goif len(results) == 0 {
 - `map[type]bool` 또는 `map[type]struct{}`는 유니크 값 체크에 사용
 - `map[type]struct{}`가 메모리 면에서 약간 유리
 
-go// ✅
+```go
+// ✅
 m := make(map[string]bool{})
-if m["key"]{
-// ...
+if m["key"] {
+    // ...
 }
+
 // ✅
 v := make(map[string]struct{}{})
-if \_, ok := v["key"]; ok{
-// ...
+if _, ok := v["key"]; ok {
+    // ...
 }
+```
 
 ---
 
@@ -556,21 +625,24 @@ if \_, ok := v["key"]; ok{
 - [Go는 map의 순회 순서를 보장해주지 않음](https://go.dev/blog/maps#iteration-order)
 - 순서가 중요한 작업 시 반드시 `append` 후 `sort` 하거나 map 순회 자체를 피할 것
 
-go// ❌ unstable
+```go
+// ❌ unstable
 names := make([]string, 0)
 for n := range uniqNames {
-names = append(names, n)
+    names = append(names, n)
 }
+
 // ✅ stable
 names := make([]string, 0)
 uniqNames := make(map[string]bool)
-for \_, n := range allNames {
-if uniqNames[n] {
-continue
+for _, n := range allNames {
+    if uniqNames[n] {
+        continue
+    }
+    uniqNames[n] = true
+    names = append(names, n)
 }
-uniqNames[n] = true
-names = append(names, n)
-}
+```
 
 ---
 
@@ -578,14 +650,17 @@ names = append(names, n)
 
 - 문자열은 `range`를 통해 루닉(rune) 단위로 순회해야 함
 
+```go
 // ❌ 바이트 단위
 for i := 0; i < len(s); i++ {
-fmt.Println(i, s[i], string(s[i]))
+    fmt.Println(i, s[i], string(s[i]))
 }
+
 // ✅ 유니코드 문자 단위
 for i, r := range s {
-fmt.Println(i, r, string(r))
+    fmt.Println(i, r, string(r))
 }
+```
 
 ---
 
@@ -593,18 +668,21 @@ fmt.Println(i, r, string(r))
 
 - 우리가 직관적으로 이해하는 그 문자열의 길이를 알아내려고 할 때는 `unicode/utf8` 패키지의 `utf8.RuneCountInString`를 사용해야 함
 
+```go
 // ❌
-len("abc") // 3
-len("última") // 7
-len("世界") // 6
-len("안녕") // 6
+len("abc")      // 3
+len("última")   // 7
+len("世界")     // 6
+len("안녕")     // 6
 len("✨🍰✨") // 10
+
 // ✅
-utf8.RuneCountInString("abc") // 3
-utf8.RuneCountInString("última") // 6
-utf8.RuneCountInString("世界") // 2
-utf8.RuneCountInString("안녕") // 2
+utf8.RuneCountInString("abc")      // 3
+utf8.RuneCountInString("última")   // 6
+utf8.RuneCountInString("世界")     // 2
+utf8.RuneCountInString("안녕")     // 2
 utf8.RuneCountInString("✨🍰✨") // 3
+```
 
 ---
 
@@ -633,16 +711,19 @@ utf8.RuneCountInString("✨🍰✨") // 3
 
 - `time.Now()는 로컬 타임존 기준이므로 명확하게 .UTC() 또는 .In(kst)를 붙일 것`
 
-go// MustLoadKST returns KST timezone.
+```go
+// MustLoadKST returns KST timezone.
 // This function panics on error.
-func MustLoadKST() \*time.Location {
-loc, err := time.LoadLocation("Asia/Seoul")
-if err != nil {
-panic(err)
+func MustLoadKST() *time.Location {
+    loc, err := time.LoadLocation("Asia/Seoul")
+    if err != nil {
+        panic(err)
+    }
+    return loc
 }
-return loc
-}
+
 var kst = MustLoadKST()
+```
 
 ---
 
@@ -663,37 +744,39 @@ var kst = MustLoadKST()
 
 → 이 구조를 테이블 기반 테스트에 적용하면 **읽기 쉬운 테스트 코드**가 됩니다.
 
-func TestLastDay(t \*testing.T) {
-cases := []struct {
-name string
-t time.Time
-expected time.Time
-}{
-{
-name: "마지막 일이 28일",
-t: date(2023, 2, 1),
-expected: date(2023, 2, 28),
-},
-{
-name: "마지막 일이 29일인 윤년",
-t: date(2020, 2, 1),
-expected: date(2020, 2, 29),
-},
-{
-name: "주어진 날이 첫 날이 아니어도 잘 찾아줌",
-t: date(2023, 1, 21),
-expected: date(2023, 1, 31),
-},
-// ...
+```go
+func TestLastDay(t *testing.T) {
+    cases := []struct {
+        name     string
+        t        time.Time
+        expected time.Time
+    }{
+        {
+            name:     "마지막 일이 28일",
+            t:        date(2023, 2, 1),
+            expected: date(2023, 2, 28),
+        },
+        {
+            name:     "마지막 일이 29일인 윤년",
+            t:        date(2020, 2, 1),
+            expected: date(2020, 2, 29),
+        },
+        {
+            name:     "주어진 날이 첫 날이 아니어도 잘 찾아줌",
+            t:        date(2023, 1, 21),
+            expected: date(2023, 1, 31),
+        },
+        // ...
+    }
+    for _, tc := range cases {
+        tc := tc
+        t.Run(tc.name, func(t *testing.T) {
+            actual := LastDay(tc.t)
+            assert.Equal(t, tc.expected, actual)
+        })
+    }
 }
-for \_, tc := range cases {
-tc := tc
-t.Run(tc.name, func(t \*testing.T) {
-actual := LastDay(tc.t)
-assert.Equal(t, tc.expected, actual)
-})
-}
-}
+```
 
 ---
 
@@ -715,11 +798,14 @@ assert.Equal(t, tc.expected, actual)
 - Go엔 optional parameter가 없음
 - 필수 파라미터를 분리하며 기본 값을 설정하거나 함수 시그니쳐의 하위 호환성 보장을 위해 라이브러리에 권장하는 패턴
 
+```go
 // ❌
-\_ = NewAESCipher(key, nil, nil, nil, nil)
+_ = NewAESCipher(key, nil, nil, nil, nil)
+
 // ✅
-\_ = NewAESCipher(key, WithGCM(nonce))
-\_ = NewAESCipher(key, WithEncoding(euckr))
+_ = NewAESCipher(key, WithGCM(nonce))
+_ = NewAESCipher(key, WithEncoding(euckr))
+```
 
 ---
 
@@ -736,12 +822,14 @@ assert.Equal(t, tc.expected, actual)
 
 ### 2.2 테스트 함수 네이밍
 
-func TestPublicFunc(t \*testing.T) {}
-func Test\_privateFunc(t \*testing.T) {}
-func TestPublicStruct\_PublicFunc(t \*testing.T) {}
-func TestPublicStruct\_privateFunc(t \*testing.T) {}
-func Test\_privateStruct\_PublicFunc(t \*testing.T) {}
-func Test\_privateStruct\_privateFunc(t \*testing.T) {}
+```go
+func TestPublicFunc(t *testing.T) {}
+func Test_privateFunc(t *testing.T) {}
+func TestPublicStruct_PublicFunc(t *testing.T) {}
+func TestPublicStruct_privateFunc(t *testing.T) {}
+func Test_privateStruct_PublicFunc(t *testing.T) {}
+func Test_privateStruct_privateFunc(t *testing.T) {}
+```
 
 ### 2.3 파일 내 선언 순서
 
@@ -753,11 +841,15 @@ func Test\_privateStruct\_privateFunc(t \*testing.T) {}
 
 - 세 그룹으로만 나눔
 
+```go
 import (
-"standard/lib"
-"github.com/thrid-party/lib"
-"github.com/banksalad/lib"
+    "standard/lib"
+    
+    "github.com/thrid-party/lib"
+    
+    "github.com/banksalad/lib"
 )
+```
 
 - 이는 [goimports 도구](https://pkg.go.dev/golang.org/x/tools/cmd/goimports) 만으로 정렬되지 않기에 [gci](https://github.com/daixiang0/gci) 혹은 [goimports-reviser](https://github.com/incu6us/goimports-reviser) 도구를 추천함
 
@@ -795,27 +887,29 @@ import (
 
 - 꼭 필요한 패키지 폴더만 최소한으로 유지하려 함
 
+```
 .
 ├── cmd/
-│ └── main.go # 애플리케이션 진입점, 초기화, 의존성 주입
+│     └── main.go             # 애플리케이션 진입점, 초기화, 의존성 주입
 ├── internal/
-│ ├── constants/ # 상수 및 설정
-│ ├── aws/ # AWS 도메인
-│ │ ├── controller # 외부 입력 검증
-│ │ ├── service # 비즈니스 로직, 도메인 규칙
-│ │ └── repo # 데이터 접근 계층 (Repository Pattern)
-│ ├── vsphere/ # vSphere 도메인
-│ ├── openstack/ # OpenStack 도메인
-│ ├── worker/ # 워커 도메인
-│ └── scheduler/ # 스케줄러 도메인
+│   ├── constants/             # 상수 및 설정
+│   ├── aws/                   # AWS 도메인
+│   │     ├── controller        # 외부 입력 검증 
+│   │     ├── service           # 비즈니스 로직, 도메인 규칙
+│   │     └── repo              # 데이터 접근 계층 (Repository Pattern)
+│   ├── vsphere/               # vSphere 도메인
+│   ├── openstack/             # OpenStack 도메인
+│   ├── worker/                # 워커 도메인
+│   └── scheduler/             # 스케줄러 도메인
 └── pkg/
-├── config/ # 공통 설정 로직 (env, 파일 등)
-├── log/ # 공통 로깅 유틸리티
-├── kafka/ # Kafka 클라이언트/유틸
-├── redis/ # Redis 클라이언트/유틸
-├── prometheus/ # Prometheus 클라이언트/유틸
-├── infrastructure/ # 외부 시스템 연동(메시지큐, DB, 스토리지 등) 및 인프라 관련 어댑터
-└── (기타 공통 라이브러리)
+    ├── config/                # 공통 설정 로직 (env, 파일 등)
+    ├── log/                   # 공통 로깅 유틸리티
+    ├── kafka/                 # Kafka 클라이언트/유틸
+    ├── redis/                 # Redis 클라이언트/유틸
+    ├── prometheus/            # Prometheus 클라이언트/유틸
+    ├── infrastructure/        # 외부 시스템 연동(메시지큐, DB, 스토리지 등) 및 인프라 관련 어댑터
+    └── (기타 공통 라이브러리)
+```
 
 ## 3. 주석
 
@@ -824,8 +918,10 @@ import (
 - 패키지 파일 중 하나에 반드시 패키지 설명을 주석으로 작성해야 합니다.
 - **"Package 이름은 ~한다"** 형식 권장.
 
-go// Package auth는 인증 및 권한 부여 기능을 제공합니다.
+```go
+// Package auth는 인증 및 권한 부여 기능을 제공합니다.
 package auth
+```
 
 ### 3.2 함수/메서드 주석
 
@@ -834,46 +930,56 @@ package auth
 - `godoc` 문서 생성시 사용되므로 형식 매우 중요.
 - **비공개 함수라 하더라도** 되도록 주석 작성 권장.
 
-go// EncryptPassword는 주어진 평문 비밀번호를 해시로 암호화합니다.
+```go
+// EncryptPassword는 주어진 평문 비밀번호를 해시로 암호화합니다.
 func EncryptPassword(password string) (string, error) {
-// ...
+    // ...
 }
+```
 
 ### 3.3 **변수 및 상수 주석**
 
 - 전역 변수나 상수는 주석을 통해 설명 추가.
 - 변수명으로 시작하는 설명.
 
-go// MaxRetry는 API 호출 실패 시 재시도 횟수를 정의합니다.
+```go
+// MaxRetry는 API 호출 실패 시 재시도 횟수를 정의합니다.
 const MaxRetry = 3
+```
 
 ### 3.4 **타입 및 인터페이스 주석**
 
 - 타입명으로 시작해서 간결하고 명확하게 설명.
 
-go// User는 시스템 내 사용자를 나타냅니다.
+```go
+// User는 시스템 내 사용자를 나타냅니다.
 type User struct {
-ID int
-Name string
+    ID   int
+    Name string
 }
+```
 
 ### 3.5 **라인 주석 (코드 내부)**
 
 - 로직 설명, 예외 처리 이유 등 중요한 부분 설명 시 사용.
 - 한글 주석 가능 (한국어 컨벤션이라면 권장됨).
 
-go// 인증 토큰이 없는 경우, 에러 반환
+```go
+// 인증 토큰이 없는 경우, 에러 반환
 if token == "" {
-return nil, errors.New("missing token")
+    return nil, errors.New("missing token")
 }
+```
 
 ### 3.6 예시: 바람직한 주석 스타일
 
-go// LoginHandler는 사용자 로그인 요청을 처리합니다.
+```go
+// LoginHandler는 사용자 로그인 요청을 처리합니다.
 // 내부적으로 사용자 인증과 JWT 발급을 수행합니다.
-func LoginHandler(w http.ResponseWriter, r \*http.Request) {
-// 요청 본문 파싱
-// ...
+func LoginHandler(w http.ResponseWriter, r *http.Request) {
+    // 요청 본문 파싱
+    // ...
 }
+```
 
 ---

@@ -185,6 +185,7 @@ MNRP-BE-35 : 공통 코드 설계
 
 ## **5.1. 에러 응답 구조**
 
+```json
 {
   "success": false,
   "statusCode": "CSL-CIS-ERR-000011",
@@ -193,6 +194,7 @@ MNRP-BE-35 : 공통 코드 설계
   "timestamp": 1704067200000,
   "requestPath": "/api/v1/users"
 }
+```
 
 ## **5.2. 에러 레벨 분류**
 
@@ -215,21 +217,29 @@ MNRP-BE-35 : 공통 코드 설계
 
 ### **5.3.1. 좋은 예시**
 
-json// 명확하고 구체적
+```json
+// 명확하고 구체적
 "사용자 ID 123을 찾을 수 없습니다."
+
 // 해결 방법 제시
 "이메일 형식이 올바르지 않습니다. example@domain.com 형식으로 입력해주세요."
+
 // 비즈니스 컨텍스트 포함
 "재고가 부족합니다."
+```
 
 #### **5.3.2. 피해야 할 예시**
 
-json// 너무 일반적
+```json
+// 너무 일반적
 "Error occurred"
+
 // 기술적 세부사항 노출
 "SQLException: Table 'users' doesn't exist"
+
 // 사용자에게 도움이 되지 않음
 "Invalid input"
+```
 
 ---
 
@@ -239,8 +249,10 @@ json// 너무 일반적
 
 ## **6.1. 전역 예외 처리 (Global Exception Handler)**
 
-java@RestControllerAdvice
+```java
+@RestControllerAdvice
 public class GlobalExceptionCatcher {
+
     // 비즈니스 예외 처리
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<StandardResponse<Void>> handleCustomException(
@@ -248,58 +260,68 @@ public class GlobalExceptionCatcher {
         return ResponseEntity.status(e.getErrorCode().getHttpStatus())
             .body(StandardResponse.error(e.getErrorCode(), request.getRequestURI()));
     }
+
     // 검증 예외 처리
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<StandardResponse<Map<String, List<String>>>> handleValidationError(
             MethodArgumentNotValidException e, HttpServletRequest request) {
         Map<String, List<String>> errors = extractValidationErrors(e);
         return ResponseEntity.badRequest()
-            .body(StandardResponse.error(ErrorCode.BAD\_REQUEST\_ERROR, request.getRequestURI()));
+            .body(StandardResponse.error(ErrorCode.BAD_REQUEST_ERROR, request.getRequestURI()));
     }
+
     // 일반 예외 처리
     @ExceptionHandler(Exception.class)
     public ResponseEntity<StandardResponse<Void>> handleException(
             Exception e, HttpServletRequest request) {
         log.error("Unexpected error", e);
         return ResponseEntity.status(500)
-            .body(StandardResponse.error(ErrorCode.GENERAL\_INTERNAL\_SERVER\_ERROR, request.getRequestURI()));
+            .body(StandardResponse.error(ErrorCode.GENERAL_INTERNAL_SERVER_ERROR, request.getRequestURI()));
     }
 }
+```
 
 ## **6.2. 비즈니스 예외 정의**
 
-java@Getter
+```java
+@Getter
 public class CustomException extends RuntimeException {
     private final ErrorCode errorCode;
+
     public CustomException(ErrorCode errorCode) {
         super(errorCode.getMessage());
         this.errorCode = errorCode;
     }
+
     public CustomException(ErrorCode errorCode, String message) {
         super(message);
         this.errorCode = errorCode;
     }
 }
+```
 
 ## **6.3. 서비스 레벨 에러 처리**
 
-java@Service
+```java
+@Service
 public class UserService {
     
     public UserDto getUser(Long id) {
         return userRepository.findById(id)
             .map(UserDto::from)
-            .orElseThrow(() -> new CustomException(ErrorCode.NO\_SEARCH\_USER));
+            .orElseThrow(() -> new CustomException(ErrorCode.NO_SEARCH_USER));
     }
+
     public UserDto createUser(CreateUserRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new CustomException(ErrorCode.DUPLICATED\_EMAIL);
+            throw new CustomException(ErrorCode.DUPLICATED_EMAIL);
         }
         
         User user = userRepository.save(User.from(request));
         return UserDto.from(user);
     }
 }
+```
 
 ---
 
@@ -307,31 +329,37 @@ public class UserService {
 
 ## **7.1. 컨트롤러에서 에러 처리**
 
-java@RestController
+```java
+@RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
+
     @GetMapping("/{id}")
     public ResponseEntity<StandardResponse<UserDto>> getUser(@PathVariable Long id) {
         try {
             UserDto user = userService.getUser(id);
-            return ResponseEntity.ok(StandardResponse.success(user, SuccessCode.SEARCH\_SUCCESS));
+            return ResponseEntity.ok(StandardResponse.success(user, SuccessCode.SEARCH_SUCCESS));
         } catch (CustomException e) {
             // GlobalExceptionCatcher에서 처리됨
             throw e;
         }
     }
+
     @PostMapping
     public ResponseEntity<StandardResponse<UserDto>> createUser(@Valid @RequestBody CreateUserRequest request) {
         UserDto user = userService.createUser(request);
         return ResponseEntity.status(201)
-            .body(StandardResponse.success(user, SuccessCode.USER\_CREATE\_SUCCESS));
+            .body(StandardResponse.success(user, SuccessCode.USER_CREATE_SUCCESS));
     }
 }
+```
 
 ## **7.2. 검증 에러 처리**
 
-java@RestControllerAdvice
+```java
+@RestControllerAdvice
 public class ValidationExceptionHandler {
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<StandardResponse<ValidationErrorResponse>> handleValidationError(
             MethodArgumentNotValidException e) {
@@ -340,9 +368,11 @@ public class ValidationExceptionHandler {
             .fieldErrors(extractFieldErrors(e))
             .globalErrors(extractGlobalErrors(e))
             .build();
+
         return ResponseEntity.badRequest()
-            .body(StandardResponse.error(ErrorCode.VALIDATION\_ERROR, errors));
+            .body(StandardResponse.error(ErrorCode.VALIDATION_ERROR, errors));
     }
+
     private Map<String, List<String>> extractFieldErrors(MethodArgumentNotValidException e) {
         return e.getBindingResult().getFieldErrors().stream()
             .collect(Collectors.groupingBy(
@@ -351,23 +381,27 @@ public class ValidationExceptionHandler {
             ));
     }
 }
+```
 
 ## **7.3. 외부 API 에러 처리**
 
-java@Service
+```java
+@Service
 public class ExternalApiService {
+
     public ExternalData getExternalData(String id) {
         try {
             return externalApiClient.getData(id);
         } catch (ExternalApiException e) {
             log.error("External API error for id: {}", id, e);
-            throw new CustomException(ErrorCode.EXTERNAL\_API\_ERROR);
+            throw new CustomException(ErrorCode.EXTERNAL_API_ERROR);
         } catch (TimeoutException e) {
             log.error("External API timeout for id: {}", id, e);
-            throw new CustomException(ErrorCode.EXTERNAL\_API\_TIMEOUT);
+            throw new CustomException(ErrorCode.EXTERNAL_API_TIMEOUT);
         }
     }
 }
+```
 
 ---
 
@@ -375,37 +409,42 @@ public class ExternalApiService {
 
 ## **8.1. 에러 코드 관리**
 
-java// ErrorCode.java - 체계적인 에러 코드 관리
+```java
+// ErrorCode.java - 체계적인 에러 코드 관리
 public enum ErrorCode {
     // 인증/인가 관련 (100번대)
     UNAUTHORIZED("CSL-AUTH-ERR-001000", UNAUTHORIZED, "인증이 필요합니다."),
     FORBIDDEN("CSL-AUTH-ERR-002000", FORBIDDEN, "접근 권한이 없습니다."),
     
     // 검증 관련 (200번대)
-    VALIDATION\_ERROR("CSL-CIS-ERR-201000", BAD\_REQUEST, "입력 데이터 검증에 실패했습니다."),
-    INVALID\_EMAIL\_FORMAT("CSL-CIS-ERR-202000", BAD\_REQUEST, "이메일 형식이 올바르지 않습니다."),
+    VALIDATION_ERROR("CSL-CIS-ERR-201000", BAD_REQUEST, "입력 데이터 검증에 실패했습니다."),
+    INVALID_EMAIL_FORMAT("CSL-CIS-ERR-202000", BAD_REQUEST, "이메일 형식이 올바르지 않습니다."),
     
     // 리소스 관련 (300번대)
-    RESOURCE\_NOT\_FOUND("CSL-CIS-ERR-301000", NOT\_FOUND, "요청한 리소스를 찾을 수 없습니다."),
-    RESOURCE\_ALREADY\_EXISTS("CSL-CIS-ERR-302000", CONFLICT, "이미 존재하는 리소스입니다."),
+    RESOURCE_NOT_FOUND("CSL-CIS-ERR-301000", NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
+    RESOURCE_ALREADY_EXISTS("CSL-CIS-ERR-302000", CONFLICT, "이미 존재하는 리소스입니다."),
     
     // 비즈니스 로직 관련 (400번대)
-    INSUFFICIENT\_BALANCE("CSL-CIS-ERR-401000", BAD\_REQUEST, "잔액이 부족합니다."),
-    INVALID\_OPERATION("CSL-CIS-ERR-402000", BAD\_REQUEST, "허용되지 않는 작업입니다.");
+    INSUFFICIENT_BALANCE("CSL-CIS-ERR-401000", BAD_REQUEST, "잔액이 부족합니다."),
+    INVALID_OPERATION("CSL-CIS-ERR-402000", BAD_REQUEST, "허용되지 않는 작업입니다.");
 }
+```
 
 ## **8.2. 에러 메시지 다국어 처리**
 
-java// messages.properties (한국어)
+```java
+// messages.properties (한국어)
 error.validation.email=이메일 형식이 올바르지 않습니다.
 error.resource.not.found=요청한 리소스를 찾을 수 없습니다.
-// messages\_en.properties (영어)
+
+// messages_en.properties (영어)
 error.validation.email=Invalid email format.
 error.resource.not.found=Requested resource not found.
+
 // ErrorCode.java
 public enum ErrorCode {
-    VALIDATION\_ERROR("CSL-CIS-ERR-201000", BAD\_REQUEST, "error.validation"),
-    RESOURCE\_NOT\_FOUND("CSL-CIS-ERR-301000", NOT\_FOUND, "error.resource.not.found");
+    VALIDATION_ERROR("CSL-CIS-ERR-201000", BAD_REQUEST, "error.validation"),
+    RESOURCE_NOT_FOUND("CSL-CIS-ERR-301000", NOT_FOUND, "error.resource.not.found");
     
     private final String messageKey;
     
@@ -413,11 +452,14 @@ public enum ErrorCode {
         return messageSource.getMessage(messageKey, null, locale);
     }
 }
+```
 
 ## **8.3. 에러 로깅 표준**
 
-java@Slf4j
+```java
+@Slf4j
 public class ErrorLoggingAspect {
+
     @Around("@annotation(org.springframework.web.bind.annotation.RequestMapping)")
     public Object logErrors(ProceedingJoinPoint joinPoint) throws Throwable {
         try {
@@ -432,6 +474,7 @@ public class ErrorLoggingAspect {
         }
     }
 }
+```
 
 ---
 

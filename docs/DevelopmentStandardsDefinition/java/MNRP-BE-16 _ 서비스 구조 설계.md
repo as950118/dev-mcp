@@ -66,16 +66,20 @@ MVC(Model-View-Controller), DDD(Domain-Driven Design), TDD(Test-Driven Developme
   - 예외 처리 및 에러 응답
 - **구조**: REST API 기반 컨트롤러
 
-java@RestController
+```java
+@RestController
 @RequestMapping("/api/dashboard")
 public class DashboardController {
-private final DashboardService dashboardService;
-@PostMapping
-public CommonResponse.Response<DashboardResponse> createDashboard(@Valid @RequestBody CreateDashboardRequest request) {
-DashboardResponse response = dashboardService.createDashboard(request);
-return CommonResponse.Response.success(response);
+    
+    private final DashboardService dashboardService;
+    
+    @PostMapping
+    public CommonResponse.Response<DashboardResponse> createDashboard(@Valid @RequestBody CreateDashboardRequest request) {
+        DashboardResponse response = dashboardService.createDashboard(request);
+        return CommonResponse.Response.success(response);
+    }
 }
-}
+```
 
 ### 3.2. Service Layer
 
@@ -85,40 +89,51 @@ return CommonResponse.Response.success(response);
   - **도메인 로직 조율:** 여러 도메인 객체를 조합하여 복잡한 비즈니스 프로세스 실행
   - **외부 시스템 연동:** 외부 API, 메지시 큐, 파일 시스템 등과의 연동
 
-java@Service
+```java
+@Service
 @Transactional
 public class DashboardService {
-private final DashboardRepository dashboardRepository;
-private final IncidentRepository incidentRepository;
-public DashboardResponse createDashboard(CreateDashboardRequest request) {
-// 1. 사용자 권한 검증
-validateUserPermission(request.getUserId());
-// 2. 도메인 규칙 검증
-validateDashboardCreationRules(request);
-// 3. 대시보드 생성
-Dashboard dashboard = Dashboard.create(
-request.getName(),
-request.getDescription(),
-request.getUserId()
-);
-// 4. 저장
-dashboard = dashboardRepository.save(dashboard);
-// 5. 인시던트 알림 설정
-if (request.hasIncidentAlert()) {
-createIncidentFromDashboard(dashboard.getId());
+    
+    private final DashboardRepository dashboardRepository;
+    private final IncidentRepository incidentRepository;
+    
+    public DashboardResponse createDashboard(CreateDashboardRequest request) {
+        // 1. 사용자 권한 검증
+        validateUserPermission(request.getUserId());
+        
+        // 2. 도메인 규칙 검증
+        validateDashboardCreationRules(request);
+        
+        // 3. 대시보드 생성
+        Dashboard dashboard = Dashboard.create(
+            request.getName(),
+            request.getDescription(),
+            request.getUserId()
+        );
+        
+        // 4. 저장
+        dashboard = dashboardRepository.save(dashboard);
+        
+        // 5. 인시던트 알림 설정
+        if (request.hasIncidentAlert()) {
+            createIncidentFromDashboard(dashboard.getId());
+        }
+        
+        return DashboardResponse.from(dashboard);
+    }
+    
+    private void createIncidentFromDashboard(Long dashboardId) {
+        Incident incident = Incident.create(
+            "대시보드 모니터링 알림",
+            "대시보드 " + dashboardId + "에서 알림이 발생했습니다.",
+            IncidentPriority.MEDIUM,
+            getSystemUserId()
+        );
+        
+        incidentRepository.save(incident);
+    }
 }
-return DashboardResponse.from(dashboard);
-}
-private void createIncidentFromDashboard(Long dashboardId) {
-Incident incident = Incident.create(
-"대시보드 모니터링 알림",
-"대시보드 " + dashboardId + "에서 알림이 발생했습니다.",
-IncidentPriority.MEDIUM,
-getSystemUserId()
-);
-incidentRepository.save(incident);
-}
-}
+```
 
 ### 3.3. Repository Layer
 
@@ -129,13 +144,18 @@ incidentRepository.save(incident);
   - 데이터베이스 연동
   - 캐시 관리
 
-java@Repository
+```java
+@Repository
 public interface DashboardRepository extends JpaRepository<Dashboard, Long> {
-List<Dashboard> findByUserId(Long userId);
-boolean existsByNameAndUserId(String name, Long userId);
-@Query("SELECT d FROM Dashboard d WHERE d.isPublic = true")
-List<Dashboard> findPublicDashboards();
+    
+    List<Dashboard> findByUserId(Long userId);
+    
+    boolean existsByNameAndUserId(String name, Long userId);
+    
+    @Query("SELECT d FROM Dashboard d WHERE d.isPublic = true")
+    List<Dashboard> findPublicDashboards();
 }
+```
 
 ### 3.4. 논리적 구조
 
@@ -143,94 +163,96 @@ List<Dashboard> findPublicDashboards();
 
 ### 3.5. 물리적 구조
 
+```java
 okestro-cmp-java/
-├── 📁 common/ # 공통 모듈 (통합)
-│ ├── 📁 exception/ # 공통 예외 처리
-│ ├── 📁 response/ # 공통 응답 형식
-│ ├── 📁 validation/ # 공통 검증 로직
-│ ├── 📁 constants/ # 공통 상수
-│ ├── 📁 domain/ # 공통 도메인 모델
-│ ├── 📁 service/ # 공통 서비스
-│ │ ├── 📁 interfaces/ # 공통 서비스 인터페이스
-│ │ └── 📁 implementation/ # 공통 서비스 구현체
-│ └── 📁 repo/ # 공통 리포지토리
-│ ├── 📁 interfaces/ # 공통 리포지토리 인터페이스
-│ └── 📁 implementation/ # 공통 리포지토리 구현체
+├── 📁 common/                          # 공통 모듈 (통합)
+│   ├── 📁 exception/                   # 공통 예외 처리
+│   ├── 📁 response/                    # 공통 응답 형식
+│   ├── 📁 validation/                  # 공통 검증 로직
+│   ├── 📁 constants/                   # 공통 상수
+│   ├── 📁 domain/                      # 공통 도메인 모델
+│   ├── 📁 service/                     # 공통 서비스
+│   │   ├── 📁 interfaces/              # 공통 서비스 인터페이스
+│   │   └── 📁 implementation/          # 공통 서비스 구현체
+│   └── 📁 repo/                        # 공통 리포지토리
+│       ├── 📁 interfaces/              # 공통 리포지토리 인터페이스
+│       └── 📁 implementation/          # 공통 리포지토리 구현체
 │
-├── 📁 infrastructure/ # 인프라스트럭처 계층
-│ ├── 📁 database/ # 데이터베이스 관련
-│ │ ├── 📁 database-core/ # 데이터베이스 핵심 기능
-│ │ ├── 📁 iam-mariadb-jpa-starter/ # IAM MariaDB JPA 스타터
-│ │ └── 📁 maestro-mariadb-jpa-starter/# maestro MariaDB JPA 스타터
-│ │
-│ └── 📁 external/ # 외부 시스템 연동
-│ │ └── (외부 API, 서드파티 연동)
-│ │
-│ └── 📁 messaging/ # 메시징 시스템
-│ └── (Kafka, RabbitMQ 등)
+├── 📁 infrastructure/                     # 인프라스트럭처 계층
+│   ├── 📁 database/                       # 데이터베이스 관련
+│   │   ├── 📁 database-core/              # 데이터베이스 핵심 기능
+│   │   ├── 📁 iam-mariadb-jpa-starter/    # IAM MariaDB JPA 스타터
+│   │   └── 📁 maestro-mariadb-jpa-starter/# maestro MariaDB JPA 스타터
+│   │
+│   └── 📁 external/                       # 외부 시스템 연동
+│   │   └── (외부 API, 서드파티 연동)
+│   │
+│   └── 📁 messaging/                      # 메시징 시스템
+│       └── (Kafka, RabbitMQ 등)
 │
-├── 📁 domainA / # 도메인 A (Bounded Context)
-│ └── 📁 domain
-│ │ ├── 📁 vo / # 도메인
-│ │ └── 📁 dto / # DTO
-│ └── 📁 controller/ # 도메인 A 컨트롤러
-│ └── 📁 service/ # 도메인 A 서비스
-│ │ ├── 📁 interfaces/ # 서비스 인터페이스
-│ │ └── 📁 implementation/ # 서비스 구현체
-│ └── 📁 repo/ # 도메인 A 리포지토리
-│ ├── 📁 interfaces/ # 리포지토리 인터페이스
-│ └── 📁 implementation/ # 리포지토리 구현체
-│ └── 📁 persistent/
-│ │ └── 📁 jpa/ # JPA 구현체
-│ │ └── 📁 querydsl/ # QueryDSL 구현체
-│ └── 📁 message/
-│ └── 📁 kafka/
+├── 📁 domainA /                        # 도메인 A (Bounded Context)
+│   └── 📁 domain
+│   │   ├── 📁 vo /                     # 도메인 
+│   │   └── 📁 dto /                    # DTO              
+│   └── 📁 controller/                  # 도메인 A 컨트롤러
+│   └── 📁 service/                     # 도메인 A 서비스
+│   │   ├── 📁 interfaces/              # 서비스 인터페이스
+│   │   └── 📁 implementation/          # 서비스 구현체
+│   └── 📁 repo/                        # 도메인 A 리포지토리
+│       ├── 📁 interfaces/              # 리포지토리 인터페이스
+│       └── 📁 implementation/          # 리포지토리 구현체
+│            └── 📁 persistent/          
+│            │   └── 📁 jpa/            # JPA 구현체
+│            │   └── 📁 querydsl/       # QueryDSL 구현체
+│            └── 📁 message/    
+│                └── 📁 kafka/
 │
-├── 📁 domainB/ # 도메인 B (Bounded Context)
-│ └── 📁 domain/ # 도메인
-│ │ ├── 📁 vo/ # VO
-│ │ └── 📁 dto/ # DTO
-│ └── 📁 controller/ # 도메인 B 컨트롤러
-│ └── 📁 service/ # 도메인 B 서비스
-│ │ ├── 📁 interfaces/ # 서비스 인터페이스
-│ │ └── 📁 implementation/ # 서비스 구현체
-│ └── 📁 repo/ # 도메인 B 리포지토리
-│ ├── 📁 interfaces/ # 리포지토리 인터페이스
-│ └── 📁 implementation/ # 리포지토리 구현체
-│ └── 📁 persistent/
-│ │ └── 📁 jpa/ # JPA 구현체
-│ │ └── 📁 querydsl/ # QueryDSL 구현체
-│ └── 📁 message/
-│ └── 📁 kafka/
-├── 📁 src/test/ # 테스트 코드
-│ ├── 📁 java/
-│ │ └── 📁 com/okestro/monitoring/domain/
-│ │ ├── 📁 domainA/ # 도메인 A 테스트
-│ │ │ ├── 📁 controller/ # Controller 테스트
-│ │ │ ├── 📁 service/ # Service 테스트
-│ │ │ ├── 📁 repo/ # Repository 테스트
-│ │ │ ├── 📁 entity/
-│ │ │ ├── 📁 vo/
-│ │ │ └── 📁 dto/
-│ │ │
-│ │ ├── 📁 domainB/ # 도메인 B 테스트
-│ │ │ ├── 📁 controller/ # Controller 테스트
-│ │ │ ├── 📁 service/ # Service 테스트
-│ │ │ ├── 📁 repo/ # Repository 테스트
-│ │ │ ├── 📁 entity/
-│ │ │ ├── 📁 vo/
-│ │ │ └── 📁 dto/
-│ │ │
-│ │ └── 📁 common/ # 공통 테스트
-│ │ ├── 📁 service/ # 공통 서비스 테스트
-│ │ └── 📁 repo/ # 공통 리포지토리 테스트
-│ │
-│ └── resources/
-│ ├── 📁 test-data/ # 테스트 데이터
-│ └── 📁 application-test.yml # 테스트 설정
+├── 📁 domainB/                         # 도메인 B (Bounded Context)
+│   └── 📁 domain/                      # 도메인
+│   │   ├── 📁 vo/                      # VO 
+│   │   └── 📁 dto/                     # DTO              
+│   └── 📁 controller/                  # 도메인 B 컨트롤러
+│   └── 📁 service/                     # 도메인 B 서비스
+│   │   ├── 📁 interfaces/              # 서비스 인터페이스
+│   │   └── 📁 implementation/          # 서비스 구현체
+│   └── 📁 repo/                        # 도메인 B 리포지토리
+│       ├── 📁 interfaces/              # 리포지토리 인터페이스
+│       └── 📁 implementation/          # 리포지토리 구현체
+│            └── 📁 persistent/          
+│            │   └── 📁 jpa/            # JPA 구현체
+│            │   └── 📁 querydsl/       # QueryDSL 구현체
+│            └── 📁 message/    
+│                └── 📁 kafka/
+├── 📁 src/test/                        # 테스트 코드
+│   ├── 📁 java/
+│   │   └── 📁 com/okestro/monitoring/domain/
+│   │       ├── 📁 domainA/             # 도메인 A 테스트
+│   │       │   ├── 📁 controller/      # Controller 테스트
+│   │       │   ├── 📁 service/         # Service 테스트
+│   │       │   ├── 📁 repo/            # Repository 테스트
+│   │       │   ├── 📁 entity/          
+│   │       │   ├── 📁 vo/              
+│   │       │   └── 📁 dto/            
+│   │       │
+│   │       ├── 📁 domainB/             # 도메인 B 테스트
+│   │       │   ├── 📁 controller/      # Controller 테스트
+│   │       │   ├── 📁 service/         # Service 테스트
+│   │       │   ├── 📁 repo/            # Repository 테스트
+│   │       │   ├── 📁 entity/          
+│   │       │   ├── 📁 vo/              
+│   │       │   └── 📁 dto/             
+│   │       │
+│   │       └── 📁 common/              # 공통 테스트
+│   │           ├── 📁 service/         # 공통 서비스 테스트
+│   │           └── 📁 repo/            # 공통 리포지토리 테스트
+│   │
+│   └── resources/
+│       ├── 📁 test-data/               # 테스트 데이터
+│       └── 📁 application-test.yml     # 테스트 설정
 │
-└── src/main/resources/ # 설정 파일
-└── 📁 application.yml # 공통 애플리케이션 설정
+└── src/main/resources/                 # 설정 파일
+    └── 📁 application.yml              # 공통 애플리케이션 설정
+```
 
 ### 3.6. 흐름도
 
@@ -249,32 +271,40 @@ okestro-cmp-java/
 - **Dashboard Aggregate**: 대시보드와 관련 엔티티들의 일관성 보장
 - **Incident Aggregate**: 인시던트와 관련 엔티티들의 일관성 보장
 
-java@Entity
+```java
+@Entity
 @AggregateRoot
 public class Dashboard {
-@Id
-private Long id;
-private String name;
-private String description;
-private Long userId;
-private boolean isPublic;
-@OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-private List<Widget> widgets = new ArrayList<>();
-// 도메인 로직
-public void addWidget(Widget widget) {
-validateWidgetAddition(widget);
-widgets.add(widget);
-publishWidgetAddedEvent(widget);
+    
+    @Id
+    private Long id;
+    
+    private String name;
+    private String description;
+    private Long userId;
+    private boolean isPublic;
+    
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Widget> widgets = new ArrayList<>();
+    
+    // 도메인 로직
+    public void addWidget(Widget widget) {
+        validateWidgetAddition(widget);
+        widgets.add(widget);
+        publishWidgetAddedEvent(widget);
+    }
+    
+    public void makePublic() {
+        this.isPublic = true;
+        publishDashboardMadePublicEvent();
+    }
+    
+    // 도메인 이벤트 발행
+    private void publishDashboardCreatedEvent() {
+        DomainEvents.publish(new DashboardCreatedEvent(this.id, this.name));
+    }
 }
-public void makePublic() {
-this.isPublic = true;
-publishDashboardMadePublicEvent();
-}
-// 도메인 이벤트 발행
-private void publishDashboardCreatedEvent() {
-DomainEvents.publish(new DashboardCreatedEvent(this.id, this.name));
-}
-}
+```
 
 ### 4.3. Domain Model 설계
 
@@ -291,11 +321,13 @@ DomainEvents.publish(new DashboardCreatedEvent(this.id, this.name));
 
 ### 5.1. 테스트 피라미드 구조
 
- /\
-/ \ Integration Tests (20%)
-/\_\_\_\_\
-/ \ Unit Tests (80%)
-/\_\_\_\_\_\_\_\_\
+```
+       /\
+      /  \          Integration Tests (20%)
+     /____\      
+    /      \        Unit Tests (80%)
+   /________\     
+```
 
 ### 5.2. 테스트 계층별 설계
 
@@ -305,40 +337,51 @@ DomainEvents.publish(new DashboardCreatedEvent(this.id, this.name));
   - 서비스 로직 테스트
   - 유틸리티 클래스 테스트
 
-java@ExtendWith(MockitoExtension.class)
+```java
+@ExtendWith(MockitoExtension.class)
 class DashboardServiceTest {
-@Mock
-private DashboardRepository dashboardRepository;
-@Mock
-private IncidentRepository incidentRepository;
-@InjectMocks
-private DashboardService dashboardService;
-@Test
-@DisplayName("대시보드 생성 시 도메인 규칙 검증")
-void createDashboard\_WithValidRequest\_ShouldCreateDashboard() {
-// Given
-CreateDashboardRequest request = new CreateDashboardRequest("테스트 대시보드", "설명", 1L);
-Dashboard expectedDashboard = Dashboard.create("테스트 대시보드", "설명", 1L);
-when(dashboardRepository.save(any(Dashboard.class))).thenReturn(expectedDashboard);
-// When
-DashboardResponse result = dashboardService.createDashboard(request);
-// Then
-assertThat(result.getName()).isEqualTo("테스트 대시보드");
-assertThat(result.getUserId()).isEqualTo(1L);
-verify(dashboardRepository).save(any(Dashboard.class));
+    
+    @Mock
+    private DashboardRepository dashboardRepository;
+    
+    @Mock
+    private IncidentRepository incidentRepository;
+    
+    @InjectMocks
+    private DashboardService dashboardService;
+    
+    @Test
+    @DisplayName("대시보드 생성 시 도메인 규칙 검증")
+    void createDashboard_WithValidRequest_ShouldCreateDashboard() {
+        // Given
+        CreateDashboardRequest request = new CreateDashboardRequest("테스트 대시보드", "설명", 1L);
+        Dashboard expectedDashboard = Dashboard.create("테스트 대시보드", "설명", 1L);
+        
+        when(dashboardRepository.save(any(Dashboard.class))).thenReturn(expectedDashboard);
+        
+        // When
+        DashboardResponse result = dashboardService.createDashboard(request);
+        
+        // Then
+        assertThat(result.getName()).isEqualTo("테스트 대시보드");
+        assertThat(result.getUserId()).isEqualTo(1L);
+        verify(dashboardRepository).save(any(Dashboard.class));
+    }
+    
+    @Test
+    @DisplayName("중복된 대시보드 이름으로 생성 시 예외 발생")
+    void createDashboard_WithDuplicateName_ShouldThrowException() {
+        // Given
+        CreateDashboardRequest request = new CreateDashboardRequest("중복 이름", "설명", 1L);
+        when(dashboardRepository.existsByNameAndUserId("중복 이름", 1L)).thenReturn(true);
+        
+        // When & Then
+        assertThatThrownBy(() -> dashboardService.createDashboard(request))
+            .isInstanceOf(DomainException.class)
+            .hasMessage("동일한 이름의 대시보드가 이미 존재합니다.");
+    }
 }
-@Test
-@DisplayName("중복된 대시보드 이름으로 생성 시 예외 발생")
-void createDashboard\_WithDuplicateName\_ShouldThrowException() {
-// Given
-CreateDashboardRequest request = new CreateDashboardRequest("중복 이름", "설명", 1L);
-when(dashboardRepository.existsByNameAndUserId("중복 이름", 1L)).thenReturn(true);
-// When & Then
-assertThatThrownBy(() -> dashboardService.createDashboard(request))
-.isInstanceOf(DomainException.class)
-.hasMessage("동일한 이름의 대시보드가 이미 존재합니다.");
-}
-}
+```
 
 - **Integration Test**:
 
@@ -346,55 +389,68 @@ assertThatThrownBy(() -> dashboardService.createDashboard(request))
   - Service 계층 통합 테스트
   - 외부 시스템 연동 테스트
 
-java@SpringBootTest
+```java
+@SpringBootTest
 @Transactional
 class DashboardIntegrationTest {
-@Autowired
-private DashboardRepository dashboardRepository;
-@Autowired
-private DashboardService dashboardService;
-@Test
-@DisplayName("대시보드 생성 및 저장 통합 테스트")
-void createAndSaveDashboard\_ShouldPersistToDatabase() {
-// Given
-CreateDashboardRequest request = new CreateDashboardRequest("통합 테스트 대시보드", "설명", 1L);
-// When
-DashboardResponse response = dashboardService.createDashboard(request);
-// Then
-assertThat(response.getId()).isNotNull();
-Dashboard savedDashboard = dashboardRepository.findById(response.getId()).orElse(null);
-assertThat(savedDashboard).isNotNull();
-assertThat(savedDashboard.getName()).isEqualTo("통합 테스트 대시보드");
+    
+    @Autowired
+    private DashboardRepository dashboardRepository;
+    
+    @Autowired
+    private DashboardService dashboardService;
+    
+    @Test
+    @DisplayName("대시보드 생성 및 저장 통합 테스트")
+    void createAndSaveDashboard_ShouldPersistToDatabase() {
+        // Given
+        CreateDashboardRequest request = new CreateDashboardRequest("통합 테스트 대시보드", "설명", 1L);
+        
+        // When
+        DashboardResponse response = dashboardService.createDashboard(request);
+        
+        // Then
+        assertThat(response.getId()).isNotNull();
+        
+        Dashboard savedDashboard = dashboardRepository.findById(response.getId()).orElse(null);
+        assertThat(savedDashboard).isNotNull();
+        assertThat(savedDashboard.getName()).isEqualTo("통합 테스트 대시보드");
+    }
 }
-}
+```
 
 ### 5.3. 테스트 구조 설계
 
+```
 src/test/
 ├── 📁 java/
-│ └── 📁 com/okestro/monitoring/domain/sub-domain/
-│ ├── 📁 controller/ # Controller 테스트
-│ ├── 📁 service/ # Service 테스트
-│ ├── 📁 repository/ # Repository 테스트
-│ ├── 📁 domain/ # Domain 테스트
-│ └── 📁 integration/ # 통합 테스트
+│   └── 📁 com/okestro/monitoring/domain/sub-domain/
+│       ├── 📁 controller/              # Controller 테스트
+│       ├── 📁 service/                 # Service 테스트
+│       ├── 📁 repository/              # Repository 테스트
+│       ├── 📁 domain/                  # Domain 테스트
+│       └── 📁 integration/             # 통합 테스트
 │
 └── 📁 resources/
-├── 📁 test-data/ # 테스트 데이터
-└── 📁 application-test.yml # 테스트 설정src/test/
+    ├── 📁 test-data/                   # 테스트 데이터
+    └── 📁 application-test.yml         # 테스트 설정
+```
+```
+src/test/
 ├── 📁 java/
-│ └── 📁 com/okestro/monitoring/domain/sub-domain/
-│ ├── 📁 controller/ # Controller domain
-UserController.java
-│ ├── 📁 service/ # Service domain
-UserService.java
-│ ├── 📁 repo/ # Repository domain
-UserRe.java
-│ ├── 📁 entity/ # DTO 는 계층(Layer) 간 데이터 교환이 이루어질 수 있도록 하는 객체 테스트
-UserEntity.java
-│ └── 📁 vo/ # Entity 확장, Controller, Service 데이터 전송
-└── 📁 dto/ # Entity 확장, Controller, Service 데이터 전송
+│   └── 📁 com/okestro/monitoring/domain/sub-domain/
+│       ├── 📁 controller/              # Controller domain
+                 UserController.java
+│       ├── 📁 service/                 # Service domain
+                UserService.java         
+│       ├── 📁 repo/                   # Repository domain
+                UserRe.java  
+│       ├── 📁 entity/                  # DTO 는 계층(Layer) 간 데이터 교환이 이루어질 수 있도록 하는 객체 테스트
+                UserEntity.java  
+│       └── 📁 vo/                        # Entity 확장, Controller, Service 데이터 전송
+        └── 📁 dto/                       # Entity 확장, Controller, Service 데이터 전송
 │
 └── 📁 resources/
-├── 📁 test-data/ # 테스트 데이터
-└── 📁 application-test.yml # 테스트 설정
+    ├── 📁 test-data/                   # 테스트 데이터
+    └── 📁 application-test.yml         # 테스트 설정
+```

@@ -69,83 +69,105 @@ Java 객체를 다뤄야 하는 경우가 많을 것이라 생각되어 RedisTem
 
 - dependency
 
-yamlwide760dependencies {
-implementation("org.springframework.boot:spring-boot-starter-data-redis")
+```java
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
 }
+```
 
 - 접속 정보 설정
 
-yamlwide760spring:
-redis:
-host: localhost
-port: 6379
-# password: your-redis-password # 비밀번호가 설정된 경우
+```yml
+spring:
+  redis:
+    host: localhost
+    port: 6379
+    # password: your-redis-password # 비밀번호가 설정된 경우
+```
 
 ### CacheKey 관리
 
-javawide760package kr.co.example.config;
+```java
+package kr.co.example.config;
+
 public class CacheKey {
-public static final int DEFAULT\_EXPIRE\_SEC = 60;
-// Cache 종류
-public static final String REDIS = "redis";
-public static final String CAFFEINE = "caffeine";
-// 도메인 정의
-public static final String FINOPS = "finops";
-public static final String AWS = "aws";
-public static final String VMWARE = "vmware";
-public static final String GOVERANCE = "goverance";
-// 서브도메인 조합 예시
-public static final String FINOPS\_USERS = REDIS + FINOPS + ":users";
-public static final String AWS\_INSTANCES = REDIS + AWS + ":instances";
-public static final String VMWARE\_VMS = REDIS + VMWARE + ":vms";
-public static final String REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE = REDIS + GOVERANCE + ":userProfileImage";
-public static final int REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE\_EXPIRE\_SEC = 300;
+    public static final int DEFAULT_EXPIRE_SEC = 60;
+
+    // Cache 종류
+    public static final String REDIS = "redis";
+    public static final String CAFFEINE = "caffeine";
+  
+    // 도메인 정의
+    public static final String FINOPS = "finops";
+    public static final String AWS = "aws";
+    public static final String VMWARE = "vmware";
+    public static final String GOVERANCE = "goverance";
+
+    // 서브도메인 조합 예시
+    public static final String FINOPS_USERS = REDIS + FINOPS + ":users";
+    public static final String AWS_INSTANCES = REDIS + AWS + ":instances";
+    public static final String VMWARE_VMS = REDIS + VMWARE + ":vms";
+
+    public static final String REDIS_GOVERANCE_USER_PROFILE_IMAGE = REDIS + GOVERANCE + ":userProfileImage";
+    public static final int REDIS_GOVERANCE_USER_PROFILE_IMAGE_EXPIRE_SEC = 300;
 }
+```
 
 ### RedisTemplate
 
 #### 설정
 
-javawide760package com.example.demo.config;
+```java
+package com.example.demo.config;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+
 @Configuration
 public class RedisTemplateConfig {
-@Bean
-public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
-RedisTemplate<String, Object> template = new RedisTemplate<>();
-template.setConnectionFactory(connectionFactory);
-template.setKeySerializer(new StringRedisSerializer());
-// ObjectMapper 설정
-ObjectMapper objectMapper = new ObjectMapper();
-objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-// Spring Boot 3.0 이후 방식
-objectMapper.activateDefaultTyping(
-LaissezFaireSubTypeValidator.instance,
-ObjectMapper.DefaultTyping.NON\_FINAL,
-JsonTypeInfo.As.PROPERTY
-);
-// 생성자를 통한 ObjectMapper 설정 (최신 방식)
-Jackson2JsonRedisSerializer<Object> serializer =
-new Jackson2JsonRedisSerializer<>(objectMapper, Object.class);
-template.setValueSerializer(serializer);
-template.setHashKeySerializer(new StringRedisSerializer());
-template.setHashValueSerializer(serializer);
-template.afterPropertiesSet();
-return template;
+
+    @Bean
+    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
+      RedisTemplate<String, Object> template = new RedisTemplate<>();
+      template.setConnectionFactory(connectionFactory);
+      template.setKeySerializer(new StringRedisSerializer());
+      
+      // ObjectMapper 설정
+      ObjectMapper objectMapper = new ObjectMapper();
+      objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+      // Spring Boot 3.0 이후 방식
+      objectMapper.activateDefaultTyping(
+          LaissezFaireSubTypeValidator.instance,
+          ObjectMapper.DefaultTyping.NON_FINAL,
+          JsonTypeInfo.As.PROPERTY
+      );
+      
+      // 생성자를 통한 ObjectMapper 설정 (최신 방식)
+      Jackson2JsonRedisSerializer<Object> serializer = 
+          new Jackson2JsonRedisSerializer<>(objectMapper, Object.class);
+      
+      template.setValueSerializer(serializer);
+      template.setHashKeySerializer(new StringRedisSerializer());
+      template.setHashValueSerializer(serializer);
+      template.afterPropertiesSet();
+      return template;
+  }
 }
-}
+```
 
 #### 서비스
 
-javawide760package com.okestro.maestro.admin.common.api.service;
+```java
+package com.okestro.maestro.admin.common.api.service;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
+
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -153,180 +175,211 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class RedisTemplateService {
-private final RedisTemplate<String, Object> redisTemplate;
-// =================== String (문자열) ===================
-/\*\*
-\* [String] 값을 저장합니다.
-\* @param key Redis 키
-\* @param value 저장할 값 (모든 타입 가능)
-\* @param <T> 값의 타입
-\*/
-public <T> void setValues(String key, T value) {
-redisTemplate.opsForValue().set(key, value);
+
+    private final RedisTemplate<String, Object> redisTemplate;
+
+    // =================== String (문자열) ===================
+
+    /**
+     * [String] 값을 저장합니다.
+     * @param key Redis 키
+     * @param value 저장할 값 (모든 타입 가능)
+     * @param <T> 값의 타입
+     */
+    public <T> void setValues(String key, T value) {
+        redisTemplate.opsForValue().set(key, value);
+    }
+
+    /**
+     * [String] 값을 저장하고 만료 시간을 설정합니다.
+     * @param key Redis 키
+     * @param value 저장할 값 (모든 타입 가능)
+     * @param duration 만료 시간
+     * @param <T> 값의 타입
+     */
+    public <T> void setValues(String key, T value, Duration duration) {
+        redisTemplate.opsForValue().set(key, value, duration);
+    }
+
+    /**
+     * [String] 값을 조회합니다.
+     * @param key Redis 키
+     * @param <T> 반환받을 값의 타입
+     * @return 조회된 값을 담은 Optional 객체. 키가 없으면 Optional.empty() 반환.
+     * @throws ClassCastException 저장된 값과 요청한 타입이 일치하지 않을 경우 발생할 수 있습니다.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> Optional<T> getValues(String key) {
+        Object value = redisTemplate.opsForValue().get(key);
+        return Optional.ofNullable((T) value);
+    }
+
+    // =================== Hash (해시) ===================
+
+    /**
+     * [Hash] 필드에 값을 저장합니다.
+     * @param key Redis 키
+     * @param hashKey Hash의 필드 키
+     * @param value 저장할 값
+     * @param <T> 값의 타입
+     */
+    public <T> void setHash(String key, String hashKey, T value) {
+        redisTemplate.opsForHash().put(key, hashKey, value);
+    }
+
+    /**
+     * [Hash] 특정 필드의 값을 조회합니다.
+     * @param key Redis 키
+     * @param hashKey Hash의 필드 키
+     * @param <T> 반환받을 값의 타입
+     * @return 조회된 값을 담은 Optional 객체
+     * @throws ClassCastException 저장된 값과 요청한 타입이 일치하지 않을 경우 발생할 수 있습니다.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> Optional<T> getHash(String key, String hashKey) {
+        Object value = redisTemplate.opsForHash().get(key, hashKey);
+        return Optional.ofNullable((T) value);
+    }
+
+    /**
+     * [Hash] 전체 필드와 값들을 조회합니다.
+     * @param key Redis 키
+     * @return 조회된 Hash 전체를 담은 Map 객체
+     */
+    public Map<String, Object> getAllHash(String key) {
+        Map<Object, Object> rawMap = redisTemplate.opsForHash().entries(key);
+        return rawMap.entrySet().stream()
+                .collect(Collectors.toMap(entry -> (String) entry.getKey(), Map.Entry::getValue));
+    }
+
+    // =================== List (리스트) ===================
+
+    /**
+     * [List] 값을 리스트의 오른쪽에 추가합니다. (RPUSH)
+     * @param key Redis 키
+     * @param value 저장할 값
+     * @param <T> 값의 타입
+     */
+    public <T> void setList(String key, T value) {
+        redisTemplate.opsForList().rightPush(key, value);
+    }
+
+    /**
+     * [List] 특정 범위의 값들을 조회합니다. (LRANGE)
+     * @param key Redis 키
+     * @param start 시작 인덱스 (0부터)
+     * @param end 종료 인덱스 (-1은 마지막 요소까지)
+     * @param <T> 리스트 요소의 타입
+     * @return 조회된 리스트를 담은 Optional 객체
+     */
+    @SuppressWarnings("unchecked")
+    public <T> Optional<List<T>> getList(String key, long start, long end) {
+        List<Object> rawList = redisTemplate.opsForList().range(key, start, end);
+        if (rawList == null) {
+            return Optional.empty();
+        }
+        List<T> castedList = (List<T>) (List<?>) rawList;
+        return Optional.of(castedList);
+    }
+
+    // =================== Set (집합) ===================
+
+    /**
+     * [Set] 데이터들을 추가합니다. 중복된 값은 추가되지 않습니다.
+     * @param key Redis 키
+     * @param values 추가할 값들
+     * @param <T> 값의 타입
+     */
+    @SuppressWarnings("unchecked")
+    public <T> void addToSet(String key, T... values) {
+        redisTemplate.opsForSet().add(key, values);
+    }
+
+    /**
+     * [Set] 모든 멤버를 조회합니다.
+     * @param key Redis 키
+     * @param <T> Set 요소의 타입
+     * @return 조회된 Set을 담은 Optional 객체
+     */
+    @SuppressWarnings("unchecked")
+    public <T> Optional<Set<T>> getSetMembers(String key) {
+        Set<Object> rawSet = redisTemplate.opsForSet().members(key);
+        if (rawSet == null) {
+            return Optional.empty();
+        }
+        Set<T> castedSet = (Set<T>) (Set<?>) rawSet;
+        return Optional.of(castedSet);
+    }
+
+    // =================== Common (공통) ===================
+
+    /**
+     * 지정된 키를 삭제합니다.
+     * @param key 삭제할 Redis 키
+     */
+    public void deleteValues(String key) {
+        redisTemplate.delete(key);
+    }
+
+    /**
+     * 지정된 키에 만료 시간을 설정합니다.
+     * @param key Redis 키
+     * @param timeout 만료 시간
+     * @param timeUnit 시간 단위
+     */
+    public void expire(String key, long timeout, TimeUnit timeUnit) {
+        redisTemplate.expire(key, timeout, timeUnit);
+    }
 }
-/\*\*
-\* [String] 값을 저장하고 만료 시간을 설정합니다.
-\* @param key Redis 키
-\* @param value 저장할 값 (모든 타입 가능)
-\* @param duration 만료 시간
-\* @param <T> 값의 타입
-\*/
-public <T> void setValues(String key, T value, Duration duration) {
-redisTemplate.opsForValue().set(key, value, duration);
-}
-/\*\*
-\* [String] 값을 조회합니다.
-\* @param key Redis 키
-\* @param <T> 반환받을 값의 타입
-\* @return 조회된 값을 담은 Optional 객체. 키가 없으면 Optional.empty() 반환.
-\* @throws ClassCastException 저장된 값과 요청한 타입이 일치하지 않을 경우 발생할 수 있습니다.
-\*/
-@SuppressWarnings("unchecked")
-public <T> Optional<T> getValues(String key) {
-Object value = redisTemplate.opsForValue().get(key);
-return Optional.ofNullable((T) value);
-}
-// =================== Hash (해시) ===================
-/\*\*
-\* [Hash] 필드에 값을 저장합니다.
-\* @param key Redis 키
-\* @param hashKey Hash의 필드 키
-\* @param value 저장할 값
-\* @param <T> 값의 타입
-\*/
-public <T> void setHash(String key, String hashKey, T value) {
-redisTemplate.opsForHash().put(key, hashKey, value);
-}
-/\*\*
-\* [Hash] 특정 필드의 값을 조회합니다.
-\* @param key Redis 키
-\* @param hashKey Hash의 필드 키
-\* @param <T> 반환받을 값의 타입
-\* @return 조회된 값을 담은 Optional 객체
-\* @throws ClassCastException 저장된 값과 요청한 타입이 일치하지 않을 경우 발생할 수 있습니다.
-\*/
-@SuppressWarnings("unchecked")
-public <T> Optional<T> getHash(String key, String hashKey) {
-Object value = redisTemplate.opsForHash().get(key, hashKey);
-return Optional.ofNullable((T) value);
-}
-/\*\*
-\* [Hash] 전체 필드와 값들을 조회합니다.
-\* @param key Redis 키
-\* @return 조회된 Hash 전체를 담은 Map 객체
-\*/
-public Map<String, Object> getAllHash(String key) {
-Map<Object, Object> rawMap = redisTemplate.opsForHash().entries(key);
-return rawMap.entrySet().stream()
-.collect(Collectors.toMap(entry -> (String) entry.getKey(), Map.Entry::getValue));
-}
-// =================== List (리스트) ===================
-/\*\*
-\* [List] 값을 리스트의 오른쪽에 추가합니다. (RPUSH)
-\* @param key Redis 키
-\* @param value 저장할 값
-\* @param <T> 값의 타입
-\*/
-public <T> void setList(String key, T value) {
-redisTemplate.opsForList().rightPush(key, value);
-}
-/\*\*
-\* [List] 특정 범위의 값들을 조회합니다. (LRANGE)
-\* @param key Redis 키
-\* @param start 시작 인덱스 (0부터)
-\* @param end 종료 인덱스 (-1은 마지막 요소까지)
-\* @param <T> 리스트 요소의 타입
-\* @return 조회된 리스트를 담은 Optional 객체
-\*/
-@SuppressWarnings("unchecked")
-public <T> Optional<List<T>> getList(String key, long start, long end) {
-List<Object> rawList = redisTemplate.opsForList().range(key, start, end);
-if (rawList == null) {
-return Optional.empty();
-}
-List<T> castedList = (List<T>) (List<?>) rawList;
-return Optional.of(castedList);
-}
-// =================== Set (집합) ===================
-/\*\*
-\* [Set] 데이터들을 추가합니다. 중복된 값은 추가되지 않습니다.
-\* @param key Redis 키
-\* @param values 추가할 값들
-\* @param <T> 값의 타입
-\*/
-@SuppressWarnings("unchecked")
-public <T> void addToSet(String key, T... values) {
-redisTemplate.opsForSet().add(key, values);
-}
-/\*\*
-\* [Set] 모든 멤버를 조회합니다.
-\* @param key Redis 키
-\* @param <T> Set 요소의 타입
-\* @return 조회된 Set을 담은 Optional 객체
-\*/
-@SuppressWarnings("unchecked")
-public <T> Optional<Set<T>> getSetMembers(String key) {
-Set<Object> rawSet = redisTemplate.opsForSet().members(key);
-if (rawSet == null) {
-return Optional.empty();
-}
-Set<T> castedSet = (Set<T>) (Set<?>) rawSet;
-return Optional.of(castedSet);
-}
-// =================== Common (공통) ===================
-/\*\*
-\* 지정된 키를 삭제합니다.
-\* @param key 삭제할 Redis 키
-\*/
-public void deleteValues(String key) {
-redisTemplate.delete(key);
-}
-/\*\*
-\* 지정된 키에 만료 시간을 설정합니다.
-\* @param key Redis 키
-\* @param timeout 만료 시간
-\* @param timeUnit 시간 단위
-\*/
-public void expire(String key, long timeout, TimeUnit timeUnit) {
-redisTemplate.expire(key, timeout, timeUnit);
-}
-}
+```
 
 #### 예시
 
-javawide760@Service
+```java
+@Service
 @RequiredArgsConstructor
 public class SomeApplicationService {
-private final RedisTemplateService redisTempService;
-public void updateUserProfile(String userId, UserProfileDto userProfile) {
-String key = CacheKey.REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE + userId;
-redisTempService.setValues(key, userProfile, Duration.ofSeconds(CacheKey.REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE\_EXPIRE\_SEC));
+
+    private final RedisTemplateService redisTempService;
+
+    public void updateUserProfile(String userId, UserProfileDto userProfile) {
+        String key = CacheKey.REDIS_GOVERANCE_USER_PROFILE_IMAGE + userId;
+
+        redisTempService.setValues(key, userProfile, Duration.ofSeconds(CacheKey.REDIS_GOVERANCE_USER_PROFILE_IMAGE_EXPIRE_SEC));
+    }
+
+    public Optional<UserProfileDto> getUserProfile(String userId) {
+        String key = CacheKey.REDIS_GOVERANCE_USER_PROFILE_IMAGE + userId;
+        
+        return redisTempService.<UserProfileDto>getValues(key)
+                .map(profile -> {
+                    // 값이 있을 때만 실행되는 로직
+                    log.info("Cache hit for user: " + userId);
+                    return profile;
+                });
+    }
+
+    public void useUserProfile(String userId) {
+        getUserProfile(userId).ifPresentOrElse(
+            profile -> log.info("사용자 이름: " + profile.getName()),
+            () -> log.error("캐시에서 사용자 정보를 찾을 수 없습니다.")
+        );
+    }
+    
 }
-public Optional<UserProfileDto> getUserProfile(String userId) {
-String key = CacheKey.REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE + userId;
-return redisTempService.<UserProfileDto>getValues(key)
-.map(profile -> {
-// 값이 있을 때만 실행되는 로직
-log.info("Cache hit for user: " + userId);
-return profile;
-});
-}
-public void useUserProfile(String userId) {
-getUserProfile(userId).ifPresentOrElse(
-profile -> log.info("사용자 이름: " + profile.getName()),
-() -> log.error("캐시에서 사용자 정보를 찾을 수 없습니다.")
-);
-}
-}
+```
 
 ### 추상화 방식
 
 #### 설정
 
-javawide760package kr.co.example.config;
+```java
+package kr.co.example.config;
+
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -337,89 +390,105 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+
 @EnableCaching
 @Configuration
 public class RedisCacheConfig {
-@Bean
-public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
-// 1. 전역 캐시 설정: 값 직렬화 방식 추가
-RedisCacheConfiguration configuration = RedisCacheConfiguration.defaultCacheConfig()
-.disableCachingNullValues()
-.entryTtl(Duration.ofSeconds(CacheKey.DEFAULT\_EXPIRE\_SEC))
-.computePrefixWith(CacheKeyPrefix.simple())
-.serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
-.serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer()));
-Map<String, RedisCacheConfiguration> cacheConfigurations = new HashMap<>();
-// 2. 특정 캐시 설정: 전역 설정을 상속받아 TTL만 변경
-cacheConfigurations.put(CacheKey.REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE, configuration // 기존 configuration 객체 재사용
-.entryTtl(Duration.ofSeconds(CacheKey.REDIS\_GOVERANCE\_USER\_PROFILE\_IMAGE\_EXPIRE\_SEC)));
-return RedisCacheManager.RedisCacheManagerBuilder
-.fromConnectionFactory(connectionFactory)
-.cacheDefaults(configuration)
-.withInitialCacheConfigurations(cacheConfigurations)
-.build();
+
+    @Bean
+    public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+
+        // 1. 전역 캐시 설정: 값 직렬화 방식 추가
+        RedisCacheConfiguration configuration = RedisCacheConfiguration.defaultCacheConfig()
+                .disableCachingNullValues()
+                .entryTtl(Duration.ofSeconds(CacheKey.DEFAULT_EXPIRE_SEC))
+                .computePrefixWith(CacheKeyPrefix.simple())
+                .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(new StringRedisSerializer()))
+                .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer()));
+
+        Map<String, RedisCacheConfiguration> cacheConfigurations = new HashMap<>();
+        
+        // 2. 특정 캐시 설정: 전역 설정을 상속받아 TTL만 변경
+        cacheConfigurations.put(CacheKey.REDIS_GOVERANCE_USER_PROFILE_IMAGE, configuration // 기존 configuration 객체 재사용
+                .entryTtl(Duration.ofSeconds(CacheKey.REDIS_GOVERANCE_USER_PROFILE_IMAGE_EXPIRE_SEC)));
+
+        return RedisCacheManager.RedisCacheManagerBuilder
+                .fromConnectionFactory(connectionFactory)
+                .cacheDefaults(configuration)
+                .withInitialCacheConfigurations(cacheConfigurations)
+                .build();
+    }
 }
-}
+```
 
 #### 서비스
 
-javawide760@Cacheable - Read
+```java
+@Cacheable - Read
 @CachePut - Create, Update
 @CacheEvict - Delete
+```
 
 #### 예시
 
-javawide760// UserProfileService.java
+```java
+// UserProfileService.java
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+
 @Service
 public class UserProfileService {
-/\*\*
-\* READ 작업: @Cacheable
-\* - 캐시에 "userProfile::{id}" 키가 있으면, 메서드를 실행하지 않고 캐시된 값을 즉시 반환합니다.
-\* - 캐시에 값이 없으면, 메서드를 실행하고 그 결과를 캐시에 저장한 후 반환합니다.
-\* - unless = "#result == null" : 메서드 결과가 null이면 캐싱하지 않습니다.
-\*/
-@Cacheable(value = CacheKey.USER\_PROFILE, key = "#id", unless = "#result == null")
-public UserProfile findById(String id) {
-// DB 조회 시뮬레이션 (2초 소요)
-try {
-Thread.sleep(2000);
-} catch (InterruptedException e) {
-Thread.currentThread().interrupt();
+
+    /**
+     * READ 작업: @Cacheable
+     * - 캐시에 "userProfile::{id}" 키가 있으면, 메서드를 실행하지 않고 캐시된 값을 즉시 반환합니다.
+     * - 캐시에 값이 없으면, 메서드를 실행하고 그 결과를 캐시에 저장한 후 반환합니다.
+     * - unless = "#result == null" : 메서드 결과가 null이면 캐싱하지 않습니다.
+     */
+    @Cacheable(value = CacheKey.USER_PROFILE, key = "#id", unless = "#result == null")
+    public UserProfile findById(String id) {
+        // DB 조회 시뮬레이션 (2초 소요)
+        try {
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        log.info("Finding user from DB: " + id);
+        // 실제로는 DB에서 데이터를 조회하는 로직이 들어갑니다.
+        return new UserProfile(id, "User " + id, id + "@example.com");
+    }
+
+    /**
+     * CREATE / UPDATE 작업: @CachePut
+     * - @Cacheable과 달리, 메서드를 항상 실행합니다.
+     * - 메서드의 실행 결과를 캐시에 저장(업데이트)합니다.
+     * - 주로 데이터 생성 또는 수정 시 캐시를 최신 상태로 유지하기 위해 사용됩니다.
+     */
+    @CachePut(value = CacheKey.USER_PROFILE, key = "#userProfile.id")
+    public UserProfile update(UserProfile userProfile) {
+        log.info("Updating user profile in DB: " + userProfile.getId());
+        // 실제로는 DB에 데이터를 저장/수정하는 로직이 들어갑니다.
+        return userProfile;
+    }
+
+    /**
+     * DELETE 작업: @CacheEvict
+     * - "userProfile::{id}" 키에 해당하는 캐시 데이터를 삭제합니다.
+     * - 메서드가 성공적으로 실행 완료되면 캐시가 제거됩니다.
+     */
+    @CacheEvict(value = CacheKey.USER_PROFILE, key = "#id")
+    public void deleteById(String id) {
+        log.info("Deleting user from DB: " + id);
+        // 실제로는 DB에서 데이터를 삭제하는 로직이 들어갑니다.
+    }
 }
-log.info("Finding user from DB: " + id);
-// 실제로는 DB에서 데이터를 조회하는 로직이 들어갑니다.
-return new UserProfile(id, "User " + id, id + "@example.com");
-}
-/\*\*
-\* CREATE / UPDATE 작업: @CachePut
-\* - @Cacheable과 달리, 메서드를 항상 실행합니다.
-\* - 메서드의 실행 결과를 캐시에 저장(업데이트)합니다.
-\* - 주로 데이터 생성 또는 수정 시 캐시를 최신 상태로 유지하기 위해 사용됩니다.
-\*/
-@CachePut(value = CacheKey.USER\_PROFILE, key = "#userProfile.id")
-public UserProfile update(UserProfile userProfile) {
-log.info("Updating user profile in DB: " + userProfile.getId());
-// 실제로는 DB에 데이터를 저장/수정하는 로직이 들어갑니다.
-return userProfile;
-}
-/\*\*
-\* DELETE 작업: @CacheEvict
-\* - "userProfile::{id}" 키에 해당하는 캐시 데이터를 삭제합니다.
-\* - 메서드가 성공적으로 실행 완료되면 캐시가 제거됩니다.
-\*/
-@CacheEvict(value = CacheKey.USER\_PROFILE, key = "#id")
-public void deleteById(String id) {
-log.info("Deleting user from DB: " + id);
-// 실제로는 DB에서 데이터를 삭제하는 로직이 들어갑니다.
-}
-}
+```
 
 # 로컬 캐시 구성(Caffeine Cache)
 
@@ -447,89 +516,112 @@ log.info("Deleting user from DB: " + id);
 
 ### Gradle
 
+```java
 implementation 'com.github.ben-manes.caffeine:caffeine:3.1.8'
+```
 
 ### Spring 설정 클래스
 
-javaimport org.springframework.cache.CacheManager;
+
+```java
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.github.benmanes.caffeine.cache.Caffeine;
+
 @Configuration
 @EnableCaching
 public class CacheConfig {
-@Bean
-public CacheManager cacheManager() {
-CaffeineCacheManager cacheManager = new CaffeineCacheManager();
-cacheManager.setCaffeine(caffeineCacheBuilder());
-return cacheManager;
+    
+    @Bean
+    public CacheManager cacheManager() {
+        CaffeineCacheManager cacheManager = new CaffeineCacheManager();
+        cacheManager.setCaffeine(caffeineCacheBuilder());
+        return cacheManager;
+    }
+    
+    private Caffeine<Object, Object> caffeineCacheBuilder() {
+        return Caffeine.newBuilder()
+            .initialCapacity(100)
+            .maximumSize(1000)
+            .expireAfterAccess(Duration.ofMinutes(30))
+            .recordStats();
+    }
+    
+    @Bean
+    public CacheManager customCacheManager() {
+        CaffeineCacheManager cacheManager = new CaffeineCacheManager();
+        
+        // 다양한 캐시별 설정
+        cacheManager.registerCustomCache("users", 
+            Caffeine.newBuilder()
+                .maximumSize(500)
+                .expireAfterWrite(Duration.ofMinutes(10))
+                .build());
+                
+        cacheManager.registerCustomCache("products", 
+            Caffeine.newBuilder()
+                .maximumSize(1000)
+                .expireAfterAccess(Duration.ofHours(1))
+                .build());
+                
+        return cacheManager;
+    }
 }
-private Caffeine<Object, Object> caffeineCacheBuilder() {
-return Caffeine.newBuilder()
-.initialCapacity(100)
-.maximumSize(1000)
-.expireAfterAccess(Duration.ofMinutes(30))
-.recordStats();
-}
-@Bean
-public CacheManager customCacheManager() {
-CaffeineCacheManager cacheManager = new CaffeineCacheManager();
-// 다양한 캐시별 설정
-cacheManager.registerCustomCache("users",
-Caffeine.newBuilder()
-.maximumSize(500)
-.expireAfterWrite(Duration.ofMinutes(10))
-.build());
-cacheManager.registerCustomCache("products",
-Caffeine.newBuilder()
-.maximumSize(1000)
-.expireAfterAccess(Duration.ofHours(1))
-.build());
-return cacheManager;
-}
-}
+
+```
 
 ### 서비스에서 캐시 사용
 
-javaimport org.springframework.cache.annotation.Cacheable;
+```java
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.stereotype.Service;
+
 @Service
 public class UserService {
-@Cacheable(value = CacheKey.CAFFEINE\_USERS, key = "#userId")
-public User findById(String userId) {
-// 데이터베이스에서 사용자 조회
-return userRepository.findById(userId);
+    
+    @Cacheable(value = CacheKey.CAFFEINE_USERS, key = "#userId")
+    public User findById(String userId) {
+        // 데이터베이스에서 사용자 조회
+        return userRepository.findById(userId);
+    }
+    
+    @Cacheable(value = CacheKey.CAFFEINE_USERS, key = "#email", condition = "#email.length() > 5")
+    public User findByEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
+    
+    @CachePut(value = CacheKey.CAFFEINE_USERS, key = "#user.id")
+    public User updateUser(User user) {
+        return userRepository.save(user);
+    }
+    
+    @CacheEvict(value = CacheKey.CAFFEINE_USERS, key = "#userId")
+    public void deleteUser(String userId) {
+        userRepository.deleteById(userId);
+    }
+    
+    @CacheEvict(value = CacheKey.CAFFEINE_USERS, allEntries = true)
+    public void clearUserCache() {
+        // 모든 사용자 캐시 제거
+    }
 }
-@Cacheable(value = CacheKey.CAFFEINE\_USERS, key = "#email", condition = "#email.length() > 5")
-public User findByEmail(String email) {
-return userRepository.findByEmail(email);
-}
-@CachePut(value = CacheKey.CAFFEINE\_USERS, key = "#user.id")
-public User updateUser(User user) {
-return userRepository.save(user);
-}
-@CacheEvict(value = CacheKey.CAFFEINE\_USERS, key = "#userId")
-public void deleteUser(String userId) {
-userRepository.deleteById(userId);
-}
-@CacheEvict(value = CacheKey.CAFFEINE\_USERS, allEntries = true)
-public void clearUserCache() {
-// 모든 사용자 캐시 제거
-}
-}
+```
 
 ### application.yml 설정
 
-yamlspring:
-cache:
-type: caffeine
-caffeine:
-spec: maximumSize=1000,expireAfterAccess=30m
-cache-names:
-- users
-- products
-- orders
+```yml
+spring:
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=1000,expireAfterAccess=30m
+    cache-names:
+      - users
+      - products
+      - orders
+```

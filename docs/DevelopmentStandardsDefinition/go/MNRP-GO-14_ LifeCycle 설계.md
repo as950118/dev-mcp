@@ -96,45 +96,51 @@ Go 언어는 의존성 주입(Dependency Injection) 프레임워크가 부족한
 
 ### 4.1 Clean Architecture 기반 표준 구조
 
+```
 jobs/agent/projects/<module>/
-├── client/ # 외부 서비스, DB, Kafka 등 클라이언트
+├── client/         # 외부 서비스, DB, Kafka 등 클라이언트
 ├── cmd/
-│ └── main.go # 진입점, fx.App 초기화
-├── config/ # 환경설정
+│   └── main.go     # 진입점, fx.App 초기화
+├── config/         # 환경설정
 ├── server/
-│ ├── controller/ # HTTP 요청 처리
-│ ├── service/ # 비즈니스 로직
-│ ├── repo/ # DB 접근
-│ ├── handler/ # RPC/HTTP 핸들러
-│ └── db/
-│ └── mysql/ # DB 모델
-│ └── server.go # 미들웨어, 라우팅
+│   ├── controller/ # HTTP 요청 처리
+│   ├── service/    # 비즈니스 로직
+│   ├── repo/       # DB 접근
+│   ├── handler/    # RPC/HTTP 핸들러
+│   └── db/
+│       └── mysql/  # DB 모델
+│   └── server.go   # 미들웨어, 라우팅
+```
 
 ### 4.2 cmd/main.go에서의 fx 초기화 패턴
 
-gopackage main
+```go
+package main
+
 import (
-"go.uber.org/fx"
-"jobs/agent/projects/job-producer/server/controller"
-"jobs/agent/projects/job-producer/server/service"
-"jobs/agent/projects/job-producer/server/repo"
-// 생략
+    "go.uber.org/fx"
+    "jobs/agent/projects/job-producer/server/controller"
+    "jobs/agent/projects/job-producer/server/service"
+    "jobs/agent/projects/job-producer/server/repo"
+    // 생략
 )
+
 // 한글 주석: fx.New로 앱 전체 의존성 그래프를 구성
 func main() {
-app := fx.New(
-fx.Provide(
-repo.NewJobRepository,
-service.NewJobService,
-controller.NewJobController,
-// 기타 의존성
-),
-fx.Invoke(
-controller.RegisterRoutes, // 서버 실행
-),
-)
-app.Run()
+    app := fx.New(
+        fx.Provide(
+            repo.NewJobRepository,
+            service.NewJobService,
+            controller.NewJobController,
+            // 기타 의존성
+        ),
+        fx.Invoke(
+            controller.RegisterRoutes, // 서버 실행
+        ),
+    )
+    app.Run()
 }
+```
 
 - cmd/main.go에서 fx.App을 통해 모든 의존성 주입 및 라이프사이클 관리 시작
 
@@ -153,25 +159,28 @@ app.Run()
 - OnStart: 서비스 시작 시 실행(비동기 지원)
 - OnStop: 서비스 종료 시 실행(리소스 정리, 안전한 종료)
 
-gotype MyClient struct {
-// ...
+```go
+type MyClient struct {
+    // ...
 }
-func NewMyClient(lc fx.Lifecycle) \*MyClient {
-client := &MyClient{}
-lc.Append(fx.Hook{
-OnStart: func(ctx context.Context) error {
-// 한글 주석: 서비스 시작 시 연결
-log.Info("MyClient 연결 시작")
-return client.Connect()
-},
-OnStop: func(ctx context.Context) error {
-// 한글 주석: 서비스 종료 시 연결 해제
-log.Info("MyClient 연결 해제")
-return client.Close()
-},
-})
-return client
+
+func NewMyClient(lc fx.Lifecycle) *MyClient {
+    client := &MyClient{}
+    lc.Append(fx.Hook{
+        OnStart: func(ctx context.Context) error {
+            // 한글 주석: 서비스 시작 시 연결
+            log.Info("MyClient 연결 시작")
+            return client.Connect()
+        },
+        OnStop: func(ctx context.Context) error {
+            // 한글 주석: 서비스 종료 시 연결 해제
+            log.Info("MyClient 연결 해제")
+            return client.Close()
+        },
+    })
+    return client
 }
+```
 
 ### 5.2 실무에서의 Hook 활용 예시
 
@@ -184,35 +193,41 @@ return client
 
 ### 6.1 계층별 의존성 선언 및 주입
 
-go// repo/job\_repository.go
+```go
+// repo/job_repository.go
 type JobRepository struct {
-// ...
+    // ...
 }
-func NewJobRepository(/\* ... \*/) \*JobRepository { /\* ... \*/ }
-// service/job\_service.go
+func NewJobRepository(/* ... */) *JobRepository { /* ... */ }
+
+// service/job_service.go
 type JobService struct {
-repo \*JobRepository
+    repo *JobRepository
 }
-func NewJobService(repo \*JobRepository) \*JobService {
-return &JobService{repo: repo}
+func NewJobService(repo *JobRepository) *JobService {
+    return &JobService{repo: repo}
 }
-// controller/job\_controller.go
+
+// controller/job_controller.go
 type JobController struct {
-service \*JobService
+    service *JobService
 }
-func NewJobController(service \*JobService) \*JobController {
-return &JobController{service: service}
+func NewJobController(service *JobService) *JobController {
+    return &JobController{service: service}
 }
+```
 
 - 한글 주석: 각 계층 생성자에서 의존성 명확히 선언, fx.Provide로 자동 주입
 
 ### 6.2 fx.Module로 계층 분리 및 재사용성 확보
 
-govar Module = fx.Options(
-fx.Provide(NewJobRepository),
-fx.Provide(NewJobService),
-fx.Provide(NewJobController),
+```go
+var Module = fx.Options(
+    fx.Provide(NewJobRepository),
+    fx.Provide(NewJobService),
+    fx.Provide(NewJobController),
 )
+```
 
 - 한글 주석: 모듈 단위로 DI 구성, 테스트/확장성에 유리
 
@@ -227,20 +242,21 @@ fx.Provide(NewJobController),
 
 ### 7.2 실전 코드 및 장애 대응 팁
 
-gofunc NewDB(lc fx.Lifecycle, cfg \*Config) (\*sql.DB, error) {
-db, err := sql.Open("mysql", cfg.DSN)
-if err != nil {
-return nil, err
+```go
+func NewDB(lc fx.Lifecycle, cfg *Config) (*sql.DB, error) {
+    db, err := sql.Open("mysql", cfg.DSN)
+    if err != nil {
+        return nil, err
+    }
+    lc.Append(fx.Hook{
+        OnStop: func(ctx context.Context) error {
+            log.Info("DB 연결 해제")
+            return db.Close()
+        },
+    })
+    return db, nil
 }
-lc.Append(fx.Hook{
-OnStop: func(ctx context.Context) error {
-log.Info("DB 연결 해제")
-return db.Close()
-},
-})
-return db, nil
-}
-
+```
 - 한글 주석: DB 연결은 OnStop에서 반드시 Close 처리
 
 ---
@@ -252,18 +268,20 @@ return db, nil
 - fx.Populate로 실제 객체 대신 Mock 객체 주입 가능
 - 통합 테스트 시 fx.TestApp 활용
 
-gofunc TestJobService(t \*testing.T) {
-var svc \*JobService
-app := fx.New(
-fx.Provide(
-NewMockJobRepository,
-NewJobService,
-),
-fx.Populate(&svc),
-)
-require.NoError(t, app.Start(context.Background()))
-// 테스트 코드
+```go
+func TestJobService(t *testing.T) {
+    var svc *JobService
+    app := fx.New(
+        fx.Provide(
+            NewMockJobRepository,
+            NewJobService,
+        ),
+        fx.Populate(&svc),
+    )
+    require.NoError(t, app.Start(context.Background()))
+    // 테스트 코드
 }
+```
 
 - 한글 주석: fx.Populate로 DI 기반 테스트 구현
 

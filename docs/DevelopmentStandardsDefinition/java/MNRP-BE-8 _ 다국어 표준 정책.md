@@ -40,20 +40,24 @@ none
 
 ## 구현 방식: `SessionLocaleResolver` + `LocaleChangeInterceptor`
 
+```java
 @Bean
 public LocaleResolver localeResolver() {
-return new SessionLocaleResolver();
+    return new SessionLocaleResolver();
 }
+
 @Bean
 public LocaleChangeInterceptor localeChangeInterceptor() {
-LocaleChangeInterceptor interceptor = new LocaleChangeInterceptor();
-interceptor.setParamName("lang"); // URL에 ?lang=ko
-return interceptor;
+    LocaleChangeInterceptor interceptor = new LocaleChangeInterceptor();
+    interceptor.setParamName("lang");  // URL에 ?lang=ko
+    return interceptor;
 }
+
 @Override
 public void addInterceptors(InterceptorRegistry registry) {
-registry.addInterceptor(localeChangeInterceptor());
+    registry.addInterceptor(localeChangeInterceptor());
 }
+```
 
 - 사용자 요청에 따라 언어 변경 가능 (`/page?lang=ko`)
 - 브라우저와 무관하게 사용자가 원하는 언어 유지 가능
@@ -85,42 +89,52 @@ registry.addInterceptor(localeChangeInterceptor());
 
 파일 위치 예시 [src/main/resources/i18n/서비스도메인/message언어별]
 
+```
 src/main/resources/i18n/agent/messages.properties
-src/main/resources/i18n/agent/messages\_ko.properties
-src/main/resources/i18n/agent/messages\_ja.properties
+src/main/resources/i18n/agent/messages_ko.properties
+src/main/resources/i18n/agent/messages_ja.properties
+```
 
 Spring 설정 (`application.yml`)
 
+```yml
 spring:
-messages:
-basename: i18n/messages
-encoding: UTF-8
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
+```
 
 ## 실제 메시지 파일 템플릿 예시
 
 ▶ messages.properties (기본 – 영어)
 
+```yml
 login.success=Login successful
 login.fail=Invalid ID or password.
 user.create.success=User created successfully.
 error.404=Page not found.
 view.dashboard.title=Dashboard
+```
 
 ▶ messages\_ko.properties (한국어)
 
+```yml
 login.success=로그인 성공
 login.fail=아이디 또는 비밀번호가 올바르지 않습니다.
 user.create.success=사용자 생성 완료
 error.404=요청하신 페이지를 찾을 수 없습니다.
 view.dashboard.title=대시보드
+```
 
 ▶ messages\_ja.properties (일본어)
 
+```yml
 login.success=ログイン成功
 login.fail=IDまたはパスワードが無効です。
 user.create.success=ユーザーの作成に成功しました。
 error.404=ページが見つかりません。
 view.dashboard.title=ダッシュボード
+```
 
 → 필요 시 `messages_zh.properties`, `messages_fr.properties` 등 언어별로 추가
 
@@ -148,7 +162,9 @@ view.dashboard.title=ダッシュボード
 
 ### Java 코드
 
+```java
 String msg = messageSource.getMessage("login.success", null, LocaleContextHolder.getLocale());
+```
 
 **Vue (또는 기타 프론트엔드):**
 
@@ -156,8 +172,9 @@ String msg = messageSource.getMessage("login.success", null, LocaleContextHolder
 - \*\*템플릿 엔진 (Thymeleaf, JSP 등)\*\*에서도 동일한 방식으로 활용
 
 ### 예시 코드:
-
+```vue
 <spring:message code="login.success" />
+```
 
 ---
 
@@ -172,9 +189,9 @@ String msg = messageSource.getMessage("login.success", null, LocaleContextHolder
   - `messageSource.getMessage()`를 이용해 해당 언어에 맞는 로그 메시지를 출력
 
 ### 예시 코드:
-
+```
 log.info(messageSource.getMessage("log.auth.success", null, LocaleContextHolder.getLocale()));
-
+```
 ---
 
 # 9. 자동화 전략
@@ -235,49 +252,61 @@ log.info(messageSource.getMessage("log.auth.success", null, LocaleContextHolder.
 
 Java 코드
 
-import org.apache.poi.ss.usermodel.\*;
+```java
+import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import java.io.\*;
-import java.util.\*;
+
+import java.io.*;
+import java.util.*;
+
 public class ExcelToPropertiesConverter {
-public static void main(String[] args) throws Exception {
-String excelFile = "messages.xlsx";
-FileInputStream fis = new FileInputStream(excelFile);
-Workbook workbook = new XSSFWorkbook(fis);
-Sheet sheet = workbook.getSheetAt(0);
-Row header = sheet.getRow(0);
-// 언어별 컬럼 인덱스를 매핑
-Map<Integer, String> langMap = new HashMap<>();
-for (int i = 1; i < header.getLastCellNum(); i++) {
-langMap.put(i, header.getCell(i).getStringCellValue().trim());
+
+    public static void main(String[] args) throws Exception {
+        String excelFile = "messages.xlsx";
+        FileInputStream fis = new FileInputStream(excelFile);
+        Workbook workbook = new XSSFWorkbook(fis);
+        Sheet sheet = workbook.getSheetAt(0);
+
+        Row header = sheet.getRow(0);
+        // 언어별 컬럼 인덱스를 매핑
+        Map<Integer, String> langMap = new HashMap<>();
+
+        for (int i = 1; i < header.getLastCellNum(); i++) {
+            langMap.put(i, header.getCell(i).getStringCellValue().trim());
+        }
+
+        Map<String, Properties> propMap = new HashMap<>();
+        for (String lang : langMap.values()) {
+            propMap.put(lang, new Properties());
+        }
+
+        for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+            Row row = sheet.getRow(r);
+            if (row == null || row.getCell(0) == null) continue;
+            String key = row.getCell(0).getStringCellValue().trim();
+
+            for (Map.Entry<Integer, String> entry : langMap.entrySet()) {
+                Cell cell = row.getCell(entry.getKey());
+                if (cell != null) {
+                    String val = cell.getStringCellValue().trim();
+                    propMap.get(entry.getValue()).put(key, val);
+                }
+            }
+        }
+
+        for (String lang : propMap.keySet()) {
+            try (Writer writer = new OutputStreamWriter(
+                    new FileOutputStream("messages_" + lang + ".properties"), "UTF-8")) {
+                propMap.get(lang).store(writer, "Generated from Excel");
+                System.out.println("✅ 생성됨: messages_" + lang + ".properties");
+            }
+        }
+
+        workbook.close();
+        fis.close();
+    }
 }
-Map<String, Properties> propMap = new HashMap<>();
-for (String lang : langMap.values()) {
-propMap.put(lang, new Properties());
-}
-for (int r = 1; r <= sheet.getLastRowNum(); r++) {
-Row row = sheet.getRow(r);
-if (row == null || row.getCell(0) == null) continue;
-String key = row.getCell(0).getStringCellValue().trim();
-for (Map.Entry<Integer, String> entry : langMap.entrySet()) {
-Cell cell = row.getCell(entry.getKey());
-if (cell != null) {
-String val = cell.getStringCellValue().trim();
-propMap.get(entry.getValue()).put(key, val);
-}
-}
-}
-for (String lang : propMap.keySet()) {
-try (Writer writer = new OutputStreamWriter(
-new FileOutputStream("messages\_" + lang + ".properties"), "UTF-8")) {
-propMap.get(lang).store(writer, "Generated from Excel");
-System.out.println("✅ 생성됨: messages\_" + lang + ".properties");
-}
-}
-workbook.close();
-fis.close();
-}
-}
+```
 
 #### 출력 결과
 
@@ -292,56 +321,69 @@ fis.close();
 - `messages_*.properties` (언어별 다국어 메시지 파일)
 
 Java 코드
-
-import org.apache.poi.ss.usermodel.\*;
+```java
+import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import java.io.\*;
-import java.nio.file.\*;
-import java.util.\*;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
 public class PropertiesToExcelConverter {
-public static void main(String[] args) throws Exception {
-File folder = new File(".");
-File[] propFiles = folder.listFiles((dir, name) -> name.startsWith("messages\_") && name.endsWith(".properties"));
-// 메시지 키-언어-문자열 구성 데이터 구조 생성
-Map<String, Map<String, String>> data = new TreeMap<>();
-Set<String> langs = new TreeSet<>();
-for (File file : propFiles) {
-String lang = file.getName().replace("messages\_", "").replace(".properties", "");
-langs.add(lang);
-Properties prop = new Properties();
-try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) {
-prop.load(reader);
+
+    public static void main(String[] args) throws Exception {
+        File folder = new File(".");
+        File[] propFiles = folder.listFiles((dir, name) -> name.startsWith("messages_") && name.endsWith(".properties"));
+
+        // 메시지 키-언어-문자열 구성 데이터 구조 생성
+        Map<String, Map<String, String>> data = new TreeMap<>();
+        Set<String> langs = new TreeSet<>();
+
+        for (File file : propFiles) {
+            String lang = file.getName().replace("messages_", "").replace(".properties", "");
+            langs.add(lang);
+
+            Properties prop = new Properties();
+            try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), "UTF-8")) {
+                prop.load(reader);
+            }
+
+            for (String key : prop.stringPropertyNames()) {
+                data.computeIfAbsent(key, k -> new HashMap<>()).put(lang, prop.getProperty(key));
+            }
+        }
+
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("Messages");
+        Row header = sheet.createRow(0);
+        header.createCell(0).setCellValue("메시지 키");
+
+        int col = 1;
+        Map<String, Integer> langCol = new HashMap<>();
+        for (String lang : langs) {
+            header.createCell(col).setCellValue(lang);
+            langCol.put(lang, col++);
+        }
+
+        int rowIdx = 1;
+        for (String key : data.keySet()) {
+            Row row = sheet.createRow(rowIdx++);
+            row.createCell(0).setCellValue(key);
+            Map<String, String> map = data.get(key);
+            for (String lang : map.keySet()) {
+                row.createCell(langCol.get(lang)).setCellValue(map.get(lang));
+            }
+        }
+
+        try (FileOutputStream out = new FileOutputStream("messages.xlsx")) {
+            workbook.write(out);
+            System.out.println("✅ 생성됨: messages.xlsx");
+        }
+        workbook.close();
+    }
 }
-for (String key : prop.stringPropertyNames()) {
-data.computeIfAbsent(key, k -> new HashMap<>()).put(lang, prop.getProperty(key));
-}
-}
-Workbook workbook = new XSSFWorkbook();
-Sheet sheet = workbook.createSheet("Messages");
-Row header = sheet.createRow(0);
-header.createCell(0).setCellValue("메시지 키");
-int col = 1;
-Map<String, Integer> langCol = new HashMap<>();
-for (String lang : langs) {
-header.createCell(col).setCellValue(lang);
-langCol.put(lang, col++);
-}
-int rowIdx = 1;
-for (String key : data.keySet()) {
-Row row = sheet.createRow(rowIdx++);
-row.createCell(0).setCellValue(key);
-Map<String, String> map = data.get(key);
-for (String lang : map.keySet()) {
-row.createCell(langCol.get(lang)).setCellValue(map.get(lang));
-}
-}
-try (FileOutputStream out = new FileOutputStream("messages.xlsx")) {
-workbook.write(out);
-System.out.println("✅ 생성됨: messages.xlsx");
-}
-workbook.close();
-}
-}
+
+```
 
 #### 출력 결과
 
@@ -356,12 +398,14 @@ workbook.close();
 
 # 12. 디렉토리 구조 예시
 
+```
 i18n/
 ├── messages.xlsx
-├── messages\_en.properties
-├── messages\_ko.properties
-├── messages\_ja.properties
+├── messages_en.properties
+├── messages_ko.properties
+├── messages_ja.properties
 ├── ExcelToPropertiesConverter.java
 └── PropertiesToExcelConverter.java
+```
 
 ---

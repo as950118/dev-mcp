@@ -39,109 +39,122 @@ none
 
 프로젝트에서는 싱글톤 패턴을 사용하여 GORM 인스턴스를 관리
 
-wide760// 단일 DB 연결 초기화
-func NewGorm() \*gorm.DB {
-mu.Lock()
-defer mu.Unlock()
-prefix := "rdb"
-if db, ok := dbMap[prefix]; ok {
-return db
+```go
+// 단일 DB 연결 초기화
+func NewGorm() *gorm.DB {
+    mu.Lock()
+    defer mu.Unlock()
+    prefix := "rdb"
+    if db, ok := dbMap[prefix]; ok {
+        return db
+    }
+    newDB := connect(prefix)
+    dbMap[prefix] = newDB
+    log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
+    return newDB
 }
-newDB := connect(prefix)
-dbMap[prefix] = newDB
-log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
-return newDB
-}
+
 // 다중 DB 연결 초기화
-func NewGormMap(prefixes ...string) map[string]\*gorm.DB {
-mu.Lock()
-defer mu.Unlock()
-for \_, prefix := range prefixes {
-if \_, ok := dbMap[prefix]; !ok {
-dbMap[prefix] = connect(prefix)
-log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
+func NewGormMap(prefixes ...string) map[string]*gorm.DB {
+    mu.Lock()
+    defer mu.Unlock()
+    for _, prefix := range prefixes {
+        if _, ok := dbMap[prefix]; !ok {
+            dbMap[prefix] = connect(prefix)
+            log.Infof("✅ GORM DB connected with prefix [%s]", prefix)
+        }
+    }
+    // copy 리턴 (원본 보호용)
+    result := make(map[string]*gorm.DB)
+    for k, v := range dbMap {
+        result[k] = v
+    }
+    return result
 }
-}
-// copy 리턴 (원본 보호용)
-result := make(map[string]\*gorm.DB)
-for k, v := range dbMap {
-result[k] = v
-}
-return result
-}
+```
 
 ### 연결 설정
 
-wide760func connect(prefix string) \*gorm.DB {
-// 설정 값 로드
-user := config.Get(fmt.Sprintf("%s.%s", prefix, User))
-password := config.Get(fmt.Sprintf("%s.%s", prefix, Password))
-addr := config.Get(fmt.Sprintf("%s.%s", prefix, Addr))
-port := config.GetInt(fmt.Sprintf("%s.%s", prefix, Port))
-name := config.Get(fmt.Sprintf("%s.%s", prefix, Name))
-maxIdleConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxIdleConns), 5)
-maxOpenConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxOpenConns), 10)
-maxConnLifeTime := time.Duration(config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxConnLifeTime), 5)) \* time.Minute
-// DSN 생성
-dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-user, password, addr, port, name)
-// GORM 로거 설정
-gormLogger := log.NewGormLogrusLogger(logger.Info)
-// DB 연결
-db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-Logger: gormLogger,
-})
-if err != nil {
-log.Error(err)
-panic(fmt.Sprintf("gorm DB connection failed [%s]: %v", prefix, err))
+```go
+func connect(prefix string) *gorm.DB {
+    // 설정 값 로드
+    user := config.Get(fmt.Sprintf("%s.%s", prefix, User))
+    password := config.Get(fmt.Sprintf("%s.%s", prefix, Password))
+    addr := config.Get(fmt.Sprintf("%s.%s", prefix, Addr))
+    port := config.GetInt(fmt.Sprintf("%s.%s", prefix, Port))
+    name := config.Get(fmt.Sprintf("%s.%s", prefix, Name))
+    maxIdleConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxIdleConns), 5)
+    maxOpenConns := config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxOpenConns), 10)
+    maxConnLifeTime := time.Duration(config.GetIntOrDefault(fmt.Sprintf("%s.%s", prefix, MaxConnLifeTime), 5)) * time.Minute
+    
+    // DSN 생성
+    dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+        user, password, addr, port, name)
+    
+    // GORM 로거 설정
+    gormLogger := log.NewGormLogrusLogger(logger.Info)
+    
+    // DB 연결
+    db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+        Logger: gormLogger,
+    })
+    if err != nil {
+        log.Error(err)
+        panic(fmt.Sprintf("gorm DB connection failed [%s]: %v", prefix, err))
+    }
+    
+    // 연결 풀 설정
+    sqlDB, err := db.DB()
+    if err != nil {
+        log.Error(err)
+        panic(fmt.Sprintf("sql.DB() init error [%s]: %v", prefix, err))
+    }
+    sqlDB.SetMaxIdleConns(maxIdleConns)
+    sqlDB.SetMaxOpenConns(maxOpenConns)
+    sqlDB.SetConnMaxLifetime(maxConnLifeTime)
+    return db
 }
-// 연결 풀 설정
-sqlDB, err := db.DB()
-if err != nil {
-log.Error(err)
-panic(fmt.Sprintf("sql.DB() init error [%s]: %v", prefix, err))
-}
-sqlDB.SetMaxIdleConns(maxIdleConns)
-sqlDB.SetMaxOpenConns(maxOpenConns)
-sqlDB.SetConnMaxLifetime(maxConnLifeTime)
-return db
-}
+```
 
 ## 4. 로깅 구현
 
 GORM 쿼리 로깅을 위한 커스텀 로거 구현
 
-wide760// GORM 로거 구현
+```go
+// GORM 로거 구현
 type GormLogrusLogger struct {
-LogLevel logger.LogLevel
-gormLogger \*logrus.Logger
+    LogLevel   logger.LogLevel
+    gormLogger *logrus.Logger
 }
-// 로거 생성
-func NewGormLogrusLogger(level logger.LogLevel) logger.Interface {
-logFileName := fmt.Sprintf("%s\_%s", config.Get(LogFile), "gorm")
-l := SetupLogrusLogger(logFileName, &CustomFormatterf{}, getLoguslLevel("info"))
-return &GormLogrusLogger{
-LogLevel: level,
-gormLogger: l,
-}
-}
-// SQL 쿼리 추적
-func (l \*GormLogrusLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
-if l.LogLevel == logger.Silent {
-return
-}
-elapsed := time.Since(begin)
-sql, rows := fc()
-source := utils.FileWithLineNum()
-switch {
-case err != nil && l.LogLevel >= logger.Error:
-l.gormLogger.Errorf("[GORM ERROR] %s [elapsed:%s] [rows:%d] [source:%s] SQL: %s", err, elapsed, rows, source, sql)
-case elapsed > 200\*time.Millisecond && l.LogLevel >= logger.Warn:
-l.gormLogger.Warnf("[SLOW QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed, rows, source, sql)
-case l.LogLevel >= logger.Info:
-l.gormLogger.Infof("[QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed, rows, source, sql)
-}
-}
+
+    // 로거 생성
+    func NewGormLogrusLogger(level logger.LogLevel) logger.Interface {
+        logFileName := fmt.Sprintf("%s_%s", config.Get(LogFile), "gorm")
+        l := SetupLogrusLogger(logFileName, &CustomFormatterf{}, getLoguslLevel("info"))
+        return &GormLogrusLogger{
+            LogLevel:   level,
+            gormLogger: l,
+        }
+    }
+    
+    // SQL 쿼리 추적
+    func (l *GormLogrusLogger) Trace(ctx context.Context, begin time.Time, fc func() (string, int64), err error) {
+        if l.LogLevel == logger.Silent {
+            return
+        }
+        elapsed := time.Since(begin)
+        sql, rows := fc()
+        source := utils.FileWithLineNum()
+        switch {
+        case err != nil && l.LogLevel >= logger.Error:
+            l.gormLogger.Errorf("[GORM ERROR] %s [elapsed:%s] [rows:%d] [source:%s] SQL: %s", err, elapsed, rows, source, sql)
+        case elapsed > 200*time.Millisecond && l.LogLevel >= logger.Warn:
+            l.gormLogger.Warnf("[SLOW QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed, rows, source, sql)
+        case l.LogLevel >= logger.Info:
+            l.gormLogger.Infof("[QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed, rows, source, sql)
+        }
+    }
+```
 
 ## 5. GORM 사용 정책
 
@@ -156,11 +169,15 @@ l.gormLogger.Infof("[QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed
 2. **필드 네이밍**
 
    - 필드명은 PascalCase 사용 (예: `UserID`, `CreatedAt`)
-   - JSON 태그와 GORM 태그를 일관되게 정렬 (GORM 태그가 먼저)type User struct {
-   ID uint `gorm:"primaryKey" json:"id"`
-   Name string `gorm:"size:100;not null" json:"name"`
-   CreatedAt time.Time `json:"created\_at"`
-   }
+   - JSON 태그와 GORM 태그를 일관되게 정렬 (GORM 태그가 먼저)
+
+```go
+type User struct {
+    ID        uint      `gorm:"primaryKey" json:"id"`
+    Name      string    `gorm:"size:100;not null" json:"name"`
+    CreatedAt time.Time `json:"created_at"`
+}
+```
 3. **ID 필드**
 
    - 기본키는 `ID uint`로 정의하여 GORM 규칙 준수
@@ -174,67 +191,107 @@ l.gormLogger.Infof("[QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed
 
 1. **표준 CRUD 작업**
 
-   - 기본 CRUD 작업은 GORM 표준 메서드 사용// 생성
-   db.Create(&user)
-   // 조회
-   db.First(&user, id)
-   // 수정
-   db.Model(&user).Updates(map[string]interface{}{"name": "새이름", "age": 30})
-   // 삭제
-   db.Delete(&user, id)
+   - 기본 CRUD 작업은 GORM 표준 메서드 사용
+
+```go
+// 생성
+db.Create(&user)
+
+// 조회
+db.First(&user, id)
+
+// 수정
+db.Model(&user).Updates(map[string]interface{}{"name": "새이름", "age": 30})
+
+// 삭제
+db.Delete(&user, id)
+```
 2. **조건부 쿼리**
 
    - 조건부 쿼리는 Where 메서드 사용
-   - 파라미터는 항상 placeholder(?) 사용하여 SQL 인젝션 방지db.Where("status = ?", status).Find(&users)
+   - 파라미터는 항상 placeholder(?) 사용하여 SQL 인젝션 방지
+
+```go
+db.Where("status = ?", status).Find(&users)
+```
 3. **복잡한 쿼리**
 
-   - 복잡한 조건은 체이닝 메서드 활용db.Where("status = ?", status).
-   Where("created\_at > ?", startDate).
-   Order("id desc").
-   Limit(10).
-   Find(&users)
+   - 복잡한 조건은 체이닝 메서드 활용
+
+```go
+db.Where("status = ?", status).
+    Where("created_at > ?", startDate).
+    Order("id desc").
+    Limit(10).
+    Find(&users)
+```
 4. **트랜잭션 처리**
 
-   - 트랜잭션은 함수형 API 우선 사용 (오류 처리 간소화)err := db.Transaction(func(tx \*gorm.DB) error {
-   if err := tx.Create(&user).Error; err != nil {
-   return err
-   }
-   if err := tx.Create(&profile).Error; err != nil {
-   return err
-   }
-   return nil
-   })
+   - 트랜잭션은 함수형 API 우선 사용 (오류 처리 간소화)
+
+```go
+err := db.Transaction(func(tx *gorm.DB) error {
+    if err := tx.Create(&user).Error; err != nil {
+        return err
+    }
+    if err := tx.Create(&profile).Error; err != nil {
+        return err
+    }
+    return nil
+})
+```
 5. **Raw SQL**
 
-   - 성능 최적화가 필요한 복잡한 쿼리에만 제한적으로 사용var result []struct {
-   ID uint
-   Name string
-   Count int
-   }
-   db.Raw("SELECT id, name, COUNT(\*) as count FROM users GROUP BY id, name").Scan(&result)
+   - 성능 최적화가 필요한 복잡한 쿼리에만 제한적으로 사용
+
+```go
+var result []struct {
+    ID    uint
+    Name  string
+    Count int
+}
+db.Raw("SELECT id, name, COUNT(*) as count FROM users GROUP BY id, name").Scan(&result)
+```
 
 ### 성능 최적화 정책
 
 1. **배치 처리**
 
-   - 대량 삽입 시 배치 처리 활용db.CreateInBatches(users, 100) // 100개씩 배치 처리
+   - 대량 삽입 시 배치 처리 활용
+
+```go
+db.CreateInBatches(users, 100) // 100개씩 배치 처리
+```
 2. **Select 필드 최소화**
 
-   - 필요한 필드만 선택하여 데이터 전송량 최소화db.Select("id", "name", "email").Find(&users)
+   - 필요한 필드만 선택하여 데이터 전송량 최소화
+
+```go
+db.Select("id", "name", "email").Find(&users)
+```
 3. **인덱스 활용**
 
-   - 자주 사용하는 검색 조건에 인덱스 추가type User struct {
-   ID uint `gorm:"primaryKey"`
-   Email string `gorm:"index;size:100"`
-   Name string `gorm:"index:idx\_name\_status,priority:1"`
-   Status string `gorm:"index:idx\_name\_status,priority:2"`
-   }
+   - 자주 사용하는 검색 조건에 인덱스 추가
+
+```go
+type User struct {
+    ID     uint   `gorm:"primaryKey"`
+    Email  string `gorm:"index;size:100"`
+    Name   string `gorm:"index:idx_name_status,priority:1"`
+    Status string `gorm:"index:idx_name_status,priority:2"`
+}
+```
 4. **N+1 문제 방지**
 
-   - 관계 데이터 로드 시 Preload 또는 Joins 사용// Preload 방식
-   db.Preload("Orders").Find(&users)
-   // Joins 방식
-   db.Joins("Orders").Find(&users)
+   - 관계 데이터 로드 시 Preload 또는 Joins 사용
+
+```go
+// Preload 방식
+db.Preload("Orders").Find(&users)
+
+// Joins 방식
+db.Joins("Orders").Find(&users)
+```
 
 ### 연결 관리 정책
 
@@ -244,68 +301,103 @@ l.gormLogger.Infof("[QUERY] [elapsed:%s] [rows:%d] [source:%s] SQL: %s", elapsed
    - 직접 연결 생성 금지
 2. **다중 DB 처리**
 
-   - 다중 데이터베이스 사용 시 `NewGormMap()`으로 관리dbs := NewGormMap("main", "read\_replica", "archive")
-   mainDB := dbs["main"]
-   replicaDB := dbs["read\_replica"]
+   - 다중 데이터베이스 사용 시 `NewGormMap()`으로 관리
+
+```go
+dbs := NewGormMap("main", "read_replica", "archive")
+mainDB := dbs["main"]
+replicaDB := dbs["read_replica"]
+```
 3. **읽기/쓰기 분리**
 
-   - 성능 향상을 위해 필요 시 읽기 전용 복제본 활용// 쓰기 작업
-   mainDB.Create(&user)
-   // 읽기 작업
-   replicaDB.Find(&users)
+   - 성능 향상을 위해 필요 시 읽기 전용 복제본 활용
+
+```go
+// 쓰기 작업
+mainDB.Create(&user)
+
+// 읽기 작업
+replicaDB.Find(&users)
+```
 
 ### 오류 처리 정책
 
 1. **오류 체크**
 
-   - 모든 GORM 작업 후 Error 필드 확인result := db.Create(&user)
-   if result.Error != nil {
-   // 오류 처리
-   return result.Error
-   }
+   - 모든 GORM 작업 후 Error 필드 확인
+
+```go
+result := db.Create(&user)
+if result.Error != nil {
+    // 오류 처리
+    return result.Error
+}
+```
 2. **레코드 존재 확인**
 
-   - First, Last, Take 메서드 사용 시 ErrRecordNotFound 처리if err := db.First(&user, id).Error; err != nil {
-   if errors.Is(err, gorm.ErrRecordNotFound) {
-   // 레코드 없음 처리
-   return nil, ErrUserNotFound
-   }
-   // 기타 오류 처리
-   return nil, err
-   }
+   - First, Last, Take 메서드 사용 시 ErrRecordNotFound 처리
+
+```go
+if err := db.First(&user, id).Error; err != nil {
+    if errors.Is(err, gorm.ErrRecordNotFound) {
+        // 레코드 없음 처리
+        return nil, ErrUserNotFound
+    }
+    // 기타 오류 처리
+    return nil, err
+}
+```
 3. **영향받은 행 수 확인**
 
-   - 업데이트/삭제 작업 시 RowsAffected 확인result := db.Model(&user).Update("status", "inactive")
-   if result.RowsAffected == 0 {
-   // 영향받은 행이 없는 경우 처리
-   }
+   - 업데이트/삭제 작업 시 RowsAffected 확인
+
+```go
+result := db.Model(&user).Update("status", "inactive")
+if result.RowsAffected == 0 {
+    // 영향받은 행이 없는 경우 처리
+}
+```
 
 ### 레포지토리 패턴 정책
 
 1. **인터페이스 정의**
 
-   - 각 도메인 모델에 대한 레포지토리 인터페이스 정의type UserRepository interface {
-   Create(ctx context.Context, user \*User) error
-   FindByID(ctx context.Context, id uint) (\*User, error)
-   Update(ctx context.Context, user \*User) error
-   Delete(ctx context.Context, id uint) error
-   }
+   - 각 도메인 모델에 대한 레포지토리 인터페이스 정의
+
+```go
+type UserRepository interface {
+    Create(ctx context.Context, user *User) error
+    FindByID(ctx context.Context, id uint) (*User, error)
+    Update(ctx context.Context, user *User) error
+    Delete(ctx context.Context, id uint) error
+}
+```
 2. **구현체 분리**
 
-   - GORM 구현체는 별도 파일로 분리type userRepositoryImpl struct {
-   db \*gorm.DB
-   }
-   func NewUserRepository(db \*gorm.DB) UserRepository {
-   return &userRepositoryImpl{db: db}
-   }
-   func (r \*userRepositoryImpl) Create(ctx context.Context, user \*User) error {
-   return r.db.WithContext(ctx).Create(user).Error
-   }
+   - GORM 구현체는 별도 파일로 분리
+
+```go
+type userRepositoryImpl struct {
+    db *gorm.DB
+}
+
+func NewUserRepository(db *gorm.DB) UserRepository {
+    return &userRepositoryImpl{db: db}
+}
+
+func (r *userRepositoryImpl) Create(ctx context.Context, user *User) error {
+    return r.db.WithContext(ctx).Create(user).Error
+}
+```
 3. **트랜잭션 전파**
 
-   - 서비스 레이어에서 시작된 트랜잭션 전파 지원func (r \*userRepositoryImpl) CreateWithTx(ctx context.Context, tx \*gorm.DB, user \*User) error {
-   return tx.WithContext(ctx).Create(user).Error
-   }
+   - 서비스 레이어에서 시작된 트랜잭션 전파 지원
+
+```go
+func (r *userRepositoryImpl) CreateWithTx(ctx context.Context, tx *gorm.DB, user *User) error {
+    return tx.WithContext(ctx).Create(user).Error
+}
+```
 
 ## 6. GORM 사용 방향성
 

@@ -58,23 +58,28 @@ Go 언어는 CSP(Communicating Sequential Processes) 모델에 기반한 병행�
 
 ### 3.1 goroutine 생성
 
+```go
 go func() {
-// 비동기 작업
+   // 비동기 작업
 }()
+```
 
 ### 3.2 goroutine 제어: context
 
-ctx, cancel := context.WithTimeout(context.Background(), 3\*time.Second)
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 defer cancel()
+
 go func(ctx context.Context) {
-select {
-case <-ctx.Done():
-fmt.Println("cancelled")
-return
-case data := <-someCh:
-fmt.Println("received:", data)
-}
+    select {
+    case <-ctx.Done():
+        fmt.Println("cancelled")
+        return
+    case data := <-someCh:
+        fmt.Println("received:", data)
+    }
 }(ctx)
+```
 
 ### 3.3 goroutine leak 방지 체크리스트
 
@@ -104,9 +109,11 @@ fmt.Println("received:", data)
 - goroutine 간 안전하고 직관적인 데이터 전달 및 동기화 수단입니다.
 - 채널을 통해 메시지나 이벤트를 전달하고, 흐름 제어나 병렬 작업 결과 수집에도 사용됩니다.
 
+```go
 ch := make(chan int, 10)
 ch <- 1
 val := <-ch
+```
 
 ### 4.4 sync.Once, sync.Cond
 
@@ -156,31 +163,35 @@ val := <-ch
 
 ## 6. 실전 예제: goroutine을 이용한 워커풀 구현
 
+```go
 type Job struct {
-ID int
+    ID int
 }
+
 type WorkerPool struct {
-Jobs chan Job
-Workers int
+    Jobs chan Job
+    Workers int
 }
-func (wp \*WorkerPool) Run(ctx context.Context) {
-var wg sync.WaitGroup
-for i := 0; i < wp.Workers; i++ {
-wg.Add(1)
-go func() {
-defer wg.Done()
-for {
-select {
-case <-ctx.Done():
-return
-case job := <-wp.Jobs:
-fmt.Printf("Working on job %d\n", job.ID)
+
+func (wp *WorkerPool) Run(ctx context.Context) {
+    var wg sync.WaitGroup
+    for i := 0; i < wp.Workers; i++ {
+        wg.Add(1)
+        go func() {
+            defer wg.Done()
+            for {
+                select {
+                case <-ctx.Done():
+                    return
+                case job := <-wp.Jobs:
+                    fmt.Printf("Working on job %d\n", job.ID)
+                }
+            }
+        }()
+    }
+    wg.Wait()
 }
-}
-}()
-}
-wg.Wait()
-}
+```
 
 ---
 
@@ -192,16 +203,22 @@ wg.Wait()
 
 ### 7.2 race detector 사용
 
+```go
 go test -race ./...
+```
 
 ### 7.3 context timeout 테스트
 
-ctx, cancel := context.WithTimeout(context.Background(), 100\*time.Millisecond)
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 defer cancel()
+```
 
 ### 7.4 benchmark 및 프로파일링
 
+```go
 go test -bench . -benchmem
+```
 
 ---
 

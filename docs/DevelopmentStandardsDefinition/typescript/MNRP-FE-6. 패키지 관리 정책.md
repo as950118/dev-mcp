@@ -25,27 +25,30 @@ OKESTRO CMP 모노레포의 패키지 관리 정책과 가이드라인을 정의
 
 ### 디렉토리 구조
 
-okestro-cmp-app/
-├── packages/
-│ ├── cmp/
-│ │ └── package.json # CMP
-│ ├── inventory/
-│ │ ├── aws/
-│ │ │ └── package.json # AWS
-│ │ ├── ncp/
-│ │ │ └── package.json # NCP
-│ │ ├── vsphere/
-│ │ │ └── package.json # vSphere
-│ │ ├── nsx/
-│ │ │ └── package.json # NSX
-│ │ └── finops/
-│ │ └── package.json # FinOps
-│ └── monitoring/
-│ ├── monitoring/
-│ │ └── package.json # Monitoring
-│ └── infra/
-│ └── package.json # Infra
-└──── package.json # 루트 패키지
+```
+okestro-cmp-app/          
+├── packages/             
+│   ├── cmp/                    
+│   │   └── package.json        # CMP
+│   ├── inventory/               
+│   │   ├── aws/                
+│   │   │   └── package.json    # AWS
+│   │   ├── ncp/               
+│   │   │   └── package.json    # NCP
+│   │   ├── vsphere/           
+│   │   │   └── package.json    # vSphere 
+│   │   ├── nsx/             
+│   │   │   └── package.json    # NSX
+│   │   └── finops/         
+│   │       └── package.json    # FinOps
+│   └── monitoring/         
+│       ├── monitoring/        
+│       │   └── package.json    # Monitoring
+│       └── infra/             
+│           └── package.json    # Infra
+└──── package.json              # 루트 패키지 
+```
+
 
 ---
 
@@ -60,39 +63,47 @@ okestro-cmp-app/
 - ❌ 단일 제품에서만 사용하는 라이브러리는 개별 패키지에 설치
 - ❌ 제품별 설정이나 환경 변수는 개별 패키지에 유지
 
-json{
-"dependencies": {
-"vue": "3.4.27",
-"vue-router": "4.3.3",
-"pinia": "2.1.7",
-"axios": "1.8.2",
-"ant-design-vue": "4.2.6",
-"dayjs": "^1.11.13",
-"lodash": "4.17.21"
+```json
+{
+  "dependencies": {
+    "vue": "3.4.27",
+    "vue-router": "4.3.3",
+    "pinia": "2.1.7",
+    "axios": "1.8.2",
+    "ant-design-vue": "4.2.6",
+    "dayjs": "^1.11.13",
+    "lodash": "4.17.21"
+  }
 }
-}
+```
 
 **예시**: Vue, Router, 상태관리, HTTP 클라이언트, UI 라이브러리, 유틸리티 등
 
 **설치 방법**:
 
+```sh
 pnpm add axios
+```
 
 ### 2. 개별 패키지 (제품별 의존성)
 
 **설치 기준**: 특정 제품에서만 사용하는 라이브러리
 
-json{
-"dependencies": {
-"@shared-api": "workspace:\*",
-"@shared-common": "workspace:\*",
-"@shared-ui": "workspace:\*"
+```json
+{
+  "dependencies": {
+    "@shared-api": "workspace:*",
+    "@shared-common": "workspace:*",
+    "@shared-ui": "workspace:*"
+  }
 }
-}
+```
 
 **설치 방법**:
 
+```sh
 pnpm add echarts --filter packages-monitoring
+```
 
 ---
 
@@ -114,22 +125,26 @@ pnpm add echarts --filter packages-monitoring
 - **삭제**: `pnpm remove [패키지명]`
 - **예시**: vitest, eslint, typescript, @vitejs/plugin-vue
 
+```sh
 pnpm add -D vitest --filter packages-monitoring
 pnpm add -D @testing-library/vue --filter packages-monitoring
+```
 
 ---
 
-## **5.** 내부 패키지 의존성
+## 5. 내부 패키지 의존성
 
 모노레포 내부 패키지 간 의존성은 `workspace:*` 사용
 
+```json
 {
   "dependencies": {
-    "@shared-api": "workspace:\*",
-    "@shared-common": "workspace:\*",
-    "packages-cmp": "workspace:\*"
+    "@shared-api": "workspace:*",
+    "@shared-common": "workspace:*",
+    "packages-cmp": "workspace:*"
   }
 }
+```
 
 ---
 

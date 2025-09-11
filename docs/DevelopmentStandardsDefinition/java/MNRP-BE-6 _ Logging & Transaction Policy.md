@@ -36,8 +36,10 @@ none
 - **목적**: 개발자가 서버 상황, 예외 상황을 확인하기 위한 기록
 - **적용 대상**: 애플리케이션 로직 실행, 에러 처리, 성능 모니터링
 - **포맷**: `[time][level][trace][actor][thread][message]`
+```
+2025-02-14 11:26:44.657 ERROR [trace:1a2b3c4d5e6f7890,parent:2as231wdq234124] [user:admin] [thread:http-nio-8080-exec-1] 데이터베이스 연결 실패: Connection timeout
+```
 
-textwide7602025-02-14 11:26:44.657 ERROR [trace:1a2b3c4d5e6f7890,parent:2as231wdq234124] [user:admin] [thread:http-nio-8080-exec-1] 데이터베이스 연결 실패: Connection timeout
 
 ### 로그 포멧 요소 정의
 
@@ -121,11 +123,13 @@ textwide7602025-02-14 11:26:44.657 ERROR [trace:1a2b3c4d5e6f7890,parent:2as231wd
 - **정의**: 어노테이션(`@Transactional`)을 이용한 트랜잭션 관리
 - **구현 방식**: AOP를 통한 트랜잭션 적용
 
-javawide760@Transactional
+```java
+@Transactional
 public void transferMoney(Account from, Account to, BigDecimal amount) {
-from.debit(amount);
-to.credit(amount);
+    from.debit(amount);
+    to.credit(amount);
 }
+```
 
 ## 2). 트랜잭션 관리 정책
 
@@ -149,105 +153,129 @@ to.credit(amount);
 
 ### 가이드 라인
 
-javawide760@Transactional
+```java
+@Transactional
 public class UserService {
-@Transactional(readOnly = true)
-public User getUserById(Long id) {
-return userRepository.findById(id);
+    
+    @Transactional(readOnly = true)
+    public User getUserById(Long id) {
+        return userRepository.findById(id);
+    }
+    
+    @Transactional(rollbackFor = {Exception.class})
+    public void createUser(User user) {
+        userRepository.save(user);
+    }
 }
-@Transactional(rollbackFor = {Exception.class})
-public void createUser(User user) {
-userRepository.save(user);
-}
-}
+```
 
 ### 원칙
 
 - **체크 예외**: 기본적으로 롤백하지 않음 (필요시 rollbackFor 설정)
 
-java@Service
+```java
+@Service
 public class UserService {
-// 잘못된 예시 - IOException 발생 시 롤백되지 않음
-@Transactional
-public void createUserWithFile(User user, MultipartFile file) throws IOException {
-userRepository.save(user);
-fileService.uploadFile(file); // IOException 발생 가능
-// IOException 발생 시 user는 저장된 채로 남음
+    
+    // 잘못된 예시 - IOException 발생 시 롤백되지 않음
+    @Transactional
+    public void createUserWithFile(User user, MultipartFile file) throws IOException {
+        userRepository.save(user);
+        fileService.uploadFile(file); // IOException 발생 가능
+        // IOException 발생 시 user는 저장된 채로 남음
+    }
+    
+    // 올바른 예시 - rollbackFor 설정으로 체크 예외도 롤백
+    @Transactional(rollbackFor = {IOException.class, SQLException.class})
+    public void createUserWithFileCorrect(User user, MultipartFile file) throws IOException {
+        userRepository.save(user);
+        fileService.uploadFile(file);
+        // IOException 발생 시 전체 트랜잭션 롤백
+    }
+    
+    // 모든 예외에 대해 롤백
+    @Transactional(rollbackFor = Exception.class)
+    public void createUserSafely(User user) throws Exception {
+        userRepository.save(user);
+        externalApiService.notifyUser(user); // 체크 예외 발생 가능
+    }
 }
-// 올바른 예시 - rollbackFor 설정으로 체크 예외도 롤백
-@Transactional(rollbackFor = {IOException.class, SQLException.class})
-public void createUserWithFileCorrect(User user, MultipartFile file) throws IOException {
-userRepository.save(user);
-fileService.uploadFile(file);
-// IOException 발생 시 전체 트랜잭션 롤백
-}
-// 모든 예외에 대해 롤백
-@Transactional(rollbackFor = Exception.class)
-public void createUserSafely(User user) throws Exception {
-userRepository.save(user);
-externalApiService.notifyUser(user); // 체크 예외 발생 가능
-}
-}
+```
 
 - **런타임 예외**: 자동으로 롤백됨
 
-java@Service
+```java
+@Service
 public class OrderService {
-// 기본 동작 - 런타임 예외 시 자동 롤백
-@Transactional
-public void processOrder(Order order) {
-orderRepository.save(order);
-if (order.getAmount() < 0) {
-throw new IllegalArgumentException("주문 금액은 0보다 커야 합니다");
-// 자동으로 롤백됨
+    
+    // 기본 동작 - 런타임 예외 시 자동 롤백
+    @Transactional
+    public void processOrder(Order order) {
+        orderRepository.save(order);
+        
+        if (order.getAmount() < 0) {
+            throw new IllegalArgumentException("주문 금액은 0보다 커야 합니다");
+            // 자동으로 롤백됨
+        }
+        
+        paymentService.processPayment(order); // RuntimeException 발생 시 롤백
+    }
+    
+    // 특정 런타임 예외는 롤백하지 않음
+    @Transactional(noRollbackFor = {IllegalArgumentException.class})
+    public void processOrderWithValidation(Order order) {
+        orderRepository.save(order);
+        
+        if (order.getAmount() < 0) {
+            throw new IllegalArgumentException("검증 실패");
+            // 이 예외는 롤백되지 않음 (주문은 저장됨)
+        }
+    }
 }
-paymentService.processPayment(order); // RuntimeException 발생 시 롤백
-}
-// 특정 런타임 예외는 롤백하지 않음
-@Transactional(noRollbackFor = {IllegalArgumentException.class})
-public void processOrderWithValidation(Order order) {
-orderRepository.save(order);
-if (order.getAmount() < 0) {
-throw new IllegalArgumentException("검증 실패");
-// 이 예외는 롤백되지 않음 (주문은 저장됨)
-}
-}
-}
+```
 
 - **사용자 정의 예외**: 적절한 롤백 정책 설정
 
-java// 비즈니스 예외 정의
+```java
+// 비즈니스 예외 정의
 public class BusinessException extends Exception {
-public BusinessException(String message) {
-super(message);
+    public BusinessException(String message) {
+        super(message);
+    }
 }
-}
+
 public class CriticalBusinessException extends RuntimeException {
-public CriticalBusinessException(String message) {
-super(message);
+    public CriticalBusinessException(String message) {
+        super(message);
+    }
 }
-}
+
 @Service
 public class BusinessService {
-// 사용자 정의 체크 예외 - rollbackFor 필요
-@Transactional(rollbackFor = {BusinessException.class})
-public void processBusinessLogic(BusinessData data) throws BusinessException {
-dataRepository.save(data);
-if (!validateBusinessRule(data)) {
-throw new BusinessException("비즈니스 규칙 위반");
-// rollbackFor 설정으로 롤백됨
+    
+    // 사용자 정의 체크 예외 - rollbackFor 필요
+    @Transactional(rollbackFor = {BusinessException.class})
+    public void processBusinessLogic(BusinessData data) throws BusinessException {
+        dataRepository.save(data);
+        
+        if (!validateBusinessRule(data)) {
+            throw new BusinessException("비즈니스 규칙 위반");
+            // rollbackFor 설정으로 롤백됨
+        }
+    }
+    
+    // 사용자 정의 런타임 예외 - 자동 롤백
+    @Transactional
+    public void processCriticalLogic(CriticalData data) {
+        dataRepository.save(data);
+        
+        if (data.isCritical()) {
+            throw new CriticalBusinessException("중요한 비즈니스 오류");
+            // RuntimeException 상속으로 자동 롤백
+        }
+    }
 }
-}
-// 사용자 정의 런타임 예외 - 자동 롤백
-@Transactional
-public void processCriticalLogic(CriticalData data) {
-dataRepository.save(data);
-if (data.isCritical()) {
-throw new CriticalBusinessException("중요한 비즈니스 오류");
-// RuntimeException 상속으로 자동 롤백
-}
-}
-}
+```
 
 ### 트랜잭션 예외 처리 체크리스트
 

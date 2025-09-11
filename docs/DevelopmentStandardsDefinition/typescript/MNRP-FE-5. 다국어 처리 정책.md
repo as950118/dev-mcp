@@ -45,6 +45,7 @@ OKESTRO CMP 모노레포 다국어 처리를 위한 공통 정책입니다. 모�
 
 ### 1. 디렉토리 구조
 
+```
 libs/shared/common/src/shared/locales/
 ├── ko/
 │   └── common.json          # 한국어
@@ -52,6 +53,7 @@ libs/shared/common/src/shared/locales/
 │   └── common.json          # 영어
 ├── i18n.ts                  # i18n 설정
 └── index.ts                
+```
 
 ---
 
@@ -75,20 +77,26 @@ libs/shared/common/src/shared/locales/
 
 > **제품별로 키를 그룹화하여 관리**
 
+```json
 {
-"common.create": "생성",
-"common.delete": "삭제",
-"cmp.template": "템플릿",
-"monitroing.dashboard": "대시보드",
-"monitoring.incident": "인시던트",
-"monitoring.report": "리포트",
-"vsphere.vm": "가상머신",
-"vsphere.snapshot": "스냅샷",
-"vsphere.datacenter": "데이터센터",
-"nsx.segment": "세그먼트",
-"nsx.load-balancer": "로드밸런서",
-"nsx.gateway-firewall": "게이트웨이 방화벽"
+  "common.create": "생성", 
+  "common.delete": "삭제",
+  
+  "cmp.template": "템플릿",    
+  
+  "monitroing.dashboard": "대시보드",
+  "monitoring.incident": "인시던트",
+  "monitoring.report": "리포트",
+  
+  "vsphere.vm": "가상머신",          
+  "vsphere.snapshot": "스냅샷",
+  "vsphere.datacenter": "데이터센터",
+
+  "nsx.segment": "세그먼트",
+  "nsx.load-balancer": "로드밸런서",
+  "nsx.gateway-firewall": "게이트웨이 방화벽"
 }
+```
 
 ---
 
@@ -105,14 +113,17 @@ libs/shared/common/src/shared/locales/
 
 #### 3단계: 모든 언어 파일에 추가
 
+```json
 // ko/common.json
 {
   "common.cancel": "취소"
 }
+
 // en/common.json
 {
   "common.cancel": "Cancel"
 }
+```
 
 ---
 
@@ -122,11 +133,15 @@ libs/shared/common/src/shared/locales/
 
 #### ✅ 올바른 예시
 
+```
 "common.confirm-delete": "정말 삭제하시겠습니까?"
+```
 
 #### ❌ 잘못된 예시
 
+```
 "common.confirmDelete": "정말 삭제하시겠습니까?"
+```
 
 ### ⚠️ 예외 사항
 

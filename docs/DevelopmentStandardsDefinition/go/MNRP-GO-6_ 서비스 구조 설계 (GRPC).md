@@ -36,67 +36,71 @@ none
 
 ### 2.2 물리적 구조
 
-go.work # 멀티 모듈 workspace 정의
+
+```
+go.work                                    # 멀티 모듈 workspace 정의
 │
-├── pkg/ # 공통 proto 및 유틸 패키지 (go.work 포함)
-│ ├── go.mod
-│ ├── proto/ # 공통 proto 정의
-│ │ ├── user.proto
-│ │ ├── common.proto
-│ │ └── validate.proto # protoc-gen-validate 용
-│ ├── gen/ # protoc 컴파일 결과
-│ │ └── go/
-│ │ ├── user.pb.go
-│ │ ├── user\_grpc.pb.go
-│ │ ├── user.pb.validate.go
-│ │ └── user\_http.pb.gw.go
-│ ├── validator/ # Validate() 유틸
-│ │ └── validator.go
-│ ├── log/ # 공통 로깅 유틸
-│ │ └── log.go
-│ ├── config/ # 설정 로딩 (env, yaml 등)
-│ │ └── config.go
-│ └── scheduler/ # 비동기 작업 처리
-│ └── scheduler.go
+├── pkg/                                 # 공통 proto 및 유틸 패키지 (go.work 포함)
+│   ├── go.mod
+│   ├── proto/                          # 공통 proto 정의
+│   │   ├── user.proto
+│   │   ├── common.proto
+│   │   └── validate.proto             # protoc-gen-validate 용
+│   ├── gen/                            # protoc 컴파일 결과
+│   │   └── go/
+│   │       ├── user.pb.go
+│   │       ├── user_grpc.pb.go
+│   │       ├── user.pb.validate.go
+│   │       └── user_http.pb.gw.go
+│   ├── validator/                      # Validate() 유틸
+│   │   └── validator.go
+│   ├── log/                            # 공통 로깅 유틸
+│   │   └── log.go
+│   ├── config/                         # 설정 로딩 (env, yaml 등)
+│   │   └── config.go
+│   └── scheduler/                      # 비동기 작업 처리
+│       └── scheduler.go
 │
-├── mnrp-go-project/ # 실제 gRPC 서비스 구현 모듈
-├── go.mod
-├── cmd/
-│ └── main.go # gRPC 서버 + gateway 실행 진입점
-│
-├── internal/
-│ ├── interface/ # Interface Adapter Layer
-│ │ ├── grpc/ # gRPC Handler (proto Service 구현)
-│ │ │ └── user\_handler.go
-│ │ ├── gateway/ # grpc-gateway 초기화
-│ │ │ └── gateway.go
-│ │ └── interceptor/ # 인증, 로깅, 예외 처리 등
-│ │ └── logging.go
-│ │ └── auth.go
-│ │ └── recovery.go
-│ │
-│ ├── usecase/ # Use Case Layer
-│ │ ├── service/ # 비즈니스 로직
-│ │ │ └── user\_service.go
-│ │ ├── domain/ # Domain Entity/VO
-│ │ │ └── user.go
-│ │ └── repository/ # Repository Interface
-│ │ └── user\_repository.go
-│ │
-│ ├── infrastructure/ # Infrastructure Layer
-│ │ ├── persistence/ # Gorm 등 DB 구현체
-│ │ │ └── user\_repository\_impl.go
-│ │ ├── kafka/ # Kafka producer/consumer
-│ │ ├── aws/ # AWS SDK 연동
-│ │ └── vault/ # Vault 연동
-│ │
-│ └── common/ # 서비스 내 공통 유틸
-│ └── error.go
-│
-├── test/
-│ ├── unit/ # 유닛 테스트
-│ └── integration/ # 통합 테스트 (grpcmock 등)
-└── Makefile # proto 빌드, 테스트 자동화 등
+├── mnrp-go-project/                     # 실제 gRPC 서비스 구현 모듈
+     ├── go.mod
+     ├── cmd/
+     │   └── main.go                     # gRPC 서버 + gateway 실행 진입점
+     │
+     ├── internal/
+     │   ├── interface/                   # Interface Adapter Layer
+     │   │   ├── grpc/                   # gRPC Handler (proto Service 구현)
+     │   │   │   └── user_handler.go
+     │   │   ├── gateway/                # grpc-gateway 초기화
+     │   │   │   └── gateway.go
+     │   │   └── interceptor/            # 인증, 로깅, 예외 처리 등
+     │   │       └── logging.go
+     │   │       └── auth.go
+     │   │       └── recovery.go
+     │   │
+     │   ├── usecase/                    # Use Case Layer
+     │   │   ├── service/                # 비즈니스 로직
+     │   │   │   └── user_service.go
+     │   │   ├── domain/                 # Domain Entity/VO
+     │   │   │   └── user.go
+     │   │   └── repository/             # Repository Interface
+     │   │       └── user_repository.go
+     │   │ 
+     │   ├── infrastructure/             # Infrastructure Layer
+     │   │   ├── persistence/            # Gorm 등 DB 구현체
+     │   │   │   └── user_repository_impl.go
+     │   │   ├── kafka/                  # Kafka producer/consumer
+     │   │   ├── aws/                    # AWS SDK 연동
+     │   │   └── vault/                  # Vault 연동
+     │   │
+     │   └── common/                     # 서비스 내 공통 유틸
+     │       └── error.go
+     │
+     ├── test/
+     │   ├── unit/                       # 유닛 테스트
+     │   └── integration/                # 통합 테스트 (grpcmock 등)
+     └── Makefile                         # proto 빌드, 테스트 자동화 등
+```
+
 
 ---
 
@@ -161,38 +165,45 @@ go.work # 멀티 모듈 workspace 정의
 
 - gRPC 서버 초기화 (grpc\_server.go)
 
-gofunc RunGRPCServer(listener net.Listener, service pb.MyServiceServer) error {
-s := grpc.NewServer(grpc.UnaryInterceptor(AuthInterceptor()))
-pb.RegisterMyServiceServer(s, service)
-return s.Serve(listener)
+```go
+func RunGRPCServer(listener net.Listener, service pb.MyServiceServer) error {
+	s := grpc.NewServer(grpc.UnaryInterceptor(AuthInterceptor()))
+	pb.RegisterMyServiceServer(s, service)
+	return s.Serve(listener)
 }
+```
 
 - grpc-gateway 초기화 (grpc\_gateway.go)
 
-gofunc RunHTTPGateway(ctx context.Context, grpcAddr string) error {
-mux := runtime.NewServeMux()
-opts := []grpc.DialOption{grpc.WithInsecure()}
-if err := pb.RegisterMyServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
-return err
+```go
+func RunHTTPGateway(ctx context.Context, grpcAddr string) error {
+	mux := runtime.NewServeMux()
+	opts := []grpc.DialOption{grpc.WithInsecure()}
+	if err := pb.RegisterMyServiceHandlerFromEndpoint(ctx, mux, grpcAddr, opts); err != nil {
+		return err
+	}
+	return http.ListenAndServe(":8080", mux)
 }
-return http.ListenAndServe(":8080", mux)
-}
+```
 
 - Interceptor 예시 (auth\_interceptor.go)
 
-gofunc AuthInterceptor() grpc.UnaryServerInterceptor {
-return func(ctx context.Context, req interface{},
-info \*grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-// 토큰 검증 로직 예시
-if md, ok := metadata.FromIncomingContext(ctx); ok {
-token := md["authorization"]
-if len(token) == 0 || token[0] != "valid-token" {
-return nil, status.Error(codes.Unauthenticated, "unauthorized")
+```go
+func AuthInterceptor() grpc.UnaryServerInterceptor {
+	return func(ctx context.Context, req interface{},
+		info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+
+		// 토큰 검증 로직 예시
+		if md, ok := metadata.FromIncomingContext(ctx); ok {
+			token := md["authorization"]
+			if len(token) == 0 || token[0] != "valid-token" {
+				return nil, status.Error(codes.Unauthenticated, "unauthorized")
+			}
+		}
+		return handler(ctx, req)
+	}
 }
-}
-return handler(ctx, req)
-}
-}
+```
 
 ---
 
@@ -208,28 +219,35 @@ return handler(ctx, req)
 
 - Service Interface (IUserService.go)
 
-gotype IUserService interface {
-GetUser(ctx context.Context, id string) (\*entity.User, error)
+```go
+type IUserService interface {
+	GetUser(ctx context.Context, id string) (*entity.User, error)
 }
+```
 
 - Service Handler 구현체 (user\_service.go)
 
-gotype userService struct {
-repo repository.IUserRepository
+```go
+type userService struct {
+	repo repository.IUserRepository
 }
-func (s \*userService) GetUser(ctx context.Context, id string) (\*entity.User, error) {
-return s.repo.FindByID(ctx, id)
+
+func (s *userService) GetUser(ctx context.Context, id string) (*entity.User, error) {
+	return s.repo.FindByID(ctx, id)
 }
+```
 
 - gRPC Handler (grpc\_handler.go)
 
-gofunc (h \*grpcHandler) GetUser(ctx context.Context, req \*pb.GetUserRequest) (\*pb.UserResponse, error) {
-user, err := h.usecase.GetUser(ctx, req.Id)
-if err != nil {
-return nil, status.Errorf(codes.NotFound, "user not found: %v", err)
+```go
+func (h *grpcHandler) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.UserResponse, error) {
+	user, err := h.usecase.GetUser(ctx, req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.NotFound, "user not found: %v", err)
+	}
+	return &pb.UserResponse{Id: user.ID, Name: user.Name}, nil
 }
-return &pb.UserResponse{Id: user.ID, Name: user.Name}, nil
-}
+```
 
 ---
 
@@ -243,21 +261,25 @@ return &pb.UserResponse{Id: user.ID, Name: user.Name}, nil
 
 - Kafka Producer/Consumer (kafka.go)
 
-func NewProducer(brokers []string) (\*kafka.Writer, error) {
-return &kafka.Writer{
-Addr: kafka.TCP(brokers...),
-Topic: "event-log",
-Balancer: &kafka.LeastBytes{},
-}, nil
+``` go
+func NewProducer(brokers []string) (*kafka.Writer, error) {
+	return &kafka.Writer{
+		Addr:     kafka.TCP(brokers...),
+		Topic:    "event-log",
+		Balancer: &kafka.LeastBytes{},
+	}, nil
 }
+```
 
 - AWS SDK 클라이언트 (aws.go)
 - vSphere Govmomi 클라이언트 (vsphere.go)
 
-func NewGovmomiClient(ctx context.Context, url string) (\*govmomi.Client, error) {
-u, \_ := soap.ParseURL(url)
-return govmomi.NewClient(ctx, u, true)
+```go
+func NewGovmomiClient(ctx context.Context, url string) (*govmomi.Client, error) {
+	u, _ := soap.ParseURL(url)
+	return govmomi.NewClient(ctx, u, true)
 }
+```
 
 - Vault 클라이언트 (vault.go)
 
@@ -271,22 +293,26 @@ return govmomi.NewClient(ctx, u, true)
 
 - Gorm 기반 DB 연동 (gorm.go)
 
-func InitDB(dsn string) (\*gorm.DB, error) {
-return gorm.Open(mysql.Open(dsn), &gorm.Config{})
+```go
+func InitDB(dsn string) (*gorm.DB, error) {
+	return gorm.Open(mysql.Open(dsn), &gorm.Config{})
 }
+```
 
 - Redis 캐시 관리 (redis.go)
 - Scheduler 및 WorkerPool (scheduler.go, workerpool.go)
 
+```go
 func StartWorkerPool(jobs chan Job, workers int) {
-for i := 0; i < workers; i++ {
-go func() {
-for job := range jobs {
-job.Execute()
+	for i := 0; i < workers; i++ {
+		go func() {
+			for job := range jobs {
+				job.Execute()
+			}
+		}()
+	}
 }
-}()
-}
-}
+```
 
 ---
 
@@ -323,6 +349,7 @@ job.Execute()
 
 **예상 흐름**
 
+```
 [ HTTP Client ]
 ↓
 [ grpc-gateway (mux) ]
@@ -330,6 +357,7 @@ job.Execute()
 [ gRPC Server ]
 ↓
 [ UseCase → Repo ]
+```
 
 **장점**
 

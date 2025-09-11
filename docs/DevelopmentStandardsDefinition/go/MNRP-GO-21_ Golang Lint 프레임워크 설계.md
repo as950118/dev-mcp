@@ -54,12 +54,15 @@ CI 파이프라인뿐 아니라, **커밋 전 모든 개발자가 로컬에서 l
 
 ## 5. golangci-lint 설치 방법
 
-powershell# 특정 버전(예: v2.3.1)
+```sh
+# 특정 버전(예: v2.3.1)
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.3.1
+```
 
 설치 확인:
-
-bashgolangci-lint --version
+```sh
+golangci-lint --version
+```
 
 ---
 
@@ -67,9 +70,9 @@ bashgolangci-lint --version
 
 1. 코드 작성/수정
 2. 커밋 전
-
-   golangci-lint run
-
+```sh
+golangci-lint run
+```
    명령으로 전체 코드 lint 검사
 3. Lint 에러 발생 시 즉시 수정 후 재검사
 4. Lint 통과 후 커밋 및 푸시 진행
@@ -81,10 +84,13 @@ bashgolangci-lint --version
 
 ## 7. 예시: golangci-lint 실행 방법
 
-wide760# 전체 프로젝트 검사
+```sh
+# 전체 프로젝트 검사
 golangci-lint run
+
 # 특정 디렉토리만 검사
 golangci-lint run ./<돌리고자 하는 디렉토리 하위>... --config <config 파일 경로>
+```
 
 ---
 
@@ -92,50 +98,53 @@ golangci-lint run ./<돌리고자 하는 디렉토리 하위>... --config <confi
 
 - [.golangci.yml] : lint 종류, 옵션 통합 관리
 
-wide760# .golangci.yml (for golangci-lint v2.x)
+```yml
+# .golangci.yml  (for golangci-lint v2.x)
 version: "2"
+
 run:
-timeout: 5m
-tests: true
-concurrency: 0
-modules-download-mode: readonly
+  timeout: 5m
+  tests: true
+  concurrency: 0
+  modules-download-mode: readonly
+
 linters:
-# v2: disable-all 대신 default 사용 (none|fast|standard|all)
-default: none
-enable:
-- govet
-- errcheck
-- staticcheck
-- unused
-- ineffassign
-- gocritic
-- revive
-settings:
-gocritic:
-enabled-tags: [performance, style, diagnostic]
-revive:
-severity: warning
-rules:
-- name: atomic
-- name: line-length-limit
-severity: error
-arguments: [150]
-- name: unexported-return
-# v2: 제외 규칙은 exclusions.rules 로 작성
-exclusions:
-rules:
-# 테스트 파일에서 errcheck만 제외
-- path: \_test\.go
-linters: [errcheck]
-# 생성/모킹/프로토/스트링거 등 광역 제외
-- path: ".\*\_mock\\.go|.\*\\.pb\\.go|.\*\\.pb\\.gw\\.go|.\*\_string\\.go|.\*generated.\*\\.go"
-linters: [govet, errcheck, staticcheck, unused, ineffassign, gocritic, revive]
+  # v2: disable-all 대신 default 사용 (none|fast|standard|all)
+  default: none
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - unused
+    - ineffassign
+    - gocritic
+    - revive
+  settings:
+    gocritic:
+      enabled-tags: [performance, style, diagnostic]
+    revive:
+      severity: warning
+      rules:
+        - name: atomic
+        - name: line-length-limit
+          severity: error
+          arguments: [150]
+        - name: unexported-return
+
+  # v2: 제외 규칙은 exclusions.rules 로 작성
+  exclusions:
+    rules:
+      # 테스트 파일에서 errcheck만 제외
+      - path: _test\.go
+        linters: [errcheck]
+      # 생성/모킹/프로토/스트링거 등 광역 제외
+      - path: ".*_mock\\.go|.*\\.pb\\.go|.*\\.pb\\.gw\\.go|.*_string\\.go|.*generated.*\\.go"
+        linters: [govet, errcheck, staticcheck, unused, ineffassign, gocritic, revive]
+
 # v2: 포매터 분리
 formatters:
-enable:
-- gofmt
-- goimports
-- gofumpt
-- gci
+  enable:
+    - gofmt
+```
 
 - [golangci-lint 공식 문서](https://golangci-lint.run/usage/)

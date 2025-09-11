@@ -32,13 +32,14 @@ none
 ## 2.1 로깅 구조
 
 공통으로 정의된 구조는 다음과 같습니다.
-
-wide760lib/pkg/log/
-├─ log.go : 핵심 Logger 래퍼 (전역 `log.Logger`)
-├─ file\_writer.go : 로테이션 파일 Writer(Lumberjack)
-├─ formatter.go : 커스텀 Logrus Formatter
-├─ gorm\_logger.go : GORM 전용 Logrus 래퍼
-└─ cron\_logger.go : cron 모듈용 Logger
+```
+lib/pkg/log/
+ ├─ log.go            : 핵심 Logger 래퍼 (전역 `log.Logger`)
+ ├─ file_writer.go    : 로테이션 파일 Writer(Lumberjack)
+ ├─ formatter.go      : 커스텀 Logrus Formatter
+ ├─ gorm_logger.go    : GORM 전용 Logrus 래퍼
+ └─ cron_logger.go    : cron 모듈용 Logger
+```
 
 - 모든 도메인 패키지에서 `pkg/log`를 import 후 `log.Infof/Errorf …` 등 래퍼 함수를 호출해 사용합니다.
 - 서드파티 라이브러리(GORM, kafka, cron 등)는 별도의 어댑터를 통해 동일 Logger를 사용합니다.
@@ -68,7 +69,9 @@ wide760lib/pkg/log/
 
 #### 예시
 
+```
 [2025-07-08 13:54:26.067] [INFO] [pkg/redis.connect:71] [GID:1] ✅ Redis 연결 성공
+```
 
 ---
 
@@ -140,42 +143,48 @@ wide760lib/pkg/log/
 
 ## 8.1 Logger 초기화 흐름
 
-gowide760fx.New(
-// ... DI 설정 ...
-fx.Invoke(log.NewPrefixConfigLogger), // <- Logger 초기화
-// ...
+```go
+fx.New(
+    // ... DI 설정 ...
+    fx.Invoke(log.NewPrefixConfigLogger), // <- Logger 초기화
+    // ...
 ).Run()
+```
 
 각 GO 모듈의 진입점 main.go에서 uber/fx를 활용해 애플리케이션 시작 시점에 Logger가 초기화 될 수 있도록 합니다.
 
 ## 8.2 Logger 초기화 함수
 
-gowide760func NewPrefixConfigLogger(p LogParams) \*logrus.Logger {
-logrusLevel := getLoguslLevel(config.Get(LogLevel)) // [1]
-Logger = SetupLogrusLogger( // [2]
-config.Get(LogFile), // 로그 파일명(prefix)
-&CustomFormatterf{}, // 포맷터
-logrusLevel, // 로그 레벨
-)
-Infof("New Logger '%s' created (path:%s)", config.Get(LogFile), config.Get(LogDir))
-return Logger
+```go
+func NewPrefixConfigLogger(p LogParams) *logrus.Logger {
+	logrusLevel := getLoguslLevel(config.Get(LogLevel)) // [1]
+	Logger = SetupLogrusLogger( // [2]
+		config.Get(LogFile),    // 로그 파일명(prefix)
+		&CustomFormatterf{},    // 포맷터
+		logrusLevel,            // 로그 레벨
+	)
+	Infof("New Logger '%s' created (path:%s)", config.Get(LogFile), config.Get(LogDir))
+	return Logger
 }
-func SetupLogrusLogger(fileName string, formatter logrus.Formatter, level logrus.Level) \*logrus.Logger {
-logger := logrus.New()
-logger.SetFormatter(formatter)
-logger.SetOutput(io.MultiWriter(NewLumberjackLogger(fileName), os.Stdout)) // [3]
-logger.SetLevel(level)
-return logger
+
+func SetupLogrusLogger(fileName string, formatter logrus.Formatter, level logrus.Level) *logrus.Logger {
+	logger := logrus.New()
+	logger.SetFormatter(formatter)
+	logger.SetOutput(io.MultiWriter(NewLumberjackLogger(fileName), os.Stdout)) // [3]
+	logger.SetLevel(level)
+	return logger
 }
+
 func NewLumberjackLogger(fileName string) io.Writer {
-return &lumberjack.Logger{
-Filename: filepath.ToSlash(config.Get(LogDir) + "/" + fileName + ".log"),
-MaxSize: config.GetInt(LogMaxSize),
-MaxBackups: config.GetInt(LogMaxBackups),
-MaxAge: config.GetInt(LogMaxAge),
-Compress: config.GetBool(LogCompress),
+	return &lumberjack.Logger{
+		Filename:   filepath.ToSlash(config.Get(LogDir) + "/" + fileName + ".log"),
+		MaxSize:    config.GetInt(LogMaxSize),
+		MaxBackups: config.GetInt(LogMaxBackups),
+		MaxAge:     config.GetInt(LogMaxAge),
+		Compress:   config.GetBool(LogCompress),
+	}
 }
-}
+```
 
 - **[1]**: **Viper**를 통해 로그 레벨 설정 값을 가져옵니다. ([**로그 레벨 정의**](https://okestro.atlassian.net/wiki/spaces/OC3/pages/2107310394/MNRP-GO-9+Logging+Tracing#4.-%EB%A1%9C%EA%B7%B8-%EB%A0%88%EB%B2%A8-%EC%A0%95%EC%9D%98))
 - **[2]**: **Logrus Logger**를 생성합니다.

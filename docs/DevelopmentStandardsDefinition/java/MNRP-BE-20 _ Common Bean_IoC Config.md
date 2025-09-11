@@ -24,75 +24,79 @@ none
 
 ## 1-1. 논리적 구조
 
+```
 ┌─────────────────────────────────────────────────────────────┐
-│ Application Layer │
-│ ┌─────────────────┐ ┌─────────────────┐ ┌──────────────┐ │
-│ │ Controller │ │ Service │ │ Repository │ │
-│ │ Beans │ │ Beans │ │ Beans │ │
-│ └─────────────────┘ └─────────────────┘ └──────────────┘ │
+│                    Application Layer                        │
+│  ┌─────────────────┐  ┌─────────────────┐  ┌──────────────┐ │
+│  │   Controller    │  │    Service      │  │  Repository  │ │
+│  │     Beans       │  │     Beans       │  │    Beans     │ │
+│  └─────────────────┘  └─────────────────┘  └──────────────┘ │
 └─────────────────────────────────────────────────────────────┘
 ┌─────────────────────────────────────────────────────────────┐
-│ Infrastructure Layer │
-│ ┌─────────────────┐ ┌─────────────────┐ ┌──────────────┐ │
-│ │ Database │ │ Message │ │ External │ │
-│ │ Configuration │ │ Configuration │ │Configuration │ │
-│ │ Beans │ │ Beans │ │ Beans │ │
-│ └─────────────────┘ └─────────────────┘ └──────────────┘ │
+│                  Infrastructure Layer                       │
+│  ┌─────────────────┐  ┌─────────────────┐  ┌──────────────┐ │
+│  │   Database      │  │    Message      │  │   External   │ │
+│  │ Configuration   │  │ Configuration   │  │Configuration │ │
+│  │     Beans       │  │     Beans       │  │    Beans     │ │
+│  └─────────────────┘  └─────────────────┘  └──────────────┘ │
 └─────────────────────────────────────────────────────────────┘
 ┌─────────────────────────────────────────────────────────────┐
-│ Common Layer │
-│ ┌─────────────────┐ ┌─────────────────┐ ┌──────────────┐ │
-│ │ Essential │ │ Optional │ │ Util │ │
-│ │ Beans │ │ Beans │ │ Beans │ │
-│ └─────────────────┘ └─────────────────┘ └──────────────┘ │
+│                     Common Layer                            │
+│  ┌─────────────────┐  ┌─────────────────┐  ┌──────────────┐ │
+│  │   Essential     │  │   Optional      │  │     Util     │ │
+│  │     Beans       │  │     Beans       │  │    Beans     │ │
+│  └─────────────────┘  └─────────────────┘  └──────────────┘ │
 └─────────────────────────────────────────────────────────────┘
+```
 
 ## 1-2. 물리적 구조
 
-okestro-cmp-java/ # 루트 프로젝트
+```
+okestro-cmp-java/                         # 루트 프로젝트
 │
-├── 📁 infrastructure/
-│ ├── 📁 database/
-│ │ ├── 📁 database-core/
-│ │ ├── 📁 iam-mariadb-jpa-starter/
-│ │ │ └── IamMariadbJpaConfig.java # IAM DB JPA Bean
-│ │ └── 📁 maestro-mariadb-jpa-starter/
-│ │ └── MaestroMariadbJpaConfig.java # Maestro DB JPA Bean
-│ ├── 📁 external/
-│ │ └── (외부 API, 서드파티 연동)
-│ │
-│ └── 📁 messaging/
-│ └── KafkaConfig.java # Kafka Config Bean
+├── 📁 infrastructure/               
+│   ├── 📁 database/                   
+│   │   ├── 📁 database-core/            
+│   │   ├── 📁 iam-mariadb-jpa-starter/ 
+│   │   │   └── IamMariadbJpaConfig.java         # IAM DB JPA Bean  
+│   │   └── 📁 maestro-mariadb-jpa-starter/
+│   │       └── MaestroMariadbJpaConfig.java     # Maestro DB JPA Bean 
+│   ├── 📁 external/                      
+│   │   └── (외부 API, 서드파티 연동)
+│   │
+│   └── 📁 messaging/                      
+│       └── KafkaConfig.java         # Kafka Config Bean  
 │
-├── 📁 governance/
-│ ├── 📁 user/
-│ │ └── UserControlller.java # User Controller Bean
-│ │ └── UserService.java # User Service Bean
-│ │ └── UserRepository.java # User Repository Bean
-│ └── 📁 notification/
-├── 📁 inventory(cloud)/
-│ ├── 📁 aws/
-│ │ └── (AWS 리소스 관리 모듈)
-│ └── 📁 ncp/
-│ └── (NCP 리소스 관리 모듈)
-├── 📁 common/
-│ ├── 📁 common-core/
-│ │ └── Util.java # Common Util Bean
-│ │ └── Validation.java # Common Validation Bean
-│ └── 📁 common-security/
-│ │ └── 📁 secret-core/
-│ │ │ └── SecretLogService.java # Secret Logging Bean
-│ │ └── 📁 aes-secret/
-│ │ └── AesSecretUtil.java # AES 알고리즘 Bean
+├── 📁 governance/                     
+│   ├── 📁 user/
+│   │       └── UserControlller.java        # User Controller Bean  
+│   │       └── UserService.java            # User Service Bean  
+│   │       └── UserRepository.java         # User Repository Bean  
+│   └── 📁 notification/             
+├── 📁 inventory(cloud)/              
+│   ├── 📁 aws/                        
+│   │   └── (AWS 리소스 관리 모듈)
+│   └── 📁 ncp/                        
+│       └── (NCP 리소스 관리 모듈)
+├── 📁 common/                        
+│   ├── 📁 common-core/
+│   │   └── Util.java               # Common Util Bean  
+│   │   └── Validation.java         # Common Validation Bean  
+│   └── 📁 common-security/   
+│   │   └── 📁 secret-core/        
+│   │   │   └── SecretLogService.java         # Secret Logging Bean  
+│   │   └── 📁 aes-secret/   
+│   │       └── AesSecretUtil.java         # AES 알고리즘 Bean  
 │
-└── src/
-└── main/
-├── java/
-│ └── com.okestro/
-│ ├── config/
-│ └── OkestroApplication.java
-└── resources/
-└── application.yml
+└── src/                           
+    └── main/
+        ├── java/
+        │   └── com.okestro/
+        │       ├── config/        
+        │       └── OkestroApplication.java
+        └── resources/
+            └── application.yml   
+```
 
 ## 1-3. Bean 생성 흐름도
 
@@ -137,10 +141,13 @@ Bean 충돌 문제가 발생하는 것을 예방하기 위해서 아래 규칙�
 
 - **접두사 규칙** : 비즈니스 도메인을 나타내는 접두사 사용
 
+```java
 @Component("notification~")
 @Component("notification~")
+
 @Component("ncpStorage~")
 @Component("ncpStorage~")
+```
 
 **- 접미사 규칙**:
 
@@ -155,46 +162,58 @@ Bean 충돌 문제가 발생하는 것을 예방하기 위해서 아래 규칙�
 
 **- Camel Case 사용**: Bean 이름은 camelCase를 사용합니다.
 
-java@Component
+```java
+@Component
 public class notificationSenderService { }
+```
 
 **- 의미있는 이름**: Bean의 역할과 책임 및 도메인을 명확히 나타내는 이름을 사용합니다.
 
-java// 좋은 예
+```java
+// 좋은 예
 @Component("notificationSenderService")
 @Component("ncpStorageService")
+
 // 나쁜 예
 @Component("service1")
 @Component("util")
+```
 
 ## 3-3. 패키지(Component Scan)
 
 ### 1). 패키지 구조 원칙
 
+```
 com.company.project
-├── controller/ # 웹 컨트롤러
-├── service/ # 비즈니스 로직
-├── repo/ # 데이터 접근 계층
-└── domain/ # 도메인 모델
-│ ├── vo /
-│ └── dto /
+├── controller/      # 웹 컨트롤러
+├── service/         # 비즈니스 로직
+├── repo/            # 데이터 접근 계층
+└── domain/          # 도메인 모델
+│  ├── vo /
+│  └── dto /                        
+```
 
 ### 2). Component Scan 설정
 
 - **Base Package 명시**: 명확한 스캔 범위 지정
 
-  java@SpringBootApplication
+  ```java
+  @SpringBootApplication
   @ComponentScan(basePackages = "com.okestro")
   public class OkestroApplication { }
+  ```
+
 - **제외 패턴 설정**: 불필요한 스캔 방지
 
-  java@ComponentScan(
-  basePackages = "com.okestro",
-  excludeFilters = @ComponentScan.Filter(
-  type = FilterType.REGEX,
-  pattern = "com.okestro.poc.test.\*"
+  ```java
+  @ComponentScan(
+    basePackages = "com.okestro",
+    excludeFilters = @ComponentScan.Filter(
+        type = FilterType.REGEX,
+        pattern = "com.okestro.poc.test.*"
+    )
   )
-  )
+  ```
 
 ## 3-4. 의존성 관리
 
@@ -202,21 +221,27 @@ com.company.project
 
 1. **Constructor Injection (권장)**
 
-   java@Service
-   public class UserService {
-   private final UserRepository userRepository;
-   public UserService(UserRepository userRepository) {
-   this.userRepository = userRepository;
-   }
-   }
+  ```java
+  @Service
+  public class UserService {
+      private final UserRepository userRepository;
+      
+      public UserService(UserRepository userRepository) {
+          this.userRepository = userRepository;
+      }
+  }
+  ```
+
 2. **Field Injection (지양)**
 
-   java// 사용 지양
-   @Service
-   public class UserService {
-   @Autowired
-   private UserRepository userRepository;
-   }
+  ```java
+  // 사용 지양
+  @Service
+  public class UserService {
+      @Autowired
+      private UserRepository userRepository;
+  }
+  ```
 
 ### 2). 의존성 검증
 
@@ -233,42 +258,51 @@ com.company.project
 - **Request**: 웹 요청별 인스턴스 (웹 애플리케이션)
 - **Session**: 세션별 인스턴스 (웹 애플리케이션)
 
-java@Component
+```java
+@Component
 @Scope("prototype")
 public class StatefulService {
-// 상태를 가지는 서비스
+    // 상태를 가지는 서비스
 }
+```
 
 ## 3-6. Bean 설정
 
 ### 1) Java Configuration
 
-java@Configuration
+```java
+@Configuration
 public class AppConfig {
-@Bean
-@Primary
-public DataSource primaryDataSource() {
-return new HikariDataSource();
+    
+    @Bean
+    @Primary
+    public DataSource primaryDataSource() {
+        return new HikariDataSource();
+    }
+    
+    @Bean
+    @Qualifier("secondary")
+    public DataSource secondaryDataSource() {
+        return new HikariDataSource();
+    }
 }
-@Bean
-@Qualifier("secondary")
-public DataSource secondaryDataSource() {
-return new HikariDataSource();
-}
-}
+```
 
 ### 2) Profile 기반 설정
 
-java@Configuration
+```java
+@Configuration
 @Profile("production")
 public class ProductionConfig {
-// 운영 환경 설정
+    // 운영 환경 설정
 }
+
 @Configuration
 @Profile("development")
 public class DevelopmentConfig {
-// 개발 환경 설정
+    // 개발 환경 설정
 }
+```
 
 ### 3) Bean 검증
 

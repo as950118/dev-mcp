@@ -132,31 +132,34 @@ none
 
 # 7. 공통코드 테이블 DDL (Maria DB 기준)
 
+```sql
 -- 코드 그룹 테이블
-CREATE TABLE common\_code\_group (
-group\_id VARCHAR(50) NOT NULL PRIMARY KEY,
-group\_name VARCHAR(100) NOT NULL,
-description TEXT,
-use\_yn CHAR(1) DEFAULT 'Y',
-created\_at DATETIME DEFAULT CURRENT\_TIMESTAMP,
-updated\_at DATETIME DEFAULT CURRENT\_TIMESTAMP ON UPDATE CURRENT\_TIMESTAMP
+CREATE TABLE common_code_group (
+  group_id     VARCHAR(50)  NOT NULL PRIMARY KEY,
+  group_name   VARCHAR(100) NOT NULL,
+  description  TEXT,
+  use_yn       CHAR(1)      DEFAULT 'Y',
+  created_at   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+
 -- 코드 항목 테이블
-CREATE TABLE common\_code (
-code\_id BIGINT NOT NULL AUTO\_INCREMENT PRIMARY KEY,
-group\_id VARCHAR(50) NOT NULL,
-code\_value VARCHAR(50) NOT NULL,
-locale\_code VARCHAR(50) NOT NULL, /\* 국제화 로케일 코드 \*/
-code\_label VARCHAR(100) NOT NULL,
-sort\_order INT DEFAULT 0,
-use\_yn CHAR(1) DEFAULT 'Y',
-description TEXT,
-service\_code VARCHAR(50),
-created\_at DATETIME DEFAULT CURRENT\_TIMESTAMP,
-updated\_at DATETIME DEFAULT CURRENT\_TIMESTAMP ON UPDATE CURRENT\_TIMESTAMP,
-CONSTRAINT fk\_common\_code\_group FOREIGN KEY (group\_id)
-REFERENCES common\_code\_group(group\_id)
+CREATE TABLE common_code (
+  code_id      BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  group_id     VARCHAR(50)  NOT NULL,
+  code_value   VARCHAR(50)  NOT NULL,
+  locale_code  VARCHAR(50)  NOT NULL, /* 국제화 로케일 코드 */
+  code_label   VARCHAR(100) NOT NULL,
+  sort_order   INT          DEFAULT 0,
+  use_yn       CHAR(1)      DEFAULT 'Y',
+  description  TEXT,
+  service_code    VARCHAR(50),
+  created_at   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_common_code_group FOREIGN KEY (group_id)
+    REFERENCES common_code_group(group_id)
 );
+```
 
 # 8. 국제화 및 보안 고려사항
 

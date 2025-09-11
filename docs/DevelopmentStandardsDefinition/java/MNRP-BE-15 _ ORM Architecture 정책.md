@@ -42,24 +42,28 @@ ORM 기술의 특성과 설계 패턴을 이해하여 개발 표준을 수립하
 
 1. 간단한 처리 경로
 
-wide760상위 레이어 요청
-↓
+```
+상위 레이어 요청
+    ↓
 Repository Interface (Data Contract)
-↓
+    ↓
 Spring Data JPA
-↓
+    ↓
 Entity Manager
-↓
+    ↓
 JPA Entity ←→ Auditing
-↓
+    ↓
 Hibernate Core ←→ Auditing
-↓
+    ↓
 Database
+```
 
 **실제 동작:**
 
-wide760// 사용자가 호출
+```java
+// 사용자가 호출
 userRepository.save(userEntity);
+
 // 내부 흐름
 1. Repository Interface → Spring Data JPA 자동 구현체 호출
 2. Spring Data JPA → Entity Manager.persist() 호출
@@ -67,38 +71,44 @@ userRepository.save(userEntity);
 4. Auditing → JPA Entity의 @CreatedDate, @CreatedBy 자동 설정
 5. 트랜잭션 커밋 시점에 Hibernate Core가 SQL 생성/실행
 6. Auditing → Hibernate Core를 통해 감사 정보 DB 저장
+```
 
 2. 복잡한 로직 처리(custom)
 
-wide760상위 레이어 요청
-↓
+```
+상위 레이어 요청
+    ↓
 Repository Interface (Data Contract)
-↓
+    ↓
 Custom Repository Impl
-↓ (필요에 따라 조합 사용)
+    ↓ (필요에 따라 조합 사용)
 ┌─ Type Convert ─┐
 ├─ QueryDSL ─────┤
 └─ Data Mapper ──┘
-↓
+    ↓
 Entity Manager
-↓
+    ↓
 JPA Entity ←→ Auditing
-↓
+    ↓
 Hibernate Core ←→ Auditing
-↓
+    ↓
 Database
+```
 
 **실제 동작:**
 
-wide760// 사용자가 호출
+```java
+// 사용자가 호출
 userRepository.findUsersWithComplexCondition(searchDto);
+
 // 내부 흐름
 1. Repository Interface → Custom Repository Impl 메서드 호출
 2. Custom Repository Impl에서 필요한 유틸리티 조합:
-- Type Convert: DTO → Entity 변환
-- QueryDSL: 동적 쿼리 생성
-- Data Mapper: 복잡한 매핑 처리
+   - Type Convert: DTO → Entity 변환
+   - QueryDSL: 동적 쿼리 생성
+   - Data Mapper: 복잡한 매핑 처리
 3. Entity Manager → 쿼리 실행 및 결과 관리
 4. JPA Entity → 결과 객체 생성, Auditing 정보 포함
 5. Hibernate Core → 실제 SQL 실행 및 최적화
 6. 결과를 다시 역순으로 전달
+```

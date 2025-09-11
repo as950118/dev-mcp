@@ -41,143 +41,188 @@ none
 
 ### 웹 프레임워크
 
+```java
 // Spring MVC
 implementation("org.springframework.boot:spring-boot-starter-web")
 implementation("org.springframework.boot:spring-boot-starter-actuator")
 implementation("org.springframework.boot:spring-boot-starter-validation")
 implementation("org.springframework.boot:spring-boot-starter-aop")
 
+```
+
 ### 데이터베이스
 
+```java
 // Spring Data JPA
 implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 implementation("org.springframework.boot:spring-boot-starter-data-redis")
 implementation("org.springframework.boot:spring-boot-starter-data-elasticsearch")
+
 // MariaDB + HikariCP
 runtimeOnly("org.mariadb.jdbc:mariadb-java-client:3.4.1")
+
 // QueryDSL
 implementation("com.querydsl:querydsl-jpa:5.1.0:jakarta")
 annotationProcessor("com.querydsl:querydsl-apt:5.1.0:jakarta")
 annotationProcessor("jakarta.persistence:jakarta.persistence-api")
 annotationProcessor("jakarta.annotation:jakarta.annotation-api")
+
 // 테스트용 H2
 testRuntimeOnly("com.h2database:h2:2.2.224")
+```
 
 ### 보안
 
+```java
 // Spring Security (기본)
 implementation("org.springframework.boot:spring-boot-starter-security")
+```
 
 ### 메시징
 
+```java
 // Kafka
 implementation("org.springframework.kafka:spring-kafka")
 testImplementation("org.springframework.kafka:spring-kafka-test")
+
 // RabbitMQ
 implementation("org.springframework.boot:spring-boot-starter-amqp")
+```
 
 ### 클라우드
 
+```java
 // Spring Cloud
 implementation("org.springframework.cloud:spring-cloud-starter-gateway")
 implementation("org.springframework.cloud:spring-cloud-starter-openfeign")
+```
 
 ### 검색 엔진
 
+```java
 // OpenSearch
 implementation("org.opensearch.client:opensearch-java:2.18.0")
 implementation("org.opensearch.client:opensearch-rest-client:2.18.0")
 implementation("org.opensearch:opensearch-core:2.18.0")
+
 // HTTP Client
 implementation("org.apache.httpcomponents.client5:httpclient5:5.4.0")
 implementation("org.apache.httpcomponents.core5:httpcore5:5.3.0")
 implementation("org.apache.httpcomponents.core5:httpcore5-h2:5.3.0")
+
 // Elasticsearch
 implementation("org.elasticsearch.client:elasticsearch-rest-high-level-client:7.17.15")
+```
 
 ### 캐시
 
+```java
 // Caffeine
 implementation("org.springframework.boot:spring-boot-starter-cache")
 implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
+```
 
 ### API 문서화
 
+```java
 // SpringDoc OpenAPI
 implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0")
+```
 
 ### 유틸리티
 
+```java
 // Apache Commons
 implementation("org.apache.commons:commons-compress:1.27.1")
 implementation("commons-io:commons-io:2.17.0")
 implementation("org.apache.commons:commons-lang3:3.17.0")
 implementation("org.apache.commons:commons-math3:3.6.1")
 implementation("org.apache.commons:commons-collections4:4.5.0-M2")
+
 // JSON 처리
 implementation("com.google.code.gson:gson:2.13.1")
+
 // 파일 처리
 implementation("org.apache.poi:poi:5.3.0")
 implementation("org.apache.poi:poi-ooxml:5.3.0")
+
 // 기타
 implementation("com.github.f4b6a3:tsid-creator:5.2.6")
 implementation("com.googlecode.libphonenumber:libphonenumber:8.13.27")
-implementation("io.netty:netty-resolver-dns-native-macos:4.1.114.Final:osx-aarch\_64") // ⬆️ 4.1.107 → 4.1.114
+implementation("io.netty:netty-resolver-dns-native-macos:4.1.114.Final:osx-aarch_64")  // ⬆️ 4.1.107 → 4.1.114
+```
 
 ### 모니터링
 
+```java
 // P6Spy
 implementation("com.github.gavlyukovskiy:p6spy-spring-boot-starter:1.9.0")
+
 // Batch
 implementation("org.springframework.boot:spring-boot-starter-batch")
 testImplementation("org.springframework.batch:spring-batch-test")
+```
 
 ### 개발 도구
 
+```java
 // Lombok
 compileOnly("org.projectlombok:lombok:1.18.36")
 annotationProcessor("org.projectlombok:lombok:1.18.36")
+
 // DevTools
 developmentOnly("org.springframework.boot:spring-boot-devtools")
 annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
+```
+
 ### 테스트
 
+```java
 // Spring Boot Test (junit, mockito 포함)
 testImplementation("org.springframework.boot:spring-boot-starter-test")
+
 // Testcontainers
 testImplementation("org.testcontainers:junit-jupiter")
 testImplementation("org.testcontainers:mariadb")
 testImplementation("org.testcontainers:kafka")
 testImplementation("org.testcontainers:elasticsearch")
+```
 
 ### 빌드 플러그인
 
+```java
 plugins {
-java
-id("org.springframework.boot") version "3.5.4"
-id("io.spring.dependency-management") version "1.1.7"
-id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
-id("jacoco") version "0.8.12"
+    java
+    id("org.springframework.boot") version "3.5.4"
+    id("io.spring.dependency-management") version "1.1.7"
+    id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
+    id("jacoco") version "0.8.12"
 }
+```
 
 ### BOM 관리 (최신 호환 버전)
 
+```java
 dependencyManagement {
-imports {
-mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.4")
-mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.0.0")
-mavenBom("org.testcontainers:testcontainers-bom:1.21.3")
+    imports {
+        mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.4")
+        mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.0.0")
+        mavenBom("org.testcontainers:testcontainers-bom:1.21.3")
+    }
 }
-}
+
+```
 
 ### Java 설정
 
+```java
 java {
-toolchain {
-languageVersion = JavaLanguageVersion.of(21)
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
-}
+```
 
 ---
 
