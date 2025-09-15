@@ -336,6 +336,42 @@ python main.py
 
 Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니다:
 
+#### 🚀 Quick Start (테스트 완료된 설정)
+
+**가장 빠르고 확실한 연동 방법:**
+
+1. **Cursor 설정 파일 열기**: `~/.cursor/mcp.json`
+2. **다음 설정 복사/붙여넣기**:
+
+```json
+{
+  "mcpServers": {
+    "satc-mcp-server": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging",
+        "satc-mcp-server"
+      ],
+      "env": {
+        "PATH": "/Users/YOUR_USER/.local/bin:/usr/local/bin:/usr/bin:/bin",
+        "MCP_TRANSPORT": "stdio",
+        "BITBUCKET_USERNAME": "YOUR_USERNAME",
+        "BITBUCKET_APP_PASSWORD": "YOUR_APP_PASSWORD",
+        "BITBUCKET_WORKSPACE": "okestrolab"
+      },
+      "name": "SATC MCP Server"
+    }
+  }
+}
+```
+
+3. **YOUR_USERNAME과 YOUR_APP_PASSWORD 교체**
+4. **YOUR_USER를 실제 사용자명으로 교체**
+5. **Cursor 재시작**
+
+✅ **연결 확인**: `@satc-mcp-server 안녕하세요!`
+
 #### 🌐 방법 1: Bitbucket 저장소 직접 연동 (가장 쉬운 방법)
 
 **🔒 현재 Private 저장소인 경우 (인증 필요):**
@@ -360,7 +396,7 @@ Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니�
 }
 ```
 
-**방법 B: 직접 입력 (간단하지만 덜 안전)**
+**방법 B: 직접 입력 (권장 설정)**
 ```json
 {
     "mcpServers": {
@@ -368,48 +404,67 @@ Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니�
             "command": "uvx",
             "args": [
                 "--from", 
-                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git", 
-                "satc-mcp-server"
-            ],
-            "name": "SATC MCP Server"
-        }
-    }
-}
-```
-
-**방법 C: SSH 키 사용**
-```json
-{
-    "mcpServers": {
-        "satc-mcp-server": {
-            "command": "uvx", 
-            "args": [
-                "--from",
-                "git+ssh://git@bitbucket.org/okestrolab/satc-mcp-server.git",
-                "satc-mcp-server"
-            ],
-            "name": "SATC MCP Server"
-        }
-    }
-}
-```
-
-**환경변수가 필요한 경우 (Figma, Bitbucket API 등):**
-```json
-{
-    "mcpServers": {
-        "satc-mcp-server": {
-            "command": "uvx",
-            "args": [
-                "--from", 
-                "git+https://bitbucket.org/okestrolab/satc-mcp-server.git", 
+                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging", 
                 "satc-mcp-server"
             ],
             "env": {
-                "FIGMA_API_TOKEN": "your_token_here",
+                "PATH": "/Users/YOUR_USER/.local/bin:/usr/local/bin:/usr/bin:/bin",
+                "MCP_TRANSPORT": "stdio",
+                "BITBUCKET_USERNAME": "YOUR_USERNAME",
+                "BITBUCKET_APP_PASSWORD": "YOUR_APP_PASSWORD",
+                "BITBUCKET_WORKSPACE": "okestrolab"
+            },
+            "name": "SATC MCP Server"
+        }
+    }
+}
+```
+
+**방법 D: SSH 키 사용 (기본 설정)**
+```json
+{
+    "mcpServers": {
+        "satc-mcp-server": {
+            "command": "uvx",
+            "args": [
+                "--from", 
+                "git+ssh://git@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging", 
+                "satc-mcp-server"
+            ],
+            "env": {
+                "PATH": "/Users/YOUR_USER/.local/bin:/usr/local/bin:/usr/bin:/bin",
+                "MCP_TRANSPORT": "stdio",
                 "BITBUCKET_USERNAME": "your_username",
                 "BITBUCKET_APP_PASSWORD": "your_password",
-                "BITBUCKET_WORKSPACE": "your_workspace"
+                "BITBUCKET_WORKSPACE": "okestrolab"
+            },
+            "name": "SATC MCP Server"
+        }
+    }
+}
+```
+
+**선택적 환경변수 (추가 기능 사용 시):**
+```json
+{
+    "mcpServers": {
+        "satc-mcp-server": {
+            "command": "uvx",
+            "args": [
+                "--from", 
+                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging", 
+                "satc-mcp-server"
+            ],
+            "env": {
+                "PATH": "/Users/YOUR_USER/.local/bin:/usr/local/bin:/usr/bin:/bin",
+                "MCP_TRANSPORT": "stdio",
+                "BITBUCKET_USERNAME": "your_username",
+                "BITBUCKET_APP_PASSWORD": "your_password",
+                "BITBUCKET_WORKSPACE": "okestrolab",
+                "FIGMA_API_TOKEN": "your_figma_token",
+                "FIGMA_FILE_KEY": "your_figma_file_key",
+                "SSH_HOST": "your_ssh_host",
+                "SSH_USER": "your_ssh_user"
             },
             "name": "SATC MCP Server"
         }
@@ -459,7 +514,7 @@ source ~/.env
 # 직접 실행 테스트
 uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server
 
-# 특정 브랜치/태그 지정
+# 최신 안정 브랜치 사용 (권장)
 uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging satc-mcp-server
 ```
 
@@ -606,6 +661,47 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 pip install uv
 ```
 
+**🔴 "Transport 모드 불일치" 오류:**
+```bash
+# 증상: MCP 서버가 HTTP 모드로 실행되어 Cursor 연결 실패
+# 해결책: 환경변수에 MCP_TRANSPORT=stdio 추가
+
+# Cursor mcp.json 설정에서 다음 환경변수 확인:
+{
+    "env": {
+        "MCP_TRANSPORT": "stdio",  # 필수!
+        "BITBUCKET_USERNAME": "your_username",
+        "BITBUCKET_APP_PASSWORD": "your_password"
+    }
+}
+```
+
+**🔴 "브랜치 참조 오류" 문제:**
+```bash
+# 증상: main 브랜치로 설정된 참조로 인한 연동 실패
+# 해결책: feature/packaging 브랜치 사용
+
+# 올바른 URL 형식:
+git+https://USER:PASS@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging
+
+# 잘못된 URL (사용하지 마세요):
+git+https://USER:PASS@bitbucket.org/okestrolab/satc-mcp-server.git@main
+```
+
+**🔴 "MCP 서버 초기화 실패" 오류:**
+```bash
+# 디버깅 명령어로 직접 테스트
+export MCP_TRANSPORT=stdio
+export BITBUCKET_USERNAME=your_username  
+export BITBUCKET_APP_PASSWORD=your_password
+export BITBUCKET_WORKSPACE=okestrolab
+
+# 테스트 실행
+echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test-client", "version": "1.0.0"}}}' | uvx --from git+https://${BITBUCKET_USERNAME}:${BITBUCKET_APP_PASSWORD}@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging satc-mcp-server
+
+# 성공 시 JSON 응답 출력됨
+```
+
 ### 로컬 서버 연동 문제
 
 **🔴 연결 실패 시:**
@@ -621,6 +717,9 @@ sudo pfctl -sr | grep 5555
 ```
 
 **⚠️ 자주 발생하는 문제:**
+- **Transport 모드 불일치**: MCP 서버가 HTTP 모드로 실행되어 Cursor와 연결 실패
+- **브랜치 참조 오류**: main 브랜치 대신 feature/packaging 브랜치 사용 필요
+- **환경변수 누락**: MCP_TRANSPORT=stdio 및 Bitbucket 인증 정보 필요
 - **포트 충돌**: 다른 프로세스가 5555 포트 사용 중
 - **환경변수 미설정**: `.env` 파일의 API 토큰 누락
 - **권한 문제**: SSH 키 설정 필요 (Kubernetes 기능 사용 시)
