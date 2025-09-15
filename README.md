@@ -460,7 +460,7 @@ source ~/.env
 uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server
 
 # 특정 브랜치/태그 지정
-uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git@main satc-mcp-server
+uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging satc-mcp-server
 ```
 
 **🎉 장점:**
