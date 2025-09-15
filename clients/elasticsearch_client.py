@@ -18,7 +18,7 @@ class ElasticSearchClient:
     def __init__(self):
         """Initialize Elasticsearch client for full documents"""
         # Construct Elasticsearch URL
-        ES_HOST = ELASTICSEARCH_CONFIG.get("host", "localhost")
+        ES_HOST = ELASTICSEARCH_CONFIG.get("host", "15.164.158.85")
         ES_PORT = ELASTICSEARCH_CONFIG.get("port", "9200")
         es_url = f"http://{ES_HOST}:{ES_PORT}"
         

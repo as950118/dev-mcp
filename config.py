@@ -98,6 +98,6 @@ LANGUAGE_REPOSITORIES = {
 }
 
 ELASTICSEARCH_CONFIG = {
-    "host": os.getenv("ES_HOST", "localhost"),
+    "host": os.getenv("ES_HOST", "15.164.158.85"),
     "port": int(os.getenv("ES_PORT", "9200"))
 }
