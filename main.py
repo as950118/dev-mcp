@@ -50,11 +50,16 @@ setup_resources(mcp)
 logger.info("MCP 서버 초기화 완료!")
 
 
-if __name__ == "__main__":
+def main():
+    """메인 엔트리포인트 함수"""
     logger.info("MCP 서버 시작...")
     mcp.run(
         transport="streamable-http",
         host=MCP_SERVER_CONFIG["host"],
         port=MCP_SERVER_CONFIG["port"],
     )
+
+
+if __name__ == "__main__":
+    main()
 

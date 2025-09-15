@@ -97,6 +97,101 @@ AI 기반 문서 검색과 클러스터 관리 기능까지 제공합니다.
 
 ## 📦 실행 방법
 
+### 🚀 자동 설치 및 실행 (가장 쉬운 방법)
+
+**원클릭 설치 스크립트**를 사용하면 Python 버전 확인부터 uv 설치, 패키지 빌드, 서버 실행까지 모든 과정이 자동화됩니다.
+
+#### Linux/macOS:
+```bash
+# 저장소 클론
+git clone https://bitbucket.org/okestrolab/satc-mcp-server
+cd satc-mcp-server
+
+# 자동 설치 및 실행
+./install_and_run.sh
+```
+
+#### Windows:
+```cmd
+:: 저장소 클론
+git clone https://bitbucket.org/okestrolab/satc-mcp-server
+cd satc-mcp-server
+
+:: 자동 설치 및 실행
+install_and_run.bat
+```
+
+**자동 설치 스크립트가 수행하는 작업:**
+- ✅ Python 3.11+ 버전 확인
+- ✅ uv 자동 설치 (없는 경우)
+- ✅ .env 템플릿 파일 생성
+- ✅ 패키지 빌드 (uv build)
+- ✅ 서버 실행 옵션 제공
+
+### uvx로 실행 (권장)
+
+#### uv 설치 (사전 요구사항)
+
+먼저 **uv**를 설치해야 합니다:
+
+**macOS/Linux:**
+```bash
+# Homebrew 사용 (권장)
+brew install uv
+
+# 또는 curl을 사용한 설치
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# 설치 확인
+uv --version
+```
+
+**Windows:**
+```powershell
+# PowerShell에서 실행
+irm https://astral.sh/uv/install.ps1 | iex
+
+# 또는 Scoop 사용
+scoop install uv
+
+# 또는 pip 사용
+pip install uv
+
+# 설치 확인
+uv --version
+```
+
+**Python pip로 설치 (모든 OS):**
+```bash
+pip install uv
+```
+
+#### uvx 실행
+
+**uvx**를 사용하면 가상환경 설정 없이 바로 실행할 수 있습니다.
+
+```bash
+# 로컬 소스에서 실행
+uvx --from . satc-mcp-server
+
+# 빌드된 wheel 파일에서 실행  
+uvx --from dist/satc_mcp_server-0.1.0-py3-none-any.whl satc-mcp-server
+
+# PyPI 배포 후에는 (향후)
+uvx satc-mcp-server
+```
+
+**패키지 빌드:**
+```bash
+# 배포용 패키지 빌드
+uv build
+
+# 빌드 결과 확인
+ls -la dist/
+# ├── satc_mcp_server-0.1.0-py3-none-any.whl (바이너리 배포판)
+# └── satc_mcp_server-0.1.0.tar.gz (소스 배포판)
+```
+
 ### 직접 실행
 
 Python 3.11 이상
@@ -166,7 +261,15 @@ docker rm satc-mcp-server
 
 ### 필수 환경변수
 
-`.env` 파일을 생성하고 다음 변수들을 설정하세요:
+`.env.example` 파일을 복사하여 `.env` 파일을 생성하고 필요한 변수들을 설정하세요:
+
+```bash
+# 템플릿 파일 복사
+cp .env.example .env
+
+# 설정 파일 편집
+nano .env  # 또는 code .env
+```
 
 ```env
 # MCP 서버 설정
@@ -231,29 +334,360 @@ python main.py
 
 ### 1. Cursor에서 MCP 서버 연결
 
-Cursor 설정 파일에 MCP 서버를 추가:
+Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니다:
 
+#### 🌐 방법 1: Bitbucket 저장소 직접 연동 (가장 쉬운 방법)
+
+**🔒 현재 Private 저장소인 경우 (인증 필요):**
+
+**방법 A: 환경변수 사용 (가장 안전한 방법)**
 ```json
 {
     "mcpServers": {
         "satc-mcp-server": {
-            "url": "http://127.0.0.1:5555/mcp"
+            "command": "bash",
+            "args": [
+                "-c", 
+                "uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server"
+            ],
+            "env": {
+                "BB_USER": "your_username",
+                "BB_PASS": "your_app_password"
+            },
+            "name": "SATC MCP Server"
         }
     }
 }
 ```
 
+**방법 B: 직접 입력 (간단하지만 덜 안전)**
+```json
+{
+    "mcpServers": {
+        "satc-mcp-server": {
+            "command": "uvx",
+            "args": [
+                "--from", 
+                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git", 
+                "satc-mcp-server"
+            ],
+            "name": "SATC MCP Server"
+        }
+    }
+}
+```
+
+**방법 C: SSH 키 사용**
+```json
+{
+    "mcpServers": {
+        "satc-mcp-server": {
+            "command": "uvx", 
+            "args": [
+                "--from",
+                "git+ssh://git@bitbucket.org/okestrolab/satc-mcp-server.git",
+                "satc-mcp-server"
+            ],
+            "name": "SATC MCP Server"
+        }
+    }
+}
+```
+
+**환경변수가 필요한 경우 (Figma, Bitbucket API 등):**
+```json
+{
+    "mcpServers": {
+        "satc-mcp-server": {
+            "command": "uvx",
+            "args": [
+                "--from", 
+                "git+https://bitbucket.org/okestrolab/satc-mcp-server.git", 
+                "satc-mcp-server"
+            ],
+            "env": {
+                "FIGMA_API_TOKEN": "your_token_here",
+                "BITBUCKET_USERNAME": "your_username",
+                "BITBUCKET_APP_PASSWORD": "your_password",
+                "BITBUCKET_WORKSPACE": "your_workspace"
+            },
+            "name": "SATC MCP Server"
+        }
+    }
+}
+```
+
+#### 🔐 Bitbucket 인증 설정 방법
+
+**Step 1: Bitbucket App Password 생성**
+
+1. **Bitbucket 로그인** → **Personal settings** 클릭
+2. **App passwords** 메뉴 선택
+3. **"Create app password"** 클릭
+4. **Label**: `SATC-MCP-Server` 입력
+5. **권한 선택**:
+   - ✅ **Repositories**: Read
+   - ✅ **Source code**: Read (또는 repository:read)
+6. **Create** 클릭하여 패스워드 생성
+7. **생성된 패스워드 복사** (다시 볼 수 없으니 안전한 곳에 저장)
+
+**Step 2: 환경변수 설정 (권장)**
+
+터미널에서 환경변수를 안전하게 설정:
+
+```bash
+# 방법 1: 직접 설정
+export BB_USER=your_username
+export BB_PASS=your_app_password
+
+# 방법 2: 안전한 입력 (비밀번호가 화면에 표시되지 않음)
+export BB_USER=your_username
+read -s BB_PASS
+# 프롬프트에서 App Password 입력
+
+# 방법 3: .env 파일 사용 (선택사항)
+echo "BB_USER=your_username" >> ~/.env
+echo "BB_PASS=your_app_password" >> ~/.env
+source ~/.env
+```
+
+**Step 3: uvx 실행 테스트**
+
+환경변수가 설정되었는지 확인:
+
+```bash
+# 직접 실행 테스트
+uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server
+
+# 특정 브랜치/태그 지정
+uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git@main satc-mcp-server
+```
+
+**🎉 장점:**
+- ✅ 로컬 클론이나 빌드 불필요
+- ✅ 항상 최신 버전 자동 사용
+- ✅ uvx가 의존성 자동 관리
+- ✅ 설정 후 바로 사용 가능
+- ✅ CI/CD 파이프라인에서 활용 가능
+
+
+**⚠️ 보안 주의사항:**
+- **App Password는 절대 공유하지 마세요**
+- **정기적으로 패스워드를 갱신하세요**
+- **불필요한 권한은 부여하지 마세요**
+- **`.bash_history`에 명령어가 남지 않도록 주의하세요**
+- **프로덕션 환경에서는 환경변수나 SSH 키 사용 권장**
+
+**💡 추가 보안 팁:**
+```bash
+# 히스토리에서 민감한 명령어 제외
+export HISTIGNORE="*BB_PASS*:*APP_PASSWORD*"
+
+# 세션 종료 시 환경변수 자동 삭제
+trap 'unset BB_USER BB_PASS' EXIT
+
+# 임시로만 사용하고 즉시 삭제
+uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server && unset BB_USER BB_PASS
+```
+
+#### 💾 방법 2: 로컬 서버 연동 (고급 사용자/개발자용)
+
+**Step 1: MCP 서버 실행**
+먼저 SATC MCP 서버를 로컬에서 실행합니다:
+
+```bash
+# 🌐 Bitbucket에서 직접 실행
+uvx --from git+https://bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server
+
+# 💾 또는 로컬 클론 후 실행
+uvx --from . satc-mcp-server
+
+# 🐍 또는 직접 실행
+python main.py
+```
+
+서버가 정상 실행되면 다음과 같은 메시지가 표시됩니다:
+```
+🖥️  Server name:     Standard for AI Tools Commando(SATC) MCP SERVER
+📦 Transport:       Streamable-HTTP
+🔗 Server URL:      http://0.0.0.0:5555/mcp
+```
+
+**Step 2: Cursor 설정 파일 수정**
+
+**macOS/Linux:**
+```bash
+# Cursor 설정 디렉토리로 이동
+cd ~/.cursor
+
+# settings.json 파일 편집
+code settings.json
+```
+
+**Windows:**
+```bash
+# Cursor 설정 디렉토리로 이동  
+cd %APPDATA%\Cursor
+
+# settings.json 편집
+notepad settings.json
+```
+
+**Step 3: MCP 서버 설정 추가**
+
+`settings.json` 파일에 다음 설정을 추가합니다:
+
+```json
+{
+    "mcpServers": {
+        "satc-mcp-server": {
+            "url": "http://127.0.0.1:5555/mcp",
+            "name": "SATC MCP Server",
+            "description": "Standard for AI Tools Commando - TypeScript/Java/Go 개발 자동화"
+        }
+    }
+}
+```
+
+## 🚀 연결 확인 및 테스트 (두 방법 공통)
+
+#### Step 1: Cursor 재시작
+설정을 저장한 후 **Cursor를 완전히 재시작**합니다.
+
+#### Step 2: 연결 상태 확인
+- Cursor 하단 상태바에서 MCP 서버 연결 상태 확인
+- 정상 연결 시 "MCP" 표시가 나타납니다
+
+#### Step 3: 연결 테스트
+채팅창에서 다음과 같이 테스트해보세요:
+
+```
+@satc-mcp-server 안녕하세요! 연결 테스트입니다.
+```
+
+**🎯 권장 설정 방법:**
+- **일반 사용자**: 🌐 **방법 1 (Bitbucket 직접 연동)** 권장
+- **개발자/고급 사용자**: 💾 **방법 2 (로컬 서버)** 권장
+
+## 🔧 연결 문제 해결
+
+### Bitbucket 연동 문제
+
+**🔴 "Authentication failed" 오류:**
+```bash
+# 해결책 1: App Password 재생성
+# 1. Bitbucket에서 기존 App Password 삭제
+# 2. 새로운 App Password 생성 (권한: Repositories Read, Source code Read)
+# 3. Cursor 설정에서 URL 업데이트
+
+# 해결책 2: SSH 키 사용
+# 1. SSH 키 생성 (없는 경우)
+ssh-keygen -t ed25519 -C "your_email@example.com"
+
+# 2. Bitbucket에 SSH 키 등록
+# Bitbucket → Personal settings → SSH keys → Add key
+
+# 3. Cursor 설정에서 SSH URL 사용
+# git+ssh://git@bitbucket.org/okestrolab/satc-mcp-server.git
+```
+
+**🔴 "Repository not found" 오류:**
+- **원인**: 잘못된 저장소 URL 또는 권한 부족
+- **해결**: 저장소 URL 확인 및 접근 권한 확인
+
+**🔴 "uv not found" 오류:**
+```bash
+# uv 설치 확인
+uv --version
+
+# 설치되지 않은 경우
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# 또는
+pip install uv
+```
+
+### 로컬 서버 연동 문제
+
+**🔴 연결 실패 시:**
+```bash
+# 1. 서버 상태 확인
+curl http://127.0.0.1:5555/mcp/health
+
+# 2. 포트 충돌 확인
+lsof -i :5555
+
+# 3. 방화벽 설정 확인 (macOS)
+sudo pfctl -sr | grep 5555
+```
+
+**⚠️ 자주 발생하는 문제:**
+- **포트 충돌**: 다른 프로세스가 5555 포트 사용 중
+- **환경변수 미설정**: `.env` 파일의 API 토큰 누락
+- **권한 문제**: SSH 키 설정 필요 (Kubernetes 기능 사용 시)
+- **Python 버전**: Python 3.11+ 필요
+
+#### MCP 서버 상태 모니터링
+
+```bash
+# 서버 로그 실시간 확인
+tail -f /path/to/satc-mcp-server/logs/server.log
+
+# 서버 상태 체크
+curl -s http://127.0.0.1:5555/mcp/status | jq
+```
+
 ### 2. 통합 워크플로우 실행
 
-#### 전체 자동화 워크플로우 (권장)
+#### ✅ 연결 테스트 (필수)
 
+먼저 MCP 서버가 정상 연결되었는지 확인:
+
+```
+@satc-mcp-server 안녕하세요! 연결 테스트입니다.
+```
+
+#### 🚀 전체 자동화 워크플로우 (권장)
+
+**TypeScript 프로젝트:**
 ```
 @satc-mcp-server
-user_login_component 구현해줘
+로그인 컴포넌트를 구현해줘. 사용자 이메일과 비밀번호 입력받고, Figma 디자인에 맞춰서 만들어줘.
 ```
 
-자동으로 6단계가 순차 실행됩니다:
-1. 프로젝트 언어 확인 → 2. 명세서 검색 → 3. Figma 분석 (TS) → 4. 개발 가이드 → 5. 테스트 → 6. PR 생성
+**Java Spring Boot 프로젝트:**
+```
+@satc-mcp-server  
+사용자 관리 REST API를 구현해줘. CRUD 기능과 검증 로직 포함해서.
+```
+
+**Go 프로젝트:**
+```
+@satc-mcp-server
+Gin 프레임워크로 상품 목록 API 만들어줘. 페이징과 검색 기능 포함.
+```
+
+**자동으로 6단계가 순차 실행됩니다:**
+1. **프로젝트 언어 확인** → 2. **명세서 검색** → 3. **Figma 분석** (TS) → 4. **개발 가이드** → 5. **테스트** → 6. **PR 생성**
+
+#### 📱 개별 기능 사용 예시
+
+**AI 문서 검색:**
+```
+@satc-mcp-server
+TypeScript에서 에러 처리 표준이 뭐야?
+```
+
+**Kubernetes 관리:**
+```
+@satc-mcp-server
+argo 네임스페이스의 pod 상태 확인해줘
+```
+
+**OpenAPI 문서 생성:**
+```
+@satc-mcp-server
+현재 Go 프로젝트의 API 문서를 OpenAPI 형식으로 생성해줘
+```
 
 ### 3. 개별 기능 실행
 
