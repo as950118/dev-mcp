@@ -16,6 +16,8 @@ services:
       - SSH_HOST=172.10.40.173
       - SSH_USER=dev
       - SSH_PASSWORD=okestro2018
+      - ES_HOST=15.164.158.85
+      - ES_PORT=9200
     volumes:
       # 개발 시 코드 변경사항 실시간 반영을 위한 볼륨 마운트 (선택사항)
       - ./docs:/app/docs:ro

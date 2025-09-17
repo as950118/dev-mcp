@@ -36,6 +36,7 @@ mcp = FastMCP(
 # 서버 시작 전 초기화
 logger.info("MCP 서버 초기화 시작...")
 
+"""======== [Resource 등록 기반 문서 관리] ===================
 # 1. 개별 문서 리소스 등록
 logger.info("개별 문서 리소스 등록 중...")
 register_individual_document_resources(mcp)
@@ -47,6 +48,13 @@ setup_tools(mcp)
 # 3. Resource 핸들러들 등록
 logger.info("Resource 핸들러 등록 중...")
 setup_resources(mcp)
+======================================================"""
+
+# =============== [문서 서버 기반 문서 관리] ===================
+
+# 1. Tool 핸들러들 등록
+logger.info("Tool 핸들러 등록 중...")
+setup_tools(mcp)
 
 logger.info("MCP 서버 초기화 완료!")
 
@@ -55,10 +63,10 @@ def main():
     """메인 엔트리포인트 함수"""
     # 환경변수로 transport 방식 결정 (기본값: stdio)
     transport = os.getenv("MCP_TRANSPORT", "stdio")
-    
+
     logger.info("MCP 서버 시작...")
     logger.info(f"Transport 모드: {transport}")
-    
+
     if transport == "stdio":
         # Cursor MCP용 stdio 모드
         mcp.run(transport="stdio")
@@ -69,8 +77,4 @@ def main():
             host=MCP_SERVER_CONFIG["host"],
             port=MCP_SERVER_CONFIG["port"],
         )
-
-
-if __name__ == "__main__":
-    main()
 

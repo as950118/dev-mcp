@@ -96,3 +96,8 @@ LANGUAGE_REPOSITORIES = {
         "clone_url": "https://jyshin2@bitbucket.org/okestrolab/okestro-cmp-app.git"
     }
 }
+
+ELASTICSEARCH_CONFIG = {
+    "host": os.getenv("ES_HOST", "15.164.158.85"),
+    "port": int(os.getenv("ES_PORT", "9200"))
+}

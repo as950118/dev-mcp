@@ -11,6 +11,7 @@ from fastmcp import Context
 
 from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
 from clients.figma_client import figma_client
+from clients.elasticsearch_client import elasticsearch_client
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 from clients.bitbucket_client import create_bitbucket_client
 from config import FIGMA_CONFIG
@@ -110,6 +111,64 @@ def setup_tools(mcp):
     # 개발 명세서 및 문서 조회 도구들
     # =================================================================
 
+    # =================================================================
+    # Embedding 기반 @Resource 문서 Search
+    # =================================================================
+    # @mcp.tool()
+    # def query_functional_specification(
+    #         user_input: str,
+    #         language: str,
+    #         ctx: Context = None
+    # ) -> Dict[str, Any]:
+    #     """
+    #     사용자 입력 코드/요구사항으로 개발 명세서 조회 Tool
+    #     Args:
+    #         user_input: 사용자가 입력한 코드 또는 요구사항
+    #         language: 프로그래밍 언어
+    #         ctx: MCP 실행 컨텍스트
+    #     """
+    #     session_id = getattr(ctx, "session_id", None) if ctx else None
+
+    #     logger.info(f"개발 명세서 조회 - 언어: {language}")
+
+    #     # 기능 명세서 검색 (FunctionalSpecification 디렉토리에서)
+
+    #     try:
+    #         base_path = os.getcwd()
+    #         func_spec_path = os.path.join(base_path, "docs/FunctionalSpecification/")
+
+    #         searcher = EmbeddingDocumentSearcher(
+    #             model_name="sentence-transformers/all-MiniLM-L6-v2",
+    #             title_weight=0.2,
+    #             body_weight=0.3,
+    #             filename_weight=0.5
+    #         )
+
+    #         top_specifications = searcher.search_documents(
+    #             query=user_input,
+    #             documents_dir=func_spec_path,
+    #             file_pattern="*.md",
+    #             top_k=1
+    #         )
+
+    #         if top_specifications:
+    #             return ToolResponses.functional_specification_completed(
+    #                 language, user_input, top_specifications, session_id
+    #             )
+    #         else:
+    #             return ToolResponses.functional_specification_not_found(
+    #                 language, user_input, session_id
+    #             )
+                
+    #     except Exception as e:
+    #         logger.error(f"명세서 조회 중 오류: {e}")
+    #         return ToolResponses.functional_specification_error(
+    #             language, str(e), session_id
+    #         )
+
+    # =================================================================
+    # BM25 기반 문서 서버 Search
+    # =================================================================
     @mcp.tool()
     def query_functional_specification(
             user_input: str,
@@ -117,7 +176,16 @@ def setup_tools(mcp):
             ctx: Context = None
     ) -> Dict[str, Any]:
         """
-        사용자 입력 코드/요구사항으로 개발 명세서 조회 Tool
+        Description : Resolves Functional Specification base on user Input.
+        
+        Selection Process:
+        1. Transform the user input into a well-structured search query
+        2. Search ES Data with Search Query
+        3. Select Best Document with LLM
+            - You'll get 3 relevant Documents (Candidates)
+            - You'll need to select the best document based on the user input and language
+        4. Return Best Document
+
         Args:
             user_input: 사용자가 입력한 코드 또는 요구사항
             language: 프로그래밍 언어
@@ -125,39 +193,50 @@ def setup_tools(mcp):
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
 
-        logger.info(f"개발 명세서 조회 - 언어: {language}")
+        logger.info(f"개발 명세서 조회 - 언어: {language}, 검색어: {user_input}")
 
-        # 기능 명세서 검색 (FunctionalSpecification 디렉토리에서)
-
+        # ElasticSearch를 사용하여 기능 명세서 검색
         try:
-            base_path = os.getcwd()
-            func_spec_path = os.path.join(base_path, "docs/FunctionalSpecification/")
-
-            searcher = EmbeddingDocumentSearcher(
-                model_name="sentence-transformers/all-MiniLM-L6-v2",
-                title_weight=0.2,
-                body_weight=0.3,
-                filename_weight=0.5
-            )
-
-            top_specifications = searcher.search_documents(
+            # ElasticSearch 클라이언트를 사용하여 문서 검색
+            search_results = elasticsearch_client.search_documents(
                 query=user_input,
-                documents_dir=func_spec_path,
-                file_pattern="*.md",
-                top_k=1
+                size=3  # 최대 3개 결과 반환
             )
-
-            if top_specifications:
-                return ToolResponses.functional_specification_completed(
-                    language, user_input, top_specifications, session_id
-                )
-            else:
-                return ToolResponses.functional_specification_not_found(
-                    language, user_input, session_id
-                )
+            
+            logger.info(f"ElasticSearch 검색 결과: {search_results.get('total_results', 0)}개 문서 발견")
+            
+            if search_results.get('results') and len(search_results['results']) > 0:
+                # ElasticSearch 결과를 기존 포맷에 맞게 변환
+                top_specifications = []
+                
+                for result in search_results['results']:
+                    # 문서 내용 가져오기
+                    document = elasticsearch_client.get_document(result['document_id'])
+                    
+                    if document:
+                        spec_item = {
+                            'filename': result['metadata'].get('filename', result['document_id']),
+                            'title': result['title'],
+                            # 'content': document.get('content', ''),
+                            'score': result['score'],
+                            'metadata': result['metadata'],
+                            # 'highlight': result.get('highlight', {})
+                        }
+                        top_specifications.append(spec_item)
+                
+                # 상위 3개 문서를 모두 반환 (LLM이 선택할 수 있도록)
+                if top_specifications:
+                    return ToolResponses.functional_specification_completed(
+                        language, user_input, top_specifications, session_id
+                    )
+            
+            # 검색 결과가 없는 경우
+            return ToolResponses.functional_specification_not_found(
+                language, user_input, session_id
+            )
                 
         except Exception as e:
-            logger.error(f"명세서 조회 중 오류: {e}")
+            logger.error(f"ElasticSearch 명세서 조회 중 오류: {e}")
             return ToolResponses.functional_specification_error(
                 language, str(e), session_id
             )
@@ -285,9 +364,36 @@ def setup_tools(mcp):
 
         logger.info(f"Cursor 개발 요청 생성 - 언어: {language}")
 
+        root = standards_docs.get("standards_docs", standards_docs)
+        if not isinstance(root, dict):
+            raise TypeError(f"'standards_docs' payload must be a dict, got {type(root)}")
+
+        # 2) document_id 추출 (단일 문서 또는 documents 리스트 모두 지원)
+        def _extract_doc_id(obj: Dict) -> Optional[str]:
+            meta = obj.get("metadata")
+            if isinstance(meta, dict) and meta.get("document_id"):
+                return meta["document_id"]
+            return None
+
+        doc_id = _extract_doc_id(root)
+
+        # 3) 기능 명세(Functional Spec) 본문 조회
+        functional_spec_content = None
+        if doc_id:
+            try:
+                functional_spec_content = elasticsearch_client.get_document(doc_id)
+            except Exception as e:
+                # 실패하더라도 전체 플로우는 진행 (프롬프트 생성 등)
+                logger.exception(f"Elasticsearch get_document 실패 (document_id={doc_id}): {e}")
+        else:
+            logger.warning("document_id를 찾지 못했습니다. functional_spec_content 없이 진행합니다.")
+
+        functional_spec_content = elasticsearch_client.get_document(doc_id).get("content", "")
+
         # 개발 요청 메시지 생성
         development_request = {
             "language": language,
+            "functional_spec_content": functional_spec_content,
             "session_id": session_id,
             "development_prompt": "",
             "standards_applied": [],
