@@ -37,6 +37,8 @@ dependencies = [
     "tqdm==4.66.5",
     "elastic-transport==8.17.1",
     "elasticsearch==8.11.0",
+    "pymysql>=1.1.2",
+    "opensearch-py>=3.0.0",
 ]
 
 [project.optional-dependencies]

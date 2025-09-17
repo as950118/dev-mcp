@@ -16,3 +16,4 @@ pexpect>=4.8.0
 elastic-transport==8.17.1
 elasticsearch==8.11.0
 PyMySQL==1.1.0
+opensearch-py==2.4.0
