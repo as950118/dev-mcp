@@ -12,6 +12,7 @@ from fastmcp import Context
 from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
 from clients.figma_client import figma_client
 from clients.elasticsearch_client import elasticsearch_client
+from tools.mariadb_tools import setup_mariadb_tools
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 from clients.bitbucket_client import create_bitbucket_client
 from config import FIGMA_CONFIG
@@ -32,6 +33,9 @@ progress = {}
 
 def setup_tools(mcp):
     """MCP Tool들을 등록하는 함수"""
+    
+    # MariaDB 도구들 등록
+    setup_mariadb_tools(mcp)
 
     # =================================================================
     # 프로젝트 메타데이터 관리 도구들
