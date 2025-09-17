@@ -101,3 +101,12 @@ ELASTICSEARCH_CONFIG = {
     "host": os.getenv("ES_HOST", "15.164.158.85"),
     "port": int(os.getenv("ES_PORT", "9200"))
 }
+
+# MariaDB 설정
+MARIADB_CONFIG = {
+    "host": os.getenv("MARIADB_HOST", "localhost"),
+    "port": int(os.getenv("MARIADB_PORT", "3306")),
+    "user": os.getenv("MARIADB_USER", "root"),
+    "password": os.getenv("MARIADB_PASSWORD", ""),
+    "database": os.getenv("MARIADB_DATABASE", "information_schema")
+}
