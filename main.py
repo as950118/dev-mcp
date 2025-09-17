@@ -78,3 +78,6 @@ def main():
             port=MCP_SERVER_CONFIG["port"],
         )
 
+
+if __name__ == "__main__":
+    main()
