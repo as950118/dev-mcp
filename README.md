@@ -59,6 +59,14 @@ AI 기반 문서 검색과 클러스터 관리 기능까지 제공합니다.
 - **언어별 Repository**: Java, Go, TypeScript 별도 저장소 관리
 - **커밋 자동화**: 변경사항 자동 커밋 및 푸시
 
+### 🗄️ MariaDB 데이터베이스 조회
+
+- **스키마 조회**: 모든 데이터베이스(스키마) 목록 조회
+- **테이블 정보**: 테이블 구조, 엔진, 행 수 등 메타데이터 조회
+- **컬럼 분석**: 컬럼 타입, 제약조건, 인덱스 정보 상세 조회
+- **관계 분석**: 외래키 관계 및 테이블 간 연결 정보 조회
+- **종합 정보**: 테이블의 모든 정보를 한 번에 조회하는 통합 도구
+
 ## 🛠️ 기술 스택
 
 ### 백엔드 프레임워크
@@ -74,6 +82,7 @@ AI 기반 문서 검색과 클러스터 관리 기능까지 제공합니다.
 - **Figma API**: 디자인 정보 추출
 - **Bitbucket API**: Git 연동 및 PR 자동화
 - **Kubernetes API**: 클러스터 및 Pod 관리
+- **MariaDB**: 데이터베이스 스키마 및 테이블 정보 조회
 
 ### 지원 언어 및 프레임워크
 
@@ -285,6 +294,13 @@ FIGMA_FILE_URL=https://www.figma.com/file/your_file_key/your_file_name
 BITBUCKET_USERNAME=your_username
 BITBUCKET_APP_PASSWORD=your_app_password
 BITBUCKET_WORKSPACE=your_workspace_name
+
+# MariaDB 설정 (데이터베이스 조회 도구용)
+MARIADB_HOST=localhost
+MARIADB_PORT=3306
+MARIADB_USER=root
+MARIADB_PASSWORD=your_password
+MARIADB_DATABASE=information_schema
 ```
 
 ### API 토큰 설정 가이드
@@ -898,6 +914,40 @@ analyze_go_performance(
 )
 ```
 
+#### 🗄️ MariaDB 데이터베이스 조회 도구들
+
+```python
+# 1. 모든 스키마(데이터베이스) 목록 조회
+get_mariadb_schemas()
+
+# 2. 특정 스키마의 테이블 목록 조회
+get_mariadb_tables(schema_name="my_database")
+
+# 3. 테이블의 컬럼 정보 조회
+get_mariadb_table_columns(
+    schema_name="my_database",
+    table_name="users"
+)
+
+# 4. 테이블의 인덱스 정보 조회
+get_mariadb_table_indexes(
+    schema_name="my_database", 
+    table_name="users"
+)
+
+# 5. 테이블의 외래키 정보 조회
+get_mariadb_table_foreign_keys(
+    schema_name="my_database",
+    table_name="orders"
+)
+
+# 6. 테이블의 종합 정보 조회 (컬럼, 인덱스, 외래키 포함)
+get_detailed_table_info(
+    schema_name="my_database",
+    table_name="users"
+)
+```
+
 ## 🏗️ 프로젝트 구조
 
 ```
@@ -911,7 +961,9 @@ satc-mcp-server/
 ├── Dockerfile                     # Docker 이미지 빌드 설정
 ├── clients/                       # 외부 API 클라이언트들
 │   ├── figma_client.py           # Figma API 클라이언트
-│   └── bitbucket_client.py       # Bitbucket API 클라이언트
+│   ├── bitbucket_client.py       # Bitbucket API 클라이언트
+│   ├── elasticsearch_client.py   # Elasticsearch 클라이언트
+│   └── mariadb_client.py         # MariaDB 클라이언트
 ├── primitives/                    # 핵심 기능 모듈들
 │   ├── tools.py                  # MCP Tool 핸들러 (워크플로우 단계들)
 │   ├── resources.py              # MCP Resource 핸들러
@@ -931,7 +983,10 @@ satc-mcp-server/
 ├── tests/                         # 테스트 파일들
 │   ├── test_bitbucket_client.py  # Bitbucket 클라이언트 테스트
 │   ├── test_workflow.py          # 워크플로우 테스트
-│   └── simple_bitbucket_test.py  # 간단한 Bitbucket 테스트
+│   ├── simple_bitbucket_test.py  # 간단한 Bitbucket 테스트
+│   ├── test_mariadb_client.py    # MariaDB 클라이언트 테스트
+│   ├── test_mariadb_integration.py # MariaDB MCP Tool 통합 테스트
+│   └── mariadb_usage_example.py  # MariaDB 사용 예제
 └── env/                           # Python 가상환경 (gitignore됨)
 ```
 
