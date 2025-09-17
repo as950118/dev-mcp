@@ -51,7 +51,7 @@ satc-mcp-server = "main:main"
 
 [project.urls]
 Homepage = "https://bitbucket.org/okestrolab/satc-mcp-server"
-Documentation = "https://bitbucket.org/okestrolab/satc-mcp-server/src/feature/packaging/README.md"
+Documentation = "https://bitbucket.org/okestrolab/satc-mcp-server/src/main/README.md"
 Repository = "https://bitbucket.org/okestrolab/satc-mcp-server"
 Issues = "https://bitbucket.org/okestrolab/satc-mcp-server/issues"
 

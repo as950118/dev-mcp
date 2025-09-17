@@ -350,7 +350,7 @@ Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니�
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging",
+        "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@main",
         "satc-mcp-server"
       ],
       "env": {
@@ -404,7 +404,7 @@ Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니�
             "command": "uvx",
             "args": [
                 "--from", 
-                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging", 
+                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git", 
                 "satc-mcp-server"
             ],
             "env": {
@@ -428,7 +428,7 @@ Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니�
             "command": "uvx",
             "args": [
                 "--from", 
-                "git+ssh://git@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging", 
+                "git+ssh://git@bitbucket.org/okestrolab/satc-mcp-server.git", 
                 "satc-mcp-server"
             ],
             "env": {
@@ -452,7 +452,7 @@ Cursor에서 SATC MCP 서버를 연결하는 방법은 **2가지**가 있습니�
             "command": "uvx",
             "args": [
                 "--from", 
-                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging", 
+                "git+https://YOUR_USERNAME:YOUR_APP_PASSWORD@bitbucket.org/okestrolab/satc-mcp-server.git@main", 
                 "satc-mcp-server"
             ],
             "env": {
@@ -515,7 +515,7 @@ source ~/.env
 uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git satc-mcp-server
 
 # 최신 안정 브랜치 사용 (권장)
-uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging satc-mcp-server
+uvx --from git+https://${BB_USER}:${BB_PASS}@bitbucket.org/okestrolab/satc-mcp-server.git@main satc-mcp-server
 ```
 
 **🎉 장점:**
@@ -678,14 +678,12 @@ pip install uv
 
 **🔴 "브랜치 참조 오류" 문제:**
 ```bash
-# 증상: main 브랜치로 설정된 참조로 인한 연동 실패
-# 해결책: feature/packaging 브랜치 사용
 
 # 올바른 URL 형식:
-git+https://USER:PASS@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging
-
-# 잘못된 URL (사용하지 마세요):
 git+https://USER:PASS@bitbucket.org/okestrolab/satc-mcp-server.git@main
+
+# 개인 브랜치 사용 URL :
+git+https://USER:PASS@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging
 ```
 
 **🔴 "MCP 서버 초기화 실패" 오류:**
@@ -697,7 +695,7 @@ export BITBUCKET_APP_PASSWORD=your_password
 export BITBUCKET_WORKSPACE=okestrolab
 
 # 테스트 실행
-echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test-client", "version": "1.0.0"}}}' | uvx --from git+https://${BITBUCKET_USERNAME}:${BITBUCKET_APP_PASSWORD}@bitbucket.org/okestrolab/satc-mcp-server.git@feature/packaging satc-mcp-server
+echo '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test-client", "version": "1.0.0"}}}' | uvx --from git+https://${BITBUCKET_USERNAME}:${BITBUCKET_APP_PASSWORD}@bitbucket.org/okestrolab/satc-mcp-server.git@main satc-mcp-server
 
 # 성공 시 JSON 응답 출력됨
 ```
@@ -718,7 +716,7 @@ sudo pfctl -sr | grep 5555
 
 **⚠️ 자주 발생하는 문제:**
 - **Transport 모드 불일치**: MCP 서버가 HTTP 모드로 실행되어 Cursor와 연결 실패
-- **브랜치 참조 오류**: main 브랜치 대신 feature/packaging 브랜치 사용 필요
+- **브랜치 참조 오류**: main 브랜치 사용 권장
 - **환경변수 누락**: MCP_TRANSPORT=stdio 및 Bitbucket 인증 정보 필요
 - **포트 충돌**: 다른 프로세스가 5555 포트 사용 중
 - **환경변수 미설정**: `.env` 파일의 API 토큰 누락
