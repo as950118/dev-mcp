@@ -13,6 +13,7 @@ from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
 from clients.figma_client import figma_client
 from clients.elasticsearch_client import elasticsearch_client
 from tools.mariadb_tools import setup_mariadb_tools
+from tools.opensearch_tools import setup_opensearch_tools
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 from clients.bitbucket_client import create_bitbucket_client
 from config import FIGMA_CONFIG
@@ -36,6 +37,9 @@ def setup_tools(mcp):
     
     # MariaDB 도구들 등록
     setup_mariadb_tools(mcp)
+    
+    # OpenSearch 도구들 등록
+    setup_opensearch_tools(mcp)
 
     # =================================================================
     # 프로젝트 메타데이터 관리 도구들

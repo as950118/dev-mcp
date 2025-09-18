@@ -67,6 +67,14 @@ AI 기반 문서 검색과 클러스터 관리 기능까지 제공합니다.
 - **관계 분석**: 외래키 관계 및 테이블 간 연결 정보 조회
 - **종합 정보**: 테이블의 모든 정보를 한 번에 조회하는 통합 도구
 
+### 🔍 OpenSearch 인덱스 및 쿼리 관리
+
+- **인덱스 조회**: 모든 OpenSearch 인덱스 목록 및 상태 조회
+- **인덱스 정보**: 특정 인덱스의 상세 정보 및 설정 조회
+- **컬럼 분석**: 인덱스의 필드(컬럼) 정보 및 매핑 조회
+- **쿼리 생성**: 다양한 OpenSearch 쿼리 타입 자동 생성
+- **쿼리 실행**: 생성된 쿼리를 OpenSearch에서 실행 및 결과 조회
+
 ## 🛠️ 기술 스택
 
 ### 백엔드 프레임워크
@@ -83,6 +91,7 @@ AI 기반 문서 검색과 클러스터 관리 기능까지 제공합니다.
 - **Bitbucket API**: Git 연동 및 PR 자동화
 - **Kubernetes API**: 클러스터 및 Pod 관리
 - **MariaDB**: 데이터베이스 스키마 및 테이블 정보 조회
+- **OpenSearch**: 인덱스 및 쿼리 관리
 
 ### 지원 언어 및 프레임워크
 
@@ -301,6 +310,10 @@ MARIADB_PORT=3306
 MARIADB_USER=root
 MARIADB_PASSWORD=your_password
 MARIADB_DATABASE=information_schema
+
+# OpenSearch 설정 (인덱스 및 쿼리 관리 도구용)
+OPENSEARCH_HOST=localhost
+OPENSEARCH_PORT=9200
 ```
 
 ### API 토큰 설정 가이드
@@ -948,6 +961,41 @@ get_detailed_table_info(
 )
 ```
 
+#### 🔍 OpenSearch 인덱스 및 쿼리 관리 도구들
+
+```python
+# 1. 모든 OpenSearch 인덱스 목록 조회
+get_opensearch_indices()
+
+# 2. 특정 인덱스의 상세 정보 조회
+get_opensearch_index_info(index_name="my_index")
+
+# 3. 인덱스의 컬럼(필드) 정보 조회
+get_opensearch_columns(index_name="my_index")
+
+# 4. OpenSearch 쿼리 생성
+generate_opensearch_query(
+    index_name="my_index",
+    query_type="match",
+    query_params={
+        "field": "content",
+        "value": "search term",
+        "fuzziness": "AUTO"
+    }
+)
+
+# 5. 생성된 쿼리 실행
+execute_opensearch_query(
+    query={
+        "index": "my_index",
+        "body": {
+            "query": {"match": {"content": "search term"}},
+            "size": 10
+        }
+    }
+)
+```
+
 ## 🏗️ 프로젝트 구조
 
 ```
@@ -963,7 +1011,8 @@ satc-mcp-server/
 │   ├── figma_client.py           # Figma API 클라이언트
 │   ├── bitbucket_client.py       # Bitbucket API 클라이언트
 │   ├── elasticsearch_client.py   # Elasticsearch 클라이언트
-│   └── mariadb_client.py         # MariaDB 클라이언트
+│   ├── mariadb_client.py         # MariaDB 클라이언트
+│   └── opensearch_client.py      # OpenSearch 클라이언트
 ├── primitives/                    # 핵심 기능 모듈들
 │   ├── tools.py                  # MCP Tool 핸들러 (워크플로우 단계들)
 │   ├── resources.py              # MCP Resource 핸들러
@@ -986,7 +1035,8 @@ satc-mcp-server/
 │   ├── simple_bitbucket_test.py  # 간단한 Bitbucket 테스트
 │   ├── test_mariadb_client.py    # MariaDB 클라이언트 테스트
 │   ├── test_mariadb_integration.py # MariaDB MCP Tool 통합 테스트
-│   └── mariadb_usage_example.py  # MariaDB 사용 예제
+│   ├── mariadb_usage_example.py  # MariaDB 사용 예제
+│   └── test_opensearch_tools.py  # OpenSearch 도구 테스트
 └── env/                           # Python 가상환경 (gitignore됨)
 ```
 

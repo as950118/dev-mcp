@@ -102,6 +102,12 @@ ELASTICSEARCH_CONFIG = {
     "port": int(os.getenv("ES_PORT", "9200"))
 }
 
+# OpenSearch 설정
+OPENSEARCH_CONFIG = {
+    "host": os.getenv("OPENSEARCH_HOST", "localhost"),
+    "port": int(os.getenv("OPENSEARCH_PORT", "9200"))
+}
+
 # MariaDB 설정
 MARIADB_CONFIG = {
     "host": os.getenv("MARIADB_HOST", "localhost"),
