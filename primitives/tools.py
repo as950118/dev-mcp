@@ -225,6 +225,7 @@ def setup_tools(mcp):
                         spec_item = {
                             'filename': result['metadata'].get('filename', result['document_id']),
                             'title': result['title'],
+                            'doucmnet_id': result['document_id'],
                             # 'content': document.get('content', ''),
                             'score': result['score'],
                             'metadata': result['metadata'],
@@ -378,9 +379,17 @@ def setup_tools(mcp):
 
         # 2) document_id 추출 (단일 문서 또는 documents 리스트 모두 지원)
         def _extract_doc_id(obj: Dict) -> Optional[str]:
+            
+            # Depth 1에서 추출
+            doc_id = obj.get("doucmnet_id")
+            if doc_id:
+                return doc_id
+
+            # Depth 2에서 추출 (Metadata)
             meta = obj.get("metadata")
             if isinstance(meta, dict) and meta.get("document_id"):
                 return meta["document_id"]
+
             return None
 
         doc_id = _extract_doc_id(root)
