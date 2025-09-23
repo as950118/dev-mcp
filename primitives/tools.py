@@ -225,6 +225,7 @@ def setup_tools(mcp):
                         spec_item = {
                             'filename': result['metadata'].get('filename', result['document_id']),
                             'title': result['title'],
+                            'document_id': result['document_id'],
                             # 'content': document.get('content', ''),
                             'score': result['score'],
                             'metadata': result['metadata'],
@@ -361,12 +362,23 @@ def setup_tools(mcp):
     ) -> Dict[str, Any]:
         """
         표준 문서와 요구사항을 기반으로 Cursor에 개발 요청하는 Tool
+        
         Args:
-            standards_docs: 표준 문서 정보
-            user_requirements: 사용자 요구사항
-            figma_info: Figma 정보 (TypeScript의 경우)
-            language: 프로그래밍 언어
-            ctx: MCP 실행 컨텍스트
+            standards_docs: 표준 문서 정보 (query_functional_specification 툴의 출력 형식)
+                - specification: 가장 연관성이 높은 명세 정보 (Dict)
+                  - filename: 파일명 (str)
+                  - title: 문서 제목 (str) 
+                  - document_id: ElasticSearch 문서 ID (str)
+                  - score: 검색 점수 (float)
+                  - metadata: 문서 메타데이터 (Dict, optional)
+                - session_id: 세션 ID (str, optional)
+            user_requirements: 사용자 요구사항 (str)
+            figma_info: Figma 정보, TypeScript의 경우에만 사용 (Dict, optional)
+            language: 프로그래밍 언어 - "TypeScript", "Java", "Go" 중 하나 (str)
+            ctx: MCP 실행 컨텍스트 (Context, optional)
+            
+        Returns:
+            Dict[str, Any]: 개발 요청 준비 완료 응답
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
 
@@ -376,27 +388,22 @@ def setup_tools(mcp):
         if not isinstance(root, dict):
             raise TypeError(f"'standards_docs' payload must be a dict, got {type(root)}")
 
-        # 2) document_id 추출 (단일 문서 또는 documents 리스트 모두 지원)
-        def _extract_doc_id(obj: Dict) -> Optional[str]:
-            meta = obj.get("metadata")
-            if isinstance(meta, dict) and meta.get("document_id"):
-                return meta["document_id"]
-            return None
-
-        doc_id = _extract_doc_id(root)
+        # 2) document_id 추출 - specification에서 첫 번째 문서의 document_id 사용
+        spec = standards_docs.get("specification", None)
+        doc_id = spec.get("document_id", None)
 
         # 3) 기능 명세(Functional Spec) 본문 조회
-        functional_spec_content = None
+        functional_spec_content = ""
         if doc_id:
             try:
-                functional_spec_content = elasticsearch_client.get_document(doc_id)
+                document = elasticsearch_client.get_document(doc_id)
+                functional_spec_content = document.get("content", "") if document else ""
             except Exception as e:
                 # 실패하더라도 전체 플로우는 진행 (프롬프트 생성 등)
                 logger.exception(f"Elasticsearch get_document 실패 (document_id={doc_id}): {e}")
+                functional_spec_content = ""
         else:
             logger.warning("document_id를 찾지 못했습니다. functional_spec_content 없이 진행합니다.")
-
-        functional_spec_content = elasticsearch_client.get_document(doc_id).get("content", "")
 
         # 개발 요청 메시지 생성
         development_request = {
@@ -409,9 +416,9 @@ def setup_tools(mcp):
         }
 
         # 언어별 표준 문서 적용
-        if standards_docs and "documents" in standards_docs:
-            for doc in standards_docs["documents"]:
-                development_request["standards_applied"].append(doc.get("title", doc.get("filename", "")))
+        # specification 객체에서 문서 정보 추출
+        if spec:
+            development_request["standards_applied"].append(spec.get("title", spec.get("filename", "")))
 
         # TypeScript의 경우 Figma 정보 포함
         if language == "TypeScript" and figma_info:
