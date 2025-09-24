@@ -196,7 +196,22 @@ class ToolResponses:
             "session_id": session_id,
             "test_framework_info": framework_info,
             "test_prompt": test_prompt,
-            "next_action": "테스트 코드 작성 및 실행 후 PR 템플릿 생성 단계로 진행"
+            "next_action": [
+                                {
+                                  "type": "code_generation",
+                                  "description": "test_prompt를 참고하여 테스트 코드 작성",
+                                  "language": "python"
+                                },
+                                {
+                                  "type": "code_execution",
+                                  "description": "생성된 테스트 코드 실행하여 검증"
+                                },
+                                {
+                                  "type": "tool_call",
+                                  "tool": "pr_template_generated",
+                                  "description": "PR 템플릿 생성"
+                                }
+                              ]
         }
 
     @staticmethod
