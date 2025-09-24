@@ -955,10 +955,10 @@ def setup_tools(mcp):
             language: str,
             pr_template: str,
             development_summary: str = "",
+            working_directory: str = "",
             test_results: str = "",
             target_branch: str = "dev",
             files_to_commit: Optional[List[str]] = None,
-            working_directory: Optional[str] = None,
             ctx: Context = None
     ) -> Dict[str, Any]:
         """
@@ -967,10 +967,10 @@ def setup_tools(mcp):
             language: 프로그래밍 언어 (Java, Go, TypeScript)
             pr_template: PR 템플릿 내용
             development_summary: 개발 내용 요약
+            working_directory: 작업 디렉토리 경로 필수 값
             test_results: 테스트 결과
             target_branch: 타겟 브랜치 (기본값: dev)
             files_to_commit: 커밋할 특정 파일 목록 (None이면 모든 변경사항)
-            working_directory: 작업 디렉토리 경로 (None이면 자동 생성)
             ctx: MCP 실행 컨텍스트
         """
         session_id = getattr(ctx, "session_id", None) if ctx else None
