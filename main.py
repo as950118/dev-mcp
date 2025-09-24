@@ -58,6 +58,11 @@ setup_tools(mcp)
 
 logger.info("MCP 서버 초기화 완료!")
 
+logger.info("Resource 등록 중...")
+setup_resources(mcp)
+
+logger.info("Resource 등록 중...")
+
 
 def main():
     """메인 엔트리포인트 함수"""

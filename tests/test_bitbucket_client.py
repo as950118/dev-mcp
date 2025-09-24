@@ -3,19 +3,13 @@
 Bitbucket 클라이언트 간단 테스트
 """
 
-import os
-import sys
 from dotenv import load_dotenv
 
 from clients.bitbucket_client import create_bitbucket_client
+from config import BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 
 # 환경변수 로드
 load_dotenv()
-
-# 프로젝트 루트를 PATH에 추가
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from config import BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 
 
 def test_bitbucket_connection():
