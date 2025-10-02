@@ -29,6 +29,7 @@ AI 기반 문서 검색과 클러스터 관리 기능까지 제공합니다.
 ### 🎨 Figma 디자인 연동 (TypeScript)
 
 - **자동 디자인 분석**: Figma API를 통한 컴포넌트/색상/타이포그래피 추출
+- **이미지 파일 지원**: 피그마 디자인을 작업공간에 이미지로 다운로드하여 AI 에이전트가 직접 분석
 - **디자인 토큰**: CSS 변수 및 TypeScript 상수 생성 가이드
 - **React 컴포넌트**: styled-components 기반 구현 권장사항
 
@@ -145,6 +146,45 @@ install_and_run.bat
 - ✅ .env 템플릿 파일 생성
 - ✅ 패키지 빌드 (uv build)
 - ✅ 서버 실행 옵션 제공
+
+### 🔧 환경변수 설정 (중요!)
+
+#### 프로젝트 경로 설정
+다른 사용자들이 사용할 때는 **반드시** 각자의 로컬 프로젝트 경로를 설정해야 합니다:
+
+```bash
+# 환경변수 예시 파일을 복사
+cp env.example .env
+
+# .env 파일을 편집하여 실제 값으로 수정
+nano .env  # 또는 원하는 에디터 사용
+```
+
+**필수 설정 항목:**
+```bash
+# 각자 환경에 맞게 프로젝트 경로 설정
+TYPESCRIPT_PROJECT_PATH=/Users/your_username/workspace/your_project_name
+JAVA_PROJECT_PATH=/Users/your_username/workspace/your_java_project  
+GO_PROJECT_PATH=/Users/your_username/workspace/your_go_project
+
+# 기본 컴포넌트 생성 경로 (프로젝트 루트 기준 상대경로)
+DEFAULT_COMPONENT_PATH=libs/shared/ui/src/form-elements/input-components
+
+# 피그마 API 설정
+FIGMA_API_TOKEN=your_figma_api_token
+FIGMA_FILE_KEY=your_figma_file_key
+FIGMA_FILE_URL=https://www.figma.com/design/your_file_key/your_file_name
+
+# Bitbucket 설정
+BITBUCKET_USERNAME=your_username
+BITBUCKET_APP_PASSWORD=your_app_password
+BITBUCKET_WORKSPACE=your_workspace
+```
+
+#### ⚠️ 중요: 하드코딩 제거
+- 기존 하드코딩된 경로는 모두 제거되었습니다
+- 모든 경로는 환경변수를 통해 동적으로 설정됩니다
+- `env.example` 파일을 참고하여 각자 환경에 맞게 수정하세요
 
 ### uvx로 실행 (권장)
 
@@ -813,6 +853,18 @@ argo 네임스페이스의 pod 상태 확인해줘
 ```
 @satc-mcp-server
 현재 Go 프로젝트의 API 문서를 OpenAPI 형식으로 생성해줘
+```
+
+**피그마 이미지 다운로드 (새로운 기능!):**
+```
+@satc-mcp-server
+이 피그마 디자인을 이미지로 다운로드해서 작업공간에 저장해줘: https://www.figma.com/design/abc123/My-Design?node-id=1-2
+```
+
+**피그마→스토리북 통합 워크플로우 (완전 자동화!):**
+```
+@satc-mcp-server
+이 피그마 디자인으로 LoginButton 컴포넌트와 스토리북을 자동 생성해줘: https://www.figma.com/design/abc123/Login-Design?node-id=1-2
 ```
 
 ### 3. 개별 기능 실행

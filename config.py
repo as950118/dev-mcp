@@ -116,3 +116,26 @@ MARIADB_CONFIG = {
     "password": os.getenv("MARIADB_PASSWORD", ""),
     "database": os.getenv("MARIADB_DATABASE", "information_schema")
 }
+
+# Swagger API 설정
+SWAGGER_CONFIG = {
+    "admin_api_url": "https://dev.admin.okestro.cloud/v1/maestro/admin/api-docs",
+    "swagger_ui_url": "https://dev.admin.okestro.cloud/v1/maestro/admin/webjars/swagger-ui/index.html"
+}
+
+# 프로젝트 경로 설정
+PROJECT_CONFIG = {
+    "typescript_project_path": os.getenv("TYPESCRIPT_PROJECT_PATH", "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-app"),
+    "java_project_path": os.getenv("JAVA_PROJECT_PATH", "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-java"),
+    "go_project_path": os.getenv("GO_PROJECT_PATH", "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-go"),
+    "default_component_path": os.getenv("DEFAULT_COMPONENT_PATH", "libs/shared/ui/src/form-elements/input-components")
+}
+
+# 스타일 태그 사용 제한 설정
+STYLE_TAG_CONFIG = {
+    "disable_style_tags": True,  # 스타일 태그만 사용 안함
+    "allowed_style_tags": [],    # 허용된 스타일 태그 목록 (비어있음)
+    "blocked_style_tags": [     # 차단된 스타일 태그 목록 (스타일 관련만)
+        "style", "link"
+    ]
+}

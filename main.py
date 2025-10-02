@@ -56,6 +56,9 @@ setup_resources(mcp)
 logger.info("Tool 핸들러 등록 중...")
 setup_tools(mcp)
 
+logger.info("Resource 등록 중...")
+setup_resources(mcp)
+
 logger.info("MCP 서버 초기화 완료!")
 
 logger.info("Resource 등록 중...")

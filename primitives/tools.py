@@ -14,10 +14,11 @@ from clients.figma_client import figma_client
 from clients.elasticsearch_client import elasticsearch_client
 from tools.mariadb_tools import setup_mariadb_tools
 from tools.opensearch_tools import setup_opensearch_tools
-from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
+from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES, SWAGGER_CONFIG, STYLE_TAG_CONFIG, PROJECT_CONFIG
 from clients.bitbucket_client import create_bitbucket_client
 from config import FIGMA_CONFIG
 from .prompts import K8sClusterManager
+from .frontend_generator import FrontendGenerator, EntityConfig
 from .responses import ToolResponses, PromptTemplates, TestFrameworks
 from .models import PodInfo, LogAnalyzer, AnalysisResult
 from .analysis_utils import (
@@ -27,6 +28,7 @@ from .analysis_utils import (
 )
 from .openapi_generators import generate_go_openapi, generate_java_openapi
 from .profiler import profile_go_performance
+from .frontend_generator import FrontendGenerator, EntityConfig, generate_frontend_from_swagger
 
 logger = logging.getLogger("FastMCPServer")
 progress = {}
@@ -40,6 +42,34 @@ def setup_tools(mcp):
     
     # OpenSearch 도구들 등록
     setup_opensearch_tools(mcp)
+    
+    # =================================================================
+    # 케이스 변환 유틸리티 함수들
+    # =================================================================
+    
+    def _to_kebab_case(name: str) -> str:
+        """엔티티 이름을 kebab-case로 변환 (디렉토리/파일명용)"""
+        import re
+        # PascalCase나 camelCase를 kebab-case로 변환
+        # 예: UserProfile -> user-profile, userProfile -> user-profile
+        s1 = re.sub('(.)([A-Z][a-z]+)', r'\1-\2', name)
+        return re.sub('([a-z0-9])([A-Z])', r'\1-\2', s1).lower()
+    
+    def _to_camel_case(name: str) -> str:
+        """엔티티 이름을 camelCase로 변환"""
+        import re
+        # kebab-case나 snake_case를 camelCase로 변환
+        # 예: user-profile -> userProfile, user_profile -> userProfile
+        components = re.split(r'[-_]', name)
+        return components[0].lower() + ''.join(x.capitalize() for x in components[1:])
+    
+    def _to_pascal_case(name: str) -> str:
+        """엔티티 이름을 PascalCase로 변환"""
+        import re
+        # kebab-case나 snake_case를 PascalCase로 변환
+        # 예: user-profile -> UserProfile, user_profile -> UserProfile
+        components = re.split(r'[-_]', name)
+        return ''.join(x.capitalize() for x in components)
 
     # =================================================================
     # 프로젝트 메타데이터 관리 도구들
@@ -254,99 +284,1028 @@ def setup_tools(mcp):
     # Figma 디자인 조회 도구들 (TypeScript 전용)
     # =================================================================
 
-    # @mcp.tool()
-    # def query_figma_design(
-    #         project_info: str,
-    #         language: str = "TypeScript",
-    #         figma_url: Optional[str] = None,
-    #         ctx: Context = None
-    # ) -> Dict[str, Any]:
-    #     """
-    #     Figma 디자인 조회 Tool (TypeScript 워크플로우 전용)
-    #     Args:
-    #         project_info: 프로젝트 정보
-    #         language: 프로그래밍 언어 (TypeScript)
-    #         figma_url: Figma 파일 URL (선택사항, 환경변수에서 기본값 사용)
-    #         ctx: MCP 실행 컨텍스트
-    #     """
-    #     session_id = getattr(ctx, "session_id", None) if ctx else None
-    #
-    #     logger.info(f"Figma 디자인 조회 요청 - 프로젝트: {project_info}")
-    #
-    #     # Figma URL 또는 파일 키 결정
-    #     target_url = figma_url or FIGMA_CONFIG.get("file_url")
-    #     file_key = None
-    #
-    #     if target_url:
-    #         file_key = figma_client.extract_file_key_from_url(target_url)
-    #     elif FIGMA_CONFIG.get("file_key"):
-    #         file_key = FIGMA_CONFIG["file_key"]
-    #
-    #     # Figma API 연결 테스트
-    #     if not figma_client.test_connection():
-    #         return ToolResponses.figma_connection_error(
-    #             language, project_info, session_id
-    #         )
-    #
-    #     if not file_key:
-    #         return ToolResponses.figma_file_missing(
-    #             language, project_info, session_id
-    #         )
-    #
-    #     # 실제 Figma 디자인 정보 조회
-    #     try:
-    #         design_info = figma_client.get_comprehensive_design_info(file_key)
-    #
-    #         if design_info.get("error"):
-    #             return ToolResponses.figma_api_error(
-    #                 language, project_info, design_info["error"], session_id
-    #             )
-    #
-    #         # 개발에 유용한 정보 추출
-    #         extracted_info = {
-    #             "file_name": design_info["file_info"].get("name", ""),
-    #             "last_modified": design_info["file_info"].get("lastModified", ""),
-    #             "pages": design_info.get("pages", []),
-    #             "design_tokens": design_info.get("design_tokens", {}),
-    #             "components_count": len(design_info.get("design_tokens", {}).get("components", [])),
-    #             "colors_count": len(design_info.get("design_tokens", {}).get("colors", {})),
-    #             "typography_count": len(design_info.get("design_tokens", {}).get("typography", {}))
-    #         }
-    #
-    #         # TypeScript 개발을 위한 구체적인 가이드라인 생성
-    #         development_guidelines = []
-    #
-    #         # 컴포넌트 기반 가이드라인
-    #         components = design_info.get("design_tokens", {}).get("components", [])
-    #         if components:
-    #             development_guidelines.append(f"🧩 **컴포넌트 구조**: {len(components)}개의 재사용 가능한 컴포넌트 확인됨")
-    #             for comp in components[:3]:  # 처음 3개만 표시
-    #                 development_guidelines.append(f"  - {comp.get('name', 'Unknown')}")
-    #             if len(components) > 3:
-    #                 development_guidelines.append(f"  - ... 외 {len(components) - 3}개")
-    #
-    #         # 색상 시스템 가이드라인
-    #         colors = design_info.get("design_tokens", {}).get("colors", {})
-    #         if colors:
-    #             development_guidelines.append(f"🎨 **색상 시스템**: {len(colors)}개의 색상 토큰 확인됨")
-    #             development_guidelines.append("  - CSS 변수 또는 TypeScript 상수로 정의 권장")
-    #
-    #         # 타이포그래피 가이드라인
-    #         typography = design_info.get("design_tokens", {}).get("typography", {})
-    #         if typography:
-    #             development_guidelines.append(f"📝 **타이포그래피**: {len(typography)}개의 텍스트 스타일 확인됨")
-    #             development_guidelines.append("  - styled-components 또는 CSS-in-JS로 구현 권장")
-    #
-    #         return ToolResponses.figma_data_retrieved(
-    #             language, project_info, extracted_info,
-    #             design_info.get("design_tokens", {}), development_guidelines, session_id
-    #         )
-    #
-    #     except Exception as e:
-    #         logger.error(f"Figma 디자인 조회 중 오류: {e}")
-    #         return ToolResponses.figma_processing_error(
-    #             language, project_info, str(e), session_id
-    #         )
+    @mcp.tool()
+    def query_figma_design(
+            project_info: str,
+            language: str = "TypeScript",
+            figma_url: Optional[str] = None,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Figma 디자인 조회 Tool (TypeScript 워크플로우 전용)
+        Args:
+            project_info: 프로젝트 정보
+            language: 프로그래밍 언어 (TypeScript)
+            figma_url: Figma 파일 URL (선택사항, 환경변수에서 기본값 사용)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+
+        logger.info(f"Figma 디자인 조회 요청 - 프로젝트: {project_info}")
+
+        # Figma URL 또는 파일 키 결정
+        target_url = figma_url or FIGMA_CONFIG.get("file_url")
+        
+        # 이미지 다운로드 자동 실행 (URL이 있는 경우)
+        downloaded_images = []
+        if target_url:
+            logger.info("피그마 이미지 자동 다운로드 시작")
+            try:
+                # 직접 피그마 클라이언트를 사용하여 이미지 다운로드
+                file_key_for_download = figma_client.extract_file_key_from_url(target_url)
+                node_id_for_download = figma_client.extract_node_id_from_url(target_url)
+                
+                if file_key_for_download:
+                    workspace_save_path = os.path.join(os.getcwd(), "figma_images")
+                    # 노드 ID가 없으면 전체 파일의 주요 노드들 사용
+                    if not node_id_for_download:
+                        # 전체 파일에서 첫 번째 페이지의 노드들 사용
+                        temp_design_info = figma_client.get_comprehensive_design_info(file_key_for_download)
+                        if temp_design_info.get("pages"):
+                            node_ids_for_download = [temp_design_info["pages"][0]["id"]]
+                        else:
+                            node_ids_for_download = []
+                    else:
+                        node_ids_for_download = [node_id_for_download]
+                    
+                    if node_ids_for_download:
+                        download_result = figma_client.download_figma_images(
+                            file_key_for_download, node_ids_for_download, workspace_save_path, "png", 2.0
+                        )
+                        
+                        if download_result.get("success"):
+                            downloaded_images = download_result.get("success", [])
+                            logger.info(f"이미지 다운로드 완료: {len(downloaded_images)}개 파일")
+                        else:
+                            logger.warning(f"이미지 다운로드 실패: {download_result.get('failed', [])}")
+                    else:
+                        logger.warning("다운로드할 노드를 찾을 수 없습니다")
+                else:
+                    logger.warning("파일 키를 추출할 수 없어 이미지 다운로드를 건너뜁니다")
+            except Exception as e:
+                logger.error(f"이미지 다운로드 중 오류: {e}")
+        file_key = None
+
+        if target_url:
+            file_key = figma_client.extract_file_key_from_url(target_url)
+        elif FIGMA_CONFIG.get("file_key"):
+            file_key = FIGMA_CONFIG["file_key"]
+
+        # Figma API 연결 테스트
+        if not figma_client.test_connection():
+            return ToolResponses.figma_connection_error(
+                language, project_info, session_id
+            )
+
+        if not file_key:
+            return ToolResponses.figma_file_missing(
+                language, project_info, session_id
+            )
+
+        # 실제 Figma 디자인 정보 조회
+        try:
+            design_info = figma_client.get_comprehensive_design_info(file_key)
+
+            if design_info.get("error"):
+                return ToolResponses.figma_api_error(
+                    language, project_info, design_info["error"], session_id
+                )
+
+            # 개발에 유용한 정보 추출
+            extracted_info = {
+                "file_name": design_info["file_info"].get("name", ""),
+                "last_modified": design_info["file_info"].get("lastModified", ""),
+                "pages": design_info.get("pages", []),
+                "design_tokens": design_info.get("design_tokens", {}),
+                "components_count": len(design_info.get("design_tokens", {}).get("components", [])),
+                "colors_count": len(design_info.get("design_tokens", {}).get("colors", {})),
+                "typography_count": len(design_info.get("design_tokens", {}).get("typography", {}))
+            }
+
+            # TypeScript 개발을 위한 구체적인 가이드라인 생성
+            development_guidelines = []
+
+            # 컴포넌트 기반 가이드라인
+            components = design_info.get("design_tokens", {}).get("components", [])
+            if components:
+                development_guidelines.append(f"🧩 **컴포넌트 구조**: {len(components)}개의 재사용 가능한 컴포넌트 확인됨")
+                for comp in components[:3]:  # 처음 3개만 표시
+                    development_guidelines.append(f"  - {comp.get('name', 'Unknown')}")
+                if len(components) > 3:
+                    development_guidelines.append(f"  - ... 외 {len(components) - 3}개")
+
+            # 색상 시스템 가이드라인
+            colors = design_info.get("design_tokens", {}).get("colors", {})
+            if colors:
+                development_guidelines.append(f"🎨 **색상 시스템**: {len(colors)}개의 색상 토큰 확인됨")
+                development_guidelines.append("  - CSS 변수 또는 TypeScript 상수로 정의 권장")
+
+            # 타이포그래피 가이드라인
+            typography = design_info.get("design_tokens", {}).get("typography", {})
+            if typography:
+                development_guidelines.append(f"📝 **타이포그래피**: {len(typography)}개의 텍스트 스타일 확인됨")
+                development_guidelines.append("  - styled-components 또는 CSS-in-JS로 구현 권장")
+
+            # 다운로드된 이미지 정보 추가
+            response = ToolResponses.figma_data_retrieved(
+                language, project_info, extracted_info,
+                design_info.get("design_tokens", {}), development_guidelines, session_id
+            )
+            
+            # 다운로드된 이미지 정보 추가
+            if downloaded_images:
+                response["downloaded_images"] = downloaded_images
+                response["ai_readable_files"] = [
+                    {
+                        "path": os.path.relpath(img["saved_path"], os.getcwd()),
+                        "description": f"피그마 노드 {img['node_id']}의 디자인 이미지",
+                        "type": "image",
+                        "format": "png"
+                    } for img in downloaded_images
+                ]
+                response["development_guidelines"].append(f"📸 **이미지 다운로드**: {len(downloaded_images)}개 디자인 이미지가 작업공간에 저장됨")
+                response["development_guidelines"].append("  - AI 에이전트가 이미지를 직접 읽어서 추가 분석 가능")
+            
+            return response
+
+        except Exception as e:
+            logger.error(f"Figma 디자인 조회 중 오류: {e}")
+            return ToolResponses.figma_processing_error(
+                language, project_info, str(e), session_id
+            )
+
+    @mcp.tool()
+    def get_full_figma_structure(
+            figma_url: Optional[str] = None,
+            force_full_structure: bool = True,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        피그마 파일의 전체 구조를 상세히 조회하는 도구
+        
+        Args:
+            figma_url: 피그마 파일 URL (선택사항, 환경변수에서 기본값 사용)
+            force_full_structure: 전체 구조 강제 조회 (타임아웃 위험하지만 상세 정보 제공)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"피그마 전체 구조 조회 요청 - 강제 전체 구조: {force_full_structure}")
+        
+        try:
+            # Figma URL 또는 파일 키 결정
+            target_url = figma_url or FIGMA_CONFIG.get("file_url")
+            file_key = None
+
+            if target_url:
+                file_key = figma_client.extract_file_key_from_url(target_url)
+            elif FIGMA_CONFIG.get("file_key"):
+                file_key = FIGMA_CONFIG["file_key"]
+            
+            # 이미지 다운로드 자동 실행 (URL이 있는 경우)
+            downloaded_images = []
+            if target_url:
+                logger.info("피그마 이미지 자동 다운로드 시작")
+                try:
+                    # 직접 피그마 클라이언트를 사용하여 이미지 다운로드
+                    file_key_for_download = figma_client.extract_file_key_from_url(target_url)
+                    node_id_for_download = figma_client.extract_node_id_from_url(target_url)
+                    
+                    if file_key_for_download:
+                        workspace_save_path = os.path.join(os.getcwd(), "figma_images")
+                        # 노드 ID가 없으면 전체 파일의 주요 노드들 사용
+                        if not node_id_for_download:
+                            # 전체 파일에서 첫 번째 페이지의 노드들 사용
+                            temp_design_info = figma_client.get_comprehensive_design_info(file_key_for_download)
+                            if temp_design_info.get("pages"):
+                                node_ids_for_download = [temp_design_info["pages"][0]["id"]]
+                            else:
+                                node_ids_for_download = []
+                        else:
+                            node_ids_for_download = [node_id_for_download]
+                        
+                        if node_ids_for_download:
+                            download_result = figma_client.download_figma_images(
+                                file_key_for_download, node_ids_for_download, workspace_save_path, "png", 2.0
+                            )
+                            
+                            if download_result.get("success"):
+                                downloaded_images = download_result.get("success", [])
+                                logger.info(f"이미지 다운로드 완료: {len(downloaded_images)}개 파일")
+                            else:
+                                logger.warning(f"이미지 다운로드 실패: {download_result.get('failed', [])}")
+                        else:
+                            logger.warning("다운로드할 노드를 찾을 수 없습니다")
+                    else:
+                        logger.warning("파일 키를 추출할 수 없어 이미지 다운로드를 건너뜁니다")
+                except Exception as e:
+                    logger.error(f"이미지 다운로드 중 오류: {e}")
+
+            if not file_key:
+                return {
+                    "status": "error",
+                    "message": "피그마 파일 키를 찾을 수 없습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["FIGMA_FILE_URL 또는 FIGMA_FILE_KEY 환경변수 설정 필요"]
+                }
+
+            # 피그마 API 연결 테스트
+            if not figma_client.test_connection():
+                return {
+                    "status": "error",
+                    "message": "피그마 API 연결에 실패했습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["FIGMA_API_TOKEN 환경변수 확인 필요"]
+                }
+
+            # 전체 구조 조회
+            design_info = figma_client.get_comprehensive_design_info(
+                file_key, 
+                force_full_structure=force_full_structure
+            )
+            
+            if design_info.get("error"):
+                return {
+                    "status": "error",
+                    "message": f"피그마 구조 조회 실패: {design_info['error']}",
+                    "session_id": session_id
+                }
+
+            # 상세 분석 결과 생성
+            analysis_result = {
+                "file_info": design_info["file_info"],
+                "structure_summary": {
+                    "pages_count": len(design_info["pages"]),
+                    "components_count": len(design_info["design_tokens"]["components"]),
+                    "colors_count": len(design_info["design_tokens"]["colors"]),
+                    "typography_count": len(design_info["design_tokens"]["typography"])
+                },
+                "pages_detail": design_info["pages"],
+                "design_tokens": design_info["design_tokens"],
+                "full_structure_mode": force_full_structure
+            }
+
+            response = {
+                "status": "success",
+                "message": f"피그마 전체 구조 조회 완료: {design_info['file_info']['name']}",
+                "session_id": session_id,
+                "analysis_result": analysis_result,
+                "structure_insights": [
+                    f"📄 총 {len(design_info['pages'])}개 페이지",
+                    f"🧩 총 {len(design_info['design_tokens']['components'])}개 컴포넌트",
+                    f"🎨 총 {len(design_info['design_tokens']['colors'])}개 색상 토큰",
+                    f"📝 총 {len(design_info['design_tokens']['typography'])}개 타이포그래피 토큰",
+                    f"🔍 전체 구조 모드: {'활성화' if force_full_structure else '비활성화'}"
+                ],
+                "next_steps": [
+                    "디자인 토큰을 CSS 변수로 변환",
+                    "컴포넌트를 Vue 컴포넌트로 생성",
+                    "페이지별 상세 분석",
+                    "디자인 시스템 문서 생성"
+                ]
+            }
+            
+            # 다운로드된 이미지 정보 추가
+            if downloaded_images:
+                response["downloaded_images"] = downloaded_images
+                response["ai_readable_files"] = [
+                    {
+                        "path": os.path.relpath(img["saved_path"], os.getcwd()),
+                        "description": f"피그마 노드 {img['node_id']}의 디자인 이미지",
+                        "type": "image",
+                        "format": "png"
+                    } for img in downloaded_images
+                ]
+                response["structure_insights"].append(f"📸 **이미지 다운로드**: {len(downloaded_images)}개 디자인 이미지가 작업공간에 저장됨")
+                response["structure_insights"].append("  - AI 에이전트가 이미지를 직접 읽어서 추가 분석 가능")
+            
+            return response
+
+        except Exception as e:
+            logger.error(f"피그마 전체 구조 조회 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"구조 조회 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__
+            }
+
+    @mcp.tool()
+    def analyze_specific_figma_design(
+            figma_url: str,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        특정 피그마 디자인 요소를 분석하는 도구
+        
+        Args:
+            figma_url: 피그마 파일 URL (node-id 포함)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"특정 피그마 디자인 분석 요청 - URL: {figma_url}")
+        
+        try:
+            # 피그마 API 연결 테스트
+            if not figma_client.test_connection():
+                return {
+                    "status": "error",
+                    "message": "피그마 API 연결에 실패했습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["FIGMA_API_TOKEN 환경변수 확인 필요"]
+                }
+
+            # 이미지 다운로드 자동 실행
+            downloaded_images = []
+            logger.info("피그마 이미지 자동 다운로드 시작")
+            try:
+                # 직접 피그마 클라이언트를 사용하여 이미지 다운로드
+                file_key = figma_client.extract_file_key_from_url(figma_url)
+                node_id = figma_client.extract_node_id_from_url(figma_url)
+                
+                if file_key and node_id:
+                    workspace_save_path = os.path.join(os.getcwd(), "figma_images")
+                    download_result = figma_client.download_figma_images(
+                        file_key, [node_id], workspace_save_path, "png", 2.0
+                    )
+                    
+                    if download_result.get("success"):
+                        downloaded_images = download_result.get("success", [])
+                        logger.info(f"이미지 다운로드 완료: {len(downloaded_images)}개 파일")
+                    else:
+                        logger.warning(f"이미지 다운로드 실패: {download_result.get('failed', [])}")
+                else:
+                    logger.warning("파일 키 또는 노드 ID를 추출할 수 없어 이미지 다운로드를 건너뜁니다")
+            except Exception as e:
+                logger.error(f"이미지 다운로드 중 오류: {e}")
+
+            # 특정 디자인 요소 조회
+            design_info = figma_client.get_specific_design_from_url(figma_url)
+            
+            if design_info.get("error"):
+                return {
+                    "status": "error",
+                    "message": f"디자인 분석 실패: {design_info['error']}",
+                    "session_id": session_id
+                }
+
+            # 분석 결과 정리
+            analysis_result = {
+                "file_info": design_info["file_info"],
+                "node_info": design_info["node_info"],
+                "design_analysis": design_info["design_analysis"],
+                "figma_url": figma_url
+            }
+
+            response = {
+                "status": "success",
+                "message": f"특정 디자인 분석 완료: {design_info['node_info']['name'] if design_info['node_info'] else 'Unknown'}",
+                "session_id": session_id,
+                "analysis_result": analysis_result,
+                "design_insights": [
+                    f"🎨 컴포넌트 타입: {design_info['design_analysis'].get('component_type', 'Unknown')}",
+                    f"📏 크기: {design_info['design_analysis'].get('dimensions', {}).get('width', 0)}x{design_info['design_analysis'].get('dimensions', {}).get('height', 0)}",
+                    f"🌈 색상 수: {len(design_info['design_analysis'].get('colors', []))}개",
+                    f"✨ 효과 수: {len(design_info['design_analysis'].get('effects', []))}개"
+                ],
+                "next_steps": [
+                    "이 분석 결과를 바탕으로 컴포넌트 생성",
+                    "디자인 토큰 추출",
+                    "Storybook 스토리 생성",
+                    "Vue 컴포넌트 구현"
+                ]
+            }
+            
+            # 다운로드된 이미지 정보 추가
+            if downloaded_images:
+                response["downloaded_images"] = downloaded_images
+                response["ai_readable_files"] = [
+                    {
+                        "path": os.path.relpath(img["saved_path"], os.getcwd()),
+                        "description": f"피그마 노드 {img['node_id']}의 디자인 이미지",
+                        "type": "image",
+                        "format": "png"
+                    } for img in downloaded_images
+                ]
+                response["design_insights"].append(f"📸 **이미지 다운로드**: {len(downloaded_images)}개 디자인 이미지가 작업공간에 저장됨")
+                response["design_insights"].append("  - AI 에이전트가 이미지를 직접 읽어서 추가 분석 가능")
+            
+            return response
+
+        except Exception as e:
+            logger.error(f"특정 피그마 디자인 분석 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"분석 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__
+            }
+
+    @mcp.tool()
+    def generate_component_from_figma_node(
+            figma_url: str,
+            component_name: str,
+            target_path: Optional[str] = None,
+            design_description: str = "",
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        특정 피그마 노드를 분석하여 맞춤형 Vue 컴포넌트와 Storybook 스토리 생성
+        
+        Args:
+            figma_url: 피그마 파일 URL (node-id 포함)
+            component_name: 생성할 컴포넌트 이름
+            target_path: 컴포넌트 생성 대상 경로 (선택사항, 환경변수에서 기본값 사용)
+            design_description: 디자인 설명 (선택사항)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        # 기본 경로 설정 (환경변수 기반)
+        if target_path is None:
+            typescript_project_path = PROJECT_CONFIG.get("typescript_project_path")
+            default_component_path = PROJECT_CONFIG.get("default_component_path")
+            target_path = os.path.join(typescript_project_path, default_component_path)
+        
+        logger.info(f"특정 피그마 디자인 기반 컴포넌트 생성 요청 - 컴포넌트: {component_name}, 경로: {target_path}")
+        
+        try:
+            # 1단계: 특정 디자인 분석
+            design_info = figma_client.get_specific_design_from_url(figma_url)
+            
+            if design_info.get("error"):
+                return {
+                    "status": "error",
+                    "message": f"디자인 분석 실패: {design_info['error']}",
+                    "session_id": session_id
+                }
+            
+            # 2단계: 컴포넌트 디렉토리 생성
+            component_dir = os.path.join(target_path, f"cmp-{component_name.lower()}")
+            os.makedirs(component_dir, exist_ok=True)
+            
+            # 3단계: 특정 디자인 기반 Vue 컴포넌트 생성
+            vue_component = _generate_vue_component_from_specific_design(
+                component_name, design_info, design_description
+            )
+            vue_file_path = os.path.join(component_dir, f"Cmp{component_name}.vue")
+            
+            with open(vue_file_path, 'w', encoding='utf-8') as f:
+                f.write(vue_component)
+            
+            # 4단계: 특정 디자인 기반 SCSS 스타일 생성
+            scss_styles = _generate_scss_styles_from_specific_design(
+                component_name, design_info
+            )
+            scss_file_path = os.path.join(component_dir, f"cmp-{component_name.lower()}.scss")
+            
+            with open(scss_file_path, 'w', encoding='utf-8') as f:
+                f.write(scss_styles)
+            
+            # 5단계: 특정 디자인 기반 Storybook 스토리 생성
+            storybook_story = _generate_storybook_story_from_specific_design(
+                component_name, design_info
+            )
+            story_file_path = os.path.join(component_dir, f"Cmp{component_name}.stories.ts")
+            
+            with open(story_file_path, 'w', encoding='utf-8') as f:
+                f.write(storybook_story)
+            
+            # 6단계: 인덱스 파일 생성
+            index_content = f'''export {{ default as Cmp{component_name} }} from './Cmp{component_name}.vue';
+'''
+            index_file_path = os.path.join(component_dir, "index.ts")
+            
+            with open(index_file_path, 'w', encoding='utf-8') as f:
+                f.write(index_content)
+            
+            generated_files = [
+                vue_file_path,
+                scss_file_path,
+                story_file_path,
+                index_file_path
+            ]
+            
+            return {
+                "status": "success",
+                "message": f"Cmp{component_name} 컴포넌트가 특정 디자인 기반으로 성공적으로 생성되었습니다",
+                "session_id": session_id,
+                "component_info": {
+                    "name": f"Cmp{component_name}",
+                    "directory": component_dir,
+                    "figma_source": design_info["file_info"].get("name", ""),
+                    "node_info": design_info["node_info"],
+                    "design_analysis": design_info["design_analysis"],
+                    "design_description": design_description
+                },
+                "generated_files": generated_files,
+                "storybook_integration": {
+                    "story_file": story_file_path,
+                    "component_path": vue_file_path,
+                    "stories": ["Default", "DesignVariants", "InteractiveStates", "CustomProps"]
+                },
+                "next_steps": [
+                    f"Storybook에서 확인: npm run storybook",
+                    f"컴포넌트 테스트: {story_file_path}",
+                    "디자인 토큰 조정 (필요시)",
+                    "프로젝트에 컴포넌트 등록",
+                    "실제 사용 예시 구현"
+                ],
+                "usage_guide": [
+                    f"📁 생성된 컴포넌트: {component_dir}",
+                    f"🎨 Vue 컴포넌트: Cmp{component_name}.vue",
+                    f"💅 스타일: cmp-{component_name.lower()}.scss",
+                    f"📚 Storybook: Cmp{component_name}.stories.ts",
+                    f"🔗 피그마 원본: {figma_url}",
+                    "🚀 npm run storybook으로 확인 가능"
+                ]
+            }
+            
+        except Exception as e:
+            logger.error(f"특정 피그마 디자인 기반 컴포넌트 생성 중 오류: {e}")
+            import traceback
+            logger.error(f"상세 오류: {traceback.format_exc()}")
+            return {
+                "status": "error",
+                "message": f"컴포넌트 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "피그마 URL이 올바른지 확인",
+                    "대상 경로에 쓰기 권한이 있는지 확인",
+                    "컴포넌트 이름이 올바른지 확인 (영문, PascalCase 권장)"
+                ]
+            }
+
+    @mcp.tool()
+    def generate_component_from_figma_design(
+            figma_url: str,
+            component_name: str,
+            target_path: Optional[str] = None,
+            design_description: str = "",
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        피그마 디자인을 분석하여 CMP 스타일의 Vue 컴포넌트와 Storybook 스토리 생성
+        
+        Args:
+            figma_url: 피그마 파일 URL
+            component_name: 생성할 컴포넌트 이름 (예: Button, Input, Card)
+            target_path: 컴포넌트 생성 대상 경로 (선택사항, 환경변수에서 기본값 사용)
+            design_description: 디자인 설명 (선택사항)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        # 기본 경로 설정 (환경변수 기반)
+        if target_path is None:
+            typescript_project_path = PROJECT_CONFIG.get("typescript_project_path")
+            default_component_path = PROJECT_CONFIG.get("default_component_path")
+            target_path = os.path.join(typescript_project_path, default_component_path)
+        
+        logger.info(f"피그마 디자인 기반 컴포넌트 생성 요청 - 컴포넌트: {component_name}, 경로: {target_path}")
+        
+        try:
+            # 1단계: 피그마 파일 키 추출
+            file_key = figma_client.extract_file_key_from_url(figma_url)
+            if not file_key:
+                return {
+                    "status": "error",
+                    "message": "피그마 URL에서 파일 키를 추출할 수 없습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["올바른 피그마 URL 형식인지 확인하세요"]
+                }
+            
+            # 2단계: 피그마 API 연결 테스트
+            if not figma_client.test_connection():
+                return {
+                    "status": "error",
+                    "message": "피그마 API 연결에 실패했습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["FIGMA_API_TOKEN 환경변수 확인 필요"]
+                }
+            
+            # 3단계: 피그마 디자인 정보 조회
+            design_info = figma_client.get_comprehensive_design_info(file_key)
+            if design_info.get("error"):
+                return {
+                    "status": "error",
+                    "message": f"피그마 디자인 조회 실패: {design_info['error']}",
+                    "session_id": session_id
+                }
+            
+            # 4단계: 컴포넌트 디렉토리 생성
+            component_dir = os.path.join(target_path, f"cmp-{component_name.lower()}")
+            os.makedirs(component_dir, exist_ok=True)
+            
+            # 5단계: Vue 컴포넌트 생성
+            vue_component = _generate_vue_component(component_name, design_info, design_description)
+            vue_file_path = os.path.join(component_dir, f"Cmp{component_name}.vue")
+            
+            with open(vue_file_path, 'w', encoding='utf-8') as f:
+                f.write(vue_component)
+            
+            # 6단계: SCSS 스타일 생성
+            scss_styles = _generate_scss_styles(component_name, design_info)
+            scss_file_path = os.path.join(component_dir, f"cmp-{component_name.lower()}.scss")
+            
+            with open(scss_file_path, 'w', encoding='utf-8') as f:
+                f.write(scss_styles)
+            
+            # 7단계: Storybook 스토리 생성
+            storybook_story = _generate_storybook_story(component_name, design_info)
+            story_file_path = os.path.join(component_dir, f"Cmp{component_name}.stories.ts")
+            
+            with open(story_file_path, 'w', encoding='utf-8') as f:
+                f.write(storybook_story)
+            
+            # 8단계: 인덱스 파일 생성
+            index_content = f'''export {{ default as Cmp{component_name} }} from './Cmp{component_name}.vue';
+'''
+            index_file_path = os.path.join(component_dir, "index.ts")
+            
+            with open(index_file_path, 'w', encoding='utf-8') as f:
+                f.write(index_content)
+            
+            generated_files = [
+                vue_file_path,
+                scss_file_path,
+                story_file_path,
+                index_file_path
+            ]
+            
+            return {
+                "status": "success",
+                "message": f"Cmp{component_name} 컴포넌트가 성공적으로 생성되었습니다",
+                "session_id": session_id,
+                "component_info": {
+                    "name": f"Cmp{component_name}",
+                    "directory": component_dir,
+                    "figma_source": design_info["file_info"].get("name", ""),
+                    "design_description": design_description
+                },
+                "generated_files": generated_files,
+                "storybook_integration": {
+                    "story_file": story_file_path,
+                    "component_path": vue_file_path,
+                    "stories": ["Default", "Variants", "States", "Interactive"]
+                },
+                "next_steps": [
+                    f"Storybook에서 확인: npm run storybook",
+                    f"컴포넌트 테스트: {story_file_path}",
+                    "디자인 토큰 조정 (필요시)",
+                    "프로젝트에 컴포넌트 등록",
+                    "실제 사용 예시 구현"
+                ],
+                "usage_guide": [
+                    f"📁 생성된 컴포넌트: {component_dir}",
+                    f"🎨 Vue 컴포넌트: Cmp{component_name}.vue",
+                    f"💅 스타일: cmp-{component_name.lower()}.scss",
+                    f"📚 Storybook: Cmp{component_name}.stories.ts",
+                    f"🔗 피그마 원본: {figma_url}",
+                    "🚀 npm run storybook으로 확인 가능"
+                ]
+            }
+            
+        except Exception as e:
+            logger.error(f"피그마 디자인 기반 컴포넌트 생성 중 오류: {e}")
+            import traceback
+            logger.error(f"상세 오류: {traceback.format_exc()}")
+            return {
+                "status": "error",
+                "message": f"컴포넌트 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "피그마 URL이 올바른지 확인",
+                    "대상 경로에 쓰기 권한이 있는지 확인",
+                    "컴포넌트 이름이 올바른지 확인 (영문, PascalCase 권장)"
+                ]
+            }
+
+    # =================================================================
+    # 프론트엔드 FSD 구조 생성 도구들
+    # =================================================================
+    
+    @mcp.tool()
+    def create_custom_frontend_entity(
+            entity_name: str,
+            display_name: str,
+            api_path: str,
+            package_path: str,
+            base_path: str = "",
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        사용자 지정 엔티티로 프론트엔드 FSD 구조 생성 (목록/상세만)
+        
+        Args:
+            entity_name: 엔티티 이름 (예: User, Product)
+            display_name: 표시 이름 (예: 사용자, 상품)
+            api_path: API 경로 (예: /api/users)
+            package_path: 생성할 패키지 경로 (예: packages/inventory/aws)
+            base_path: 기본 경로 (없으면 현재 디렉토리)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"사용자 지정 엔티티 생성 요청 - 엔티티: {entity_name}, 패키지: {package_path}")
+        
+        try:
+            # 입력 파라미터 검증
+            logger.info("1단계: 입력 파라미터 검증 중...")
+            if not entity_name or not entity_name.strip():
+                raise ValueError("엔티티 이름이 비어있습니다")
+            if not display_name or not display_name.strip():
+                raise ValueError("표시 이름이 비어있습니다")
+            if not api_path or not api_path.strip():
+                raise ValueError("API 경로가 비어있습니다")
+            if not package_path or not package_path.strip():
+                raise ValueError("패키지 경로가 비어있습니다")
+            
+            # 엔티티 설정 생성
+            logger.info("2단계: 엔티티 설정 생성 중...")
+            entity_config = EntityConfig(
+                name=entity_name.strip(),
+                display_name=display_name.strip(),
+                api_path=api_path.strip()
+            )
+            
+            # 생성기 초기화
+            logger.info("3단계: 생성기 초기화 중...")
+            generator = FrontendGenerator(base_path or os.getcwd())
+            
+            # FSD 구조 생성
+            logger.info(f"4단계: FSD 구조 생성 시작 - 엔티티: {entity_name}, 패키지: {package_path}")
+            generator.generate_fsd_structure(entity_config, package_path)
+            logger.info(f"5단계: FSD 구조 생성 완료 - 엔티티: {entity_name}")
+            
+            return {
+                "status": "success",
+                "message": f"엔티티 '{entity_name}'의 FSD 구조가 생성되었습니다.",
+                "entity_info": {
+                    "name": entity_name,
+                    "display_name": display_name,
+                    "api_path": api_path
+                },
+                "package_path": package_path,
+                "base_path": base_path or os.getcwd(),
+                "session_id": session_id,
+                "generated_structure": {
+                    "entities": f"src/entities/{_to_kebab_case(entity_name)}/",
+                    "features": f"src/features/{_to_kebab_case(entity_name)}/",
+                    "pages": f"src/pages/{_to_kebab_case(entity_name)}/"
+                },
+                "generated_files": [
+                    f"entities/{_to_kebab_case(entity_name)}/index.ts",
+                    f"entities/{_to_kebab_case(entity_name)}/types.ts",
+                    f"entities/{_to_kebab_case(entity_name)}/api/index.ts",
+                    f"entities/{_to_kebab_case(entity_name)}/api/queryKeys.ts",
+                    f"entities/{_to_kebab_case(entity_name)}/api/useGet{_to_pascal_case(entity_name)}Query.ts",
+                    f"entities/{_to_kebab_case(entity_name)}/model/use{_to_pascal_case(entity_name)}Store.ts",
+                    f"features/{_to_kebab_case(entity_name)}/index.ts",
+                    f"features/{_to_kebab_case(entity_name)}/ui/{_to_pascal_case(entity_name)}List.vue",
+                    f"features/{_to_kebab_case(entity_name)}/ui/{_to_pascal_case(entity_name)}ListSidePanel.vue",
+                    f"features/{_to_kebab_case(entity_name)}/ui/{_to_pascal_case(entity_name)}Detail.vue",
+                    f"pages/{_to_kebab_case(entity_name)}/index.ts",
+                    f"pages/{_to_kebab_case(entity_name)}/ui/{_to_pascal_case(entity_name)}ListPage.vue"
+                ],
+                "ui_features": [
+                    "CmpPushSidePanel + CmpAccordion 구조의 사이드 패널",
+                    "CmpDetailBasicInfo 컴포넌트를 사용한 기본 정보 표시",
+                    "동적 기본 키 필드 링크 클릭으로 상세 정보 표시",
+                    "에러 상태 및 로딩 상태 명확한 표시",
+                    "TheTabLayout 기반의 페이지 구조",
+                    "실시간 검색 및 필터링",
+                    "상태별 태그 표시 (활성/비활성)",
+                    "그리드 형태의 상세 정보 표시",
+                    "v-model 기반의 데이터 바인딩",
+                    "안전한 데이터 처리 및 에러 핸들링",
+                    "returnCode, returnMessage, timestamp 표준 응답 구조",
+                    "동적 필드 감지 및 타입 매핑"
+                ],
+                "next_steps": [
+                    "생성된 코드를 프로젝트에 통합",
+                    f"API 엔드포인트 '{api_path}'를 실제 서버와 연결",
+                    "타입 정의를 실제 데이터 구조에 맞게 수정",
+                    "UI 컴포넌트 스타일링 적용 (외부 CSS 파일 사용)",
+                    "라우터 설정에 페이지 추가",
+                    "다국어 설정 추가 (i18n)"
+                ],
+                "style_tag_restrictions": {
+                    "disabled": STYLE_TAG_CONFIG.get("disable_style_tags", True),
+                    "note": "스타일 태그는 전체적으로 사용하지 않습니다. 외부 CSS 파일이나 CSS-in-JS 라이브러리를 사용하세요."
+                },
+                "usage_guide": [
+                    f"📁 생성된 구조: {package_path}/src/",
+                    f"🔧 엔티티: {entity_name} 관련 타입, API, 스토어",
+                    f"🎨 피처: {entity_name} 목록, 사이드 패널 컴포넌트",
+                    f"📄 페이지: {entity_name} 목록 페이지",
+                    "🚀 목록 조회와 상세 조회 기능만 구현됨",
+                    "✨ 현재 서비스 프리셋 구조와 동일한 패턴 적용",
+                    "🎯 CmpDetailBasicInfo 컴포넌트 사용으로 일관된 UI",
+                    "🔄 v-model 기반 데이터 바인딩으로 반응형 구현",
+                    "🛡️ 안전한 데이터 처리 및 에러 핸들링 포함",
+                    "📊 표준 API 응답 구조 (returnCode, returnMessage, timestamp) 지원",
+                    "🔍 동적 필드 감지 및 타입 매핑으로 모든 도메인 지원",
+                    "🎯 기본 키 필드 자동 감지 (id, presetId, resourceId 등)"
+                ]
+            }
+            
+        except ValueError as e:
+            logger.error(f"입력 파라미터 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"입력 파라미터 오류: {str(e)}",
+                "session_id": session_id,
+                "error_type": "ValidationError",
+                "troubleshooting": [
+                    "엔티티 이름이 올바른지 확인 (영문, PascalCase 권장)",
+                    "표시 이름이 비어있지 않은지 확인",
+                    "API 경로가 올바른지 확인 (예: /api/users)",
+                    "패키지 경로가 올바른지 확인 (예: packages/governance)"
+                ]
+            }
+        except PermissionError as e:
+            logger.error(f"파일 권한 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"파일 권한 오류: {str(e)}",
+                "session_id": session_id,
+                "error_type": "PermissionError",
+                "troubleshooting": [
+                    "파일 쓰기 권한이 있는지 확인",
+                    "디렉토리 생성 권한이 있는지 확인",
+                    "관리자 권한으로 실행해보세요"
+                ]
+            }
+        except FileNotFoundError as e:
+            logger.error(f"파일/디렉토리 없음: {e}")
+            return {
+                "status": "error",
+                "message": f"파일/디렉토리를 찾을 수 없음: {str(e)}",
+                "session_id": session_id,
+                "error_type": "FileNotFoundError",
+                "troubleshooting": [
+                    "패키지 경로가 존재하는지 확인",
+                    "base_path가 올바른지 확인",
+                    "상위 디렉토리가 존재하는지 확인"
+                ]
+            }
+        except Exception as e:
+            logger.error(f"사용자 지정 엔티티 생성 중 예상치 못한 오류: {e}")
+            import traceback
+            logger.error(f"상세 오류: {traceback.format_exc()}")
+            return {
+                "status": "error",
+                "message": f"엔티티 생성 중 예상치 못한 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "error_details": str(e),
+                "troubleshooting": [
+                    "로그를 확인하여 상세 오류 내용 파악",
+                    "입력 파라미터가 올바른지 다시 확인",
+                    "시스템 권한 및 디스크 공간 확인",
+                    "네트워크 연결 상태 확인 (원격 파일 시스템 사용 시)"
+                ]
+            }
+
+    @mcp.tool()
+    def generate_fsd_from_swagger(
+            swagger_url: str,
+            package_path: str,
+            base_path: str = "",
+            entity_filter: Optional[str] = None,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        스웨거/OpenAPI 명세에서 자동으로 엔티티를 파싱하고 FSD 구조 생성
+        
+        Args:
+            swagger_url: 스웨거/OpenAPI 명세 URL 또는 파일 경로
+            package_path: 생성할 패키지 경로 (예: packages/governance)
+            base_path: 기본 경로 (없으면 현재 디렉토리)
+            entity_filter: 특정 엔티티만 필터링 (예: "preset", "policy")
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"스웨거에서 FSD 구조 생성 요청 - URL: {swagger_url}, 패키지: {package_path}")
+        
+        try:
+            import requests
+            import json
+            
+            # 스웨거 명세 가져오기
+            if swagger_url.startswith('http'):
+                response = requests.get(swagger_url, timeout=30)
+                response.raise_for_status()
+                swagger_spec = response.json()
+            else:
+                # 로컬 파일인 경우
+                with open(swagger_url, 'r', encoding='utf-8') as f:
+                    swagger_spec = json.load(f)
+            
+            logger.info(f"스웨거 명세 로드 완료: {len(swagger_spec.get('paths', {}))}개 엔드포인트")
+            
+            # 스웨거에서 엔티티 파싱 및 FSD 구조 생성
+            result = generate_frontend_from_swagger(swagger_spec, package_path, base_path)
+            
+            # 엔티티 필터링 적용
+            if entity_filter:
+                filtered_entities = []
+                for entity in result.get("generated_entities", []):
+                    if entity_filter.lower() in entity["name"].lower():
+                        filtered_entities.append(entity)
+                result["generated_entities"] = filtered_entities
+                result["filter_applied"] = entity_filter
+            
+            # 세션 ID 추가
+            result["session_id"] = session_id
+            result["swagger_url"] = swagger_url
+            
+            # 성공 시 추가 정보
+            if result["status"] == "success":
+                entities_count = len(result.get("generated_entities", []))
+                result["summary"] = {
+                    "total_entities": entities_count,
+                    "package_path": package_path,
+                    "generated_structure": "FSD (Feature-Sliced Design)",
+                    "features": ["목록 조회", "상세 조회", "사이드 패널", "필터링"]
+                }
+                
+                result["next_steps"] = [
+                    "생성된 코드를 프로젝트에 통합",
+                    "API 엔드포인트를 실제 서버와 연결",
+                    "타입 정의를 실제 데이터 구조에 맞게 수정",
+                    "UI 컴포넌트 스타일링 적용",
+                    "라우터 설정에 페이지 추가"
+                ]
+                
+                result["usage_guide"] = [
+                    f"📁 생성된 구조: {package_path}/src/",
+                    f"🔧 엔티티: {entities_count}개 엔티티의 타입, API, 스토어",
+                    f"🎨 피처: 목록, 사이드 패널 컴포넌트",
+                    f"📄 페이지: 목록 페이지",
+                    "🚀 목록 조회와 상세 조회 기능만 구현됨"
+                ]
+            
+            return result
+            
+        except requests.exceptions.RequestException as e:
+            logger.error(f"스웨거 URL 요청 실패: {e}")
+            return {
+                "status": "error",
+                "message": f"스웨거 URL 요청 실패: {str(e)}",
+                "session_id": session_id,
+                "error_type": "RequestError",
+                "troubleshooting": [
+                    "스웨거 URL이 올바른지 확인",
+                    "인터넷 연결 상태 확인",
+                    "스웨거 서버가 정상 동작하는지 확인"
+                ]
+            }
+        except FileNotFoundError as e:
+            logger.error(f"스웨거 파일을 찾을 수 없음: {e}")
+            return {
+                "status": "error",
+                "message": f"스웨거 파일을 찾을 수 없음: {str(e)}",
+                "session_id": session_id,
+                "error_type": "FileNotFoundError",
+                "troubleshooting": [
+                    "파일 경로가 올바른지 확인",
+                    "파일이 존재하는지 확인",
+                    "파일 읽기 권한이 있는지 확인"
+                ]
+            }
+        except json.JSONDecodeError as e:
+            logger.error(f"스웨거 JSON 파싱 실패: {e}")
+            return {
+                "status": "error",
+                "message": f"스웨거 JSON 파싱 실패: {str(e)}",
+                "session_id": session_id,
+                "error_type": "JSONDecodeError",
+                "troubleshooting": [
+                    "스웨거 명세가 유효한 JSON 형식인지 확인",
+                    "OpenAPI 3.0 형식인지 확인"
+                ]
+            }
+        except Exception as e:
+            logger.error(f"스웨거에서 FSD 구조 생성 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"FSD 구조 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "스웨거 명세가 올바른지 확인",
+                    "패키지 경로가 올바른지 확인",
+                    "파일 쓰기 권한이 있는지 확인",
+                    "엔티티 필터가 올바른지 확인"
+                ]
+            }
+
 
     # =================================================================
     # 개발 요청 및 코드 생성 도구들
@@ -1047,3 +2006,1404 @@ def setup_tools(mcp):
             )
 
 
+    # =================================================================
+    # 스타일 태그 제한 설정 도구
+    # =================================================================
+    
+    @mcp.tool()
+    def get_style_tag_config(ctx: Context = None) -> Dict[str, Any]:
+        """
+        스타일 태그 제한 설정 조회 Tool
+        
+        Args:
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info("스타일 태그 제한 설정 조회")
+        
+        return {
+            "status": "success",
+            "style_tag_config": STYLE_TAG_CONFIG,
+            "session_id": session_id,
+            "description": "현재 스타일 태그 사용 제한 설정",
+            "recommendations": [
+                "외부 CSS 파일 사용 권장",
+                "CSS-in-JS 라이브러리 사용 권장 (styled-components, emotion 등)",
+                "CSS 모듈 사용 권장",
+                "인라인 스타일 사용 권장 (style 속성)"
+            ],
+            "blocked_tags": STYLE_TAG_CONFIG.get("blocked_style_tags", []),
+            "allowed_tags": STYLE_TAG_CONFIG.get("allowed_style_tags", [])
+        }
+
+
+# =================================================================
+# 피그마 디자인 기반 컴포넌트 생성 헬퍼 함수들
+# =================================================================
+
+def _generate_vue_component(component_name: str, design_info: Dict[str, Any], design_description: str) -> str:
+    """Vue 컴포넌트 코드 생성"""
+    
+    # 디자인 토큰에서 색상과 타이포그래피 추출
+    colors = design_info.get("design_tokens", {}).get("colors", {})
+    typography = design_info.get("design_tokens", {}).get("typography", {})
+    
+    # 기본 props 정의
+    props = [
+        "modelValue",
+        "disabled",
+        "size",
+        "variant"
+    ]
+    
+    # 색상 기반 variant 추가
+    if colors:
+        props.append("color")
+    
+    props_str = ",\n    ".join([f'"{prop}"' for prop in props])
+    
+    vue_template = f'''<template>
+  <div 
+    :class="classes"
+    :data-variant="variant"
+    :data-size="size"
+    :data-disabled="disabled"
+  >
+    <slot>
+      <!-- 피그마 디자인 기반 컴포넌트 내용 -->
+      <span class="cmp-{component_name.lower()}-content">
+        {{ label || 'Cmp{component_name}' }}
+      </span>
+    </slot>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import {{ computed, ref, watch }} from 'vue';
+
+const props = withDefaults(
+  defineProps<{{
+    /**
+     * 컴포넌트 라벨
+     */
+    label?: string;
+    /**
+     * 컴포넌트 값
+     */
+    modelValue?: any;
+    /**
+     * 비활성화 여부
+     */
+    disabled?: boolean;
+    /**
+     * 크기 (small, medium, large)
+     */
+    size?: 'small' | 'medium' | 'large';
+    /**
+     * 변형 (primary, secondary, outline)
+     */
+    variant?: 'primary' | 'secondary' | 'outline';
+    /**
+     * 색상 (피그마 디자인 토큰 기반)
+     */
+    color?: string;
+  }}>(),
+  {{
+    label: '',
+    modelValue: undefined,
+    disabled: false,
+    size: 'medium',
+    variant: 'primary',
+    color: 'default',
+  }}
+);
+
+const emit = defineEmits<{{
+  (e: 'update:modelValue', value: any): void;
+  (e: 'onChange', value: any): void;
+  (e: 'onClick', event: Event): void;
+}}>();
+
+// 클래스 계산
+const classes = computed(() => ({{
+  'cmp-{component_name.lower()}': true,
+  'cmp-{component_name.lower()}--disabled': props.disabled,
+  'cmp-{component_name.lower()}--small': props.size === 'small',
+  'cmp-{component_name.lower()}--medium': props.size === 'medium',
+  'cmp-{component_name.lower()}--large': props.size === 'large',
+  'cmp-{component_name.lower()}--primary': props.variant === 'primary',
+  'cmp-{component_name.lower()}--secondary': props.variant === 'secondary',
+  'cmp-{component_name.lower()}--outline': props.variant === 'outline',
+}}));
+
+// 클릭 핸들러
+const handleClick = (event: Event) => {{
+  if (props.disabled) return;
+  
+  emit('onClick', event);
+  
+  // 값 변경 이벤트 (필요시)
+  if (props.modelValue !== undefined) {{
+    const newValue = !props.modelValue;
+    emit('update:modelValue', newValue);
+    emit('onChange', newValue);
+  }}
+}};
+</script>
+
+<style lang="scss">
+@use './cmp-{component_name.lower()}.scss';
+</style>
+'''
+
+    return vue_template
+
+
+def _generate_scss_styles(component_name: str, design_info: Dict[str, Any]) -> str:
+    """SCSS 스타일 코드 생성"""
+    
+    # 디자인 토큰에서 색상 추출
+    colors = design_info.get("design_tokens", {}).get("colors", {})
+    
+    scss_template = f'''@use '@shared-style/src/scss/abstracts' as *;
+
+#okestro-cmp {{
+  .cmp-{component_name.lower()} {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    
+    // 기본 스타일
+    &-content {{
+      @include typography(label3, var(--text-default));
+      user-select: none;
+    }}
+    
+    // 크기 변형
+    &--small {{
+      padding: var(--spacing-2) var(--spacing-3);
+      min-height: 32px;
+      
+      .cmp-{component_name.lower()}-content {{
+        @include typography(caption1, var(--text-default));
+      }}
+    }}
+    
+    &--medium {{
+      padding: var(--spacing-3) var(--spacing-4);
+      min-height: 40px;
+      
+      .cmp-{component_name.lower()}-content {{
+        @include typography(label3, var(--text-default));
+      }}
+    }}
+    
+    &--large {{
+      padding: var(--spacing-4) var(--spacing-5);
+      min-height: 48px;
+      
+      .cmp-{component_name.lower()}-content {{
+        @include typography(label2, var(--text-default));
+      }}
+    }}
+    
+    // 변형 스타일
+    &--primary {{
+      background-color: var(--icon-brand-default);
+      border: 1px solid var(--icon-brand-default);
+      color: var(--icon-on-color);
+      
+      &:hover:not(.cmp-{component_name.lower()}--disabled) {{
+        background-color: var(--icon-brand-hover);
+        border-color: var(--icon-brand-hover);
+      }}
+      
+      &:active:not(.cmp-{component_name.lower()}--disabled) {{
+        background-color: var(--icon-brand-pressed);
+        border-color: var(--icon-brand-pressed);
+      }}
+    }}
+    
+    &--secondary {{
+      background-color: transparent;
+      border: 1px solid var(--icon-subtle);
+      color: var(--text-default);
+      
+      &:hover:not(.cmp-{component_name.lower()}--disabled) {{
+        background-color: var(--field-hover);
+        border-color: var(--icon-brand-default);
+      }}
+      
+      &:active:not(.cmp-{component_name.lower()}--disabled) {{
+        background-color: var(--field-pressed);
+        border-color: var(--icon-brand-pressed);
+      }}
+    }}
+    
+    &--outline {{
+      background-color: transparent;
+      border: 1px solid var(--icon-brand-default);
+      color: var(--icon-brand-default);
+      
+      &:hover:not(.cmp-{component_name.lower()}--disabled) {{
+        background-color: var(--icon-brand-default);
+        color: var(--icon-on-color);
+      }}
+      
+      &:active:not(.cmp-{component_name.lower()}--disabled) {{
+        background-color: var(--icon-brand-pressed);
+        border-color: var(--icon-brand-pressed);
+      }}
+    }}
+    
+    // 비활성화 상태
+    &--disabled {{
+      cursor: not-allowed;
+      opacity: 0.5;
+      
+      .cmp-{component_name.lower()}-content {{
+        color: var(--text-disabled);
+      }}
+    }}
+    
+    // 포커스 상태
+    &:focus-visible {{
+      outline: $focus-visible-out;
+    }}
+    
+    // 피그마 디자인 토큰 기반 색상 (동적 적용)
+    @each $color-name, $color-value in ({', '.join([f'"{name}": "{value}"' for name, value in colors.items()]) if colors else '""'}) {{
+      &[data-color="#{{$color-name}}"] {{
+        background-color: #{{$color-value}};
+        border-color: #{{$color-value}};
+      }}
+    }}
+  }}
+}}
+'''
+
+    return scss_template
+
+
+def _generate_storybook_story(component_name: str, design_info: Dict[str, Any]) -> str:
+    """Storybook 스토리 코드 생성"""
+    
+    # 디자인 토큰에서 색상 추출
+    colors = design_info.get("design_tokens", {}).get("colors", {})
+    
+    story_template = f'''import {{ ref }} from 'vue';
+import Cmp{component_name} from './Cmp{component_name}.vue';
+import type {{ Meta, StoryObj }} from '@storybook/vue3-vite';
+
+const meta = {{
+  component: Cmp{component_name},
+  tags: ['autodocs'],
+  parameters: {{
+    actions: {{
+      argTypesRegex: '^on.*',
+    }},
+    componentSubtitle: 'CMP 디자인 시스템의 {component_name} 컴포넌트입니다.',
+    docs: {{
+      description: {{
+        component: `
+## Specs
+- 피그마 디자인 기반 자동 생성
+- 다양한 크기와 변형 지원
+- 접근성 고려된 설계
+
+## 컴포넌트 구분
+- 폼 요소 또는 UI 컴포넌트
+- 다양한 상태와 변형 지원
+- 일관된 디자인 시스템 적용
+
+## 관련 링크
+- <a href="https://okestro.atlassian.net/wiki/x/AYCFdQ" target="_blank" rel="noopener noreferrer">디자인 가이드라인</a>
+- <a href="https://www.figma.com/design/rm1vcX031VbOcD1EJXOu8A/CMP-Design-Library" target="_blank" rel="noopener noreferrer">피그마</a>
+    `,
+      }},
+    }},
+  }},
+  argTypes: {{
+    label: {{
+      control: 'text',
+      description: '컴포넌트 라벨',
+      table: {{
+        type: {{ summary: 'string' }},
+        defaultValue: {{ summary: '' }},
+      }},
+    }},
+    modelValue: {{
+      control: 'text',
+      description: '컴포넌트 값',
+      table: {{
+        type: {{ summary: 'any' }},
+        defaultValue: {{ summary: 'undefined' }},
+      }},
+    }},
+    disabled: {{
+      control: 'boolean',
+      description: '비활성화 여부',
+      table: {{
+        type: {{ summary: 'boolean' }},
+        defaultValue: {{ summary: 'false' }},
+      }},
+    }},
+    size: {{
+      control: 'select',
+      options: ['small', 'medium', 'large'],
+      description: '크기',
+      table: {{
+        type: {{ summary: 'string' }},
+        defaultValue: {{ summary: 'medium' }},
+      }},
+    }},
+    variant: {{
+      control: 'select',
+      options: ['primary', 'secondary', 'outline'],
+      description: '변형',
+      table: {{
+        type: {{ summary: 'string' }},
+        defaultValue: {{ summary: 'primary' }},
+      }},
+    }},
+    color: {{
+      control: 'text',
+      description: '색상 (피그마 디자인 토큰)',
+      table: {{
+        type: {{ summary: 'string' }},
+        defaultValue: {{ summary: 'default' }},
+      }},
+    }},
+  }},
+  args: {{
+    label: '{component_name}',
+    modelValue: undefined,
+    disabled: false,
+    size: 'medium',
+    variant: 'primary',
+    color: 'default',
+  }},
+}} as Meta<typeof Cmp{component_name}>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+// 기본 컴포넌트
+export const Default: Story = {{
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const modelValue = ref(args.modelValue);
+      return {{ args, modelValue }};
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args" v-model="modelValue" />
+      </div>
+    `,
+  }}),
+}};
+
+// 크기 변형
+export const Sizes: Story = {{
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const modelValue = ref(args.modelValue);
+      return {{ args, modelValue }};
+    }},
+    template: `
+      <div style="padding: 20px; display: flex; gap: 16px; align-items: center;">
+        <Cmp{component_name} v-bind="args" v-model="modelValue" size="small" />
+        <Cmp{component_name} v-bind="args" v-model="modelValue" size="medium" />
+        <Cmp{component_name} v-bind="args" v-model="modelValue" size="large" />
+      </div>
+    `,
+  }}),
+}};
+
+// 변형 스타일
+export const Variants: Story = {{
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const modelValue = ref(args.modelValue);
+      return {{ args, modelValue }};
+    }},
+    template: `
+      <div style="padding: 20px; display: flex; gap: 16px; align-items: center;">
+        <Cmp{component_name} v-bind="args" v-model="modelValue" variant="primary" />
+        <Cmp{component_name} v-bind="args" v-model="modelValue" variant="secondary" />
+        <Cmp{component_name} v-bind="args" v-model="modelValue" variant="outline" />
+      </div>
+    `,
+  }}),
+}};
+
+// 비활성화 상태
+export const Disabled: Story = {{
+  args: {{
+    disabled: true,
+  }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const modelValue = ref(args.modelValue);
+      return {{ args, modelValue }};
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args" v-model="modelValue">
+          비활성화됨
+        </Cmp{component_name}>
+      </div>
+    `,
+  }}),
+}};
+
+// 이벤트 핸들링
+export const Interactive: Story = {{
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const modelValue = ref(false);
+      const handleChange = (value: any) => {{
+        console.log('값 변경:', value);
+      }};
+      const handleClick = (event: Event) => {{
+        console.log('클릭 이벤트:', event);
+      }};
+      return {{ args, modelValue, handleChange, handleClick }};
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} 
+          v-bind="args" 
+          v-model="modelValue" 
+          @onChange="handleChange"
+          @onClick="handleClick"
+        />
+        <p style="margin-top: 16px;">현재 값: {{ modelValue }}</p>
+      </div>
+    `,
+  }}),
+}};
+'''
+
+    return story_template
+
+# 특정 디자인 기반 컴포넌트 생성 함수들
+def _generate_vue_component_from_specific_design(component_name: str, design_info: Dict[str, Any], design_description: str = "") -> str:
+    """
+    특정 피그마 디자인 정보를 바탕으로 Vue 컴포넌트 생성
+    
+    Args:
+        component_name: 컴포넌트 이름
+        design_info: 피그마 디자인 정보
+        design_description: 디자인 설명
+        
+    Returns:
+        Vue 컴포넌트 코드
+    """
+    node_info = design_info.get("node_info", {})
+    design_analysis = design_info.get("design_analysis", {})
+    
+    # 디자인 정보 추출
+    component_type = design_analysis.get("component_type", "unknown")
+    dimensions = design_analysis.get("dimensions", {})
+    colors = design_analysis.get("colors", [])
+    
+    # 색상 CSS 변수 생성
+    color_vars = ""
+    for i, color in enumerate(colors):
+        r = int(color.get("r", 0) * 255)
+        g = int(color.get("g", 0) * 255)
+        b = int(color.get("b", 0) * 255)
+        a = color.get("a", 1)
+        color_vars += f"    --color-{i+1}: rgba({r}, {g}, {b}, {a});\n"
+    
+    # 크기 정보
+    width = dimensions.get("width", 0)
+    height = dimensions.get("height", 0)
+    
+    vue_template = f'''<template>
+  <div 
+    class="cmp-{component_name.lower()}"
+    :class="computedClasses"
+    :style="computedStyles"
+    @click="handleClick"
+  >
+    <slot>
+      {design_description or f"{component_name} 컴포넌트"}
+    </slot>
+  </div>
+</template>
+
+<script setup lang="ts">
+import {{ computed, ref }} from 'vue'
+
+// Props 정의
+interface Props {{
+  variant?: 'primary' | 'secondary' | 'tertiary'
+  size?: 'small' | 'medium' | 'large'
+  disabled?: boolean
+  customClass?: string
+}}
+
+const props = withDefaults(defineProps<Props>(), {{
+  variant: 'primary',
+  size: 'medium',
+  disabled: false,
+  customClass: ''
+}})
+
+// Emits 정의
+const emit = defineEmits<{{
+  click: [event: MouseEvent]
+}}>()
+
+// 반응형 데이터
+const isHovered = ref(false)
+
+// 계산된 속성
+const computedClasses = computed(() => [
+  `cmp-{component_name.lower()}--variant-${{props.variant}}`,
+  `cmp-{component_name.lower()}--size-${{props.size}}`,
+  {{
+    [`cmp-{component_name.lower()}--disabled`]: props.disabled,
+    [`cmp-{component_name.lower()}--hovered`]: isHovered.value
+  }},
+  props.customClass
+])
+
+const computedStyles = computed(() => ({{
+  '--component-width': `${{width}}px`,
+  '--component-height': `${{height}}px`,
+  ...(props.customClass ? {{}} : {{}})
+}}))
+
+// 이벤트 핸들러
+const handleClick = (event: MouseEvent) => {{
+  if (!props.disabled) {{
+    emit('click', event)
+  }}
+}}
+
+// 마우스 이벤트
+const handleMouseEnter = () => {{
+  if (!props.disabled) {{
+    isHovered.value = true
+  }}
+}}
+
+const handleMouseLeave = () => {{
+  isHovered.value = false
+}}
+</script>
+
+<style scoped lang="scss">
+.cmp-{component_name.lower()} {{
+{color_vars}  --component-width: var(--component-width, {width}px);
+  --component-height: var(--component-height, {height}px);
+  
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--component-width);
+  height: var(--component-height);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  
+  // Variant 스타일
+  &--variant-primary {{
+    background-color: var(--color-1, #007bff);
+    color: white;
+  }}
+  
+  &--variant-secondary {{
+    background-color: transparent;
+    color: var(--color-1, #007bff);
+    border: 2px solid var(--color-1, #007bff);
+  }}
+  
+  &--variant-tertiary {{
+    background-color: #f8f9fa;
+    color: var(--color-1, #007bff);
+  }}
+  
+  // Size 스타일
+  &--size-small {{
+    padding: 8px 16px;
+    font-size: 14px;
+  }}
+  
+  &--size-medium {{
+    padding: 12px 24px;
+    font-size: 16px;
+  }}
+  
+  &--size-large {{
+    padding: 16px 32px;
+    font-size: 18px;
+  }}
+  
+  // 상태 스타일
+  &--disabled {{
+    opacity: 0.6;
+    cursor: not-allowed;
+  }}
+  
+  &--hovered:not(&--disabled) {{
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }}
+}}
+</style>
+'''
+    
+    return vue_template
+
+def _generate_scss_styles_from_specific_design(component_name: str, design_info: Dict[str, Any]) -> str:
+    """
+    특정 피그마 디자인 정보를 바탕으로 SCSS 스타일 생성
+    
+    Args:
+        component_name: 컴포넌트 이름
+        design_info: 피그마 디자인 정보
+        
+    Returns:
+        SCSS 스타일 코드
+    """
+    design_analysis = design_info.get("design_analysis", {})
+    colors = design_analysis.get("colors", [])
+    dimensions = design_analysis.get("dimensions", {})
+    
+    # 디자인 토큰 생성
+    color_tokens = ""
+    for i, color in enumerate(colors):
+        r = int(color.get("r", 0) * 255)
+        g = int(color.get("g", 0) * 255)
+        b = int(color.get("b", 0) * 255)
+        a = color.get("a", 1)
+        color_tokens += f"$cmp-{component_name.lower()}-color-{i+1}: rgba({r}, {g}, {b}, {a});\n"
+    
+    scss_content = f'''// Cmp{component_name} 컴포넌트 스타일
+// 피그마 디자인 기반 자동 생성
+
+// 디자인 토큰
+{color_tokens}
+$cmp-{component_name.lower()}-width: {dimensions.get('width', 0)}px;
+$cmp-{component_name.lower()}-height: {dimensions.get('height', 0)}px;
+
+// 믹스인
+@mixin cmp-{component_name.lower()}-base {{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 500;
+  text-decoration: none;
+  border: none;
+  outline: none;
+  
+  &:focus {{
+    outline: 2px solid rgba(0, 123, 255, 0.5);
+    outline-offset: 2px;
+  }}
+}}
+
+@mixin cmp-{component_name.lower()}-variant($bg-color, $text-color, $border-color: null) {{
+  background-color: $bg-color;
+  color: $text-color;
+  
+  @if $border-color {{
+    border: 2px solid $border-color;
+  }}
+}}
+
+@mixin cmp-{component_name.lower()}-size($padding, $font-size) {{
+  padding: $padding;
+  font-size: $font-size;
+}}
+
+// 메인 컴포넌트 클래스
+.cmp-{component_name.lower()} {{
+  @include cmp-{component_name.lower()}-base;
+  width: $cmp-{component_name.lower()}-width;
+  height: $cmp-{component_name.lower()}-height;
+  
+  // Variant 스타일
+  &--variant-primary {{
+    @include cmp-{component_name.lower()}-variant(
+      $cmp-{component_name.lower()}-color-1,
+      white
+    );
+  }}
+  
+  &--variant-secondary {{
+    @include cmp-{component_name.lower()}-variant(
+      transparent,
+      $cmp-{component_name.lower()}-color-1,
+      $cmp-{component_name.lower()}-color-1
+    );
+  }}
+  
+  &--variant-tertiary {{
+    @include cmp-{component_name.lower()}-variant(
+      #f8f9fa,
+      $cmp-{component_name.lower()}-color-1
+    );
+  }}
+  
+  // Size 스타일
+  &--size-small {{
+    @include cmp-{component_name.lower()}-size(8px 16px, 14px);
+  }}
+  
+  &--size-medium {{
+    @include cmp-{component_name.lower()}-size(12px 24px, 16px);
+  }}
+  
+  &--size-large {{
+    @include cmp-{component_name.lower()}-size(16px 32px, 18px);
+  }}
+  
+  // 상태 스타일
+  &--disabled {{
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+  }}
+  
+  &--hovered:not(&--disabled) {{
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }}
+  
+  // 반응형 디자인
+  @media (max-width: 768px) {{
+    &--size-large {{
+      @include cmp-{component_name.lower()}-size(12px 24px, 16px);
+    }}
+  }}
+}}
+
+// 다크 모드 지원
+@media (prefers-color-scheme: dark) {{
+  .cmp-{component_name.lower()} {{
+    &--variant-tertiary {{
+      background-color: #2d3748;
+      color: #e2e8f0;
+    }}
+  }}
+}}
+'''
+    
+    return scss_content
+
+def _generate_storybook_story_from_specific_design(component_name: str, design_info: Dict[str, Any]) -> str:
+    """
+    특정 피그마 디자인 정보를 바탕으로 Storybook 스토리 생성
+    
+    Args:
+        component_name: 컴포넌트 이름
+        design_info: 피그마 디자인 정보
+        
+    Returns:
+        Storybook 스토리 코드
+    """
+    node_info = design_info.get("node_info", {})
+    design_analysis = design_info.get("design_analysis", {})
+    
+    node_name = node_info.get("name", component_name)
+    component_type = design_analysis.get("component_type", "unknown")
+    dimensions = design_analysis.get("dimensions", {})
+    
+    story_content = f'''import type {{ Meta, StoryObj }} from '@storybook/vue3'
+import {{ ref }} from 'vue'
+import Cmp{component_name} from './Cmp{component_name}.vue'
+
+// 메타데이터 설정
+const meta: Meta<typeof Cmp{component_name}> = {{
+  title: 'CMP/Form Elements/Input Components/Cmp{component_name}',
+  component: Cmp{component_name},
+  parameters: {{
+    layout: 'centered',
+    docs: {{
+      description: {{
+        component: `
+# Cmp{component_name}
+
+피그마 디자인 기반으로 자동 생성된 {component_name} 컴포넌트입니다.
+
+## 디자인 정보
+- **원본 노드**: {node_name}
+- **컴포넌트 타입**: {component_type}
+- **크기**: {dimensions.get('width', 0)}x{dimensions.get('height', 0)}px
+- **피그마 소스**: {design_info.get('file_info', {}).get('name', 'Unknown')}
+
+## 사용법
+\`\`\`vue
+<template>
+  <Cmp{component_name} 
+    variant="primary" 
+    size="medium"
+    @click="handleClick"
+  >
+    버튼 텍스트
+  </Cmp{component_name}>
+</template>
+\`\`\`
+        `
+      }}
+    }}
+  }},
+  argTypes: {{
+    variant: {{
+      control: {{ type: 'select' }},
+      options: ['primary', 'secondary', 'tertiary'],
+      description: '컴포넌트의 시각적 스타일 변형'
+    }},
+    size: {{
+      control: {{ type: 'select' }},
+      options: ['small', 'medium', 'large'],
+      description: '컴포넌트의 크기'
+    }},
+    disabled: {{
+      control: {{ type: 'boolean' }},
+      description: '비활성화 상태'
+    }},
+    customClass: {{
+      control: {{ type: 'text' }},
+      description: '추가 CSS 클래스'
+    }}
+  }},
+  args: {{
+    variant: 'primary',
+    size: 'medium',
+    disabled: false,
+    customClass: ''
+  }}
+}}
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+// 기본 스토리
+export const Default: Story = {{
+  args: {{
+    variant: 'primary',
+    size: 'medium',
+    disabled: false
+  }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const handleClick = (event: MouseEvent) => {{
+        console.log('Cmp{component_name} clicked:', event)
+      }}
+      return {{ args, handleClick }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args" @click="handleClick">
+          {node_name}
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+// Variant 스토리들
+export const Primary: Story = {{
+  args: {{ variant: 'primary' }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          Primary Variant
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+export const Secondary: Story = {{
+  args: {{ variant: 'secondary' }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          Secondary Variant
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+export const Tertiary: Story = {{
+  args: {{ variant: 'tertiary' }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          Tertiary Variant
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+// Size 스토리들
+export const Small: Story = {{
+  args: {{ size: 'small' }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          Small Size
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+export const Medium: Story = {{
+  args: {{ size: 'medium' }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          Medium Size
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+export const Large: Story = {{
+  args: {{ size: 'large' }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          Large Size
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+// 상태 스토리들
+export const Disabled: Story = {{
+  args: {{ disabled: true }},
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      return {{ args }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args">
+          비활성화됨
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+
+// 모든 변형을 한 번에 보여주는 스토리
+export const AllVariants: Story = {{
+  render: () => ({{
+    components: {{ Cmp{component_name} }},
+    template: `
+      <div style="padding: 20px; display: flex; flex-direction: column; gap: 20px;">
+        <div>
+          <h3>Variants</h3>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <Cmp{component_name} variant="primary">Primary</Cmp{component_name}>
+            <Cmp{component_name} variant="secondary">Secondary</Cmp{component_name}>
+            <Cmp{component_name} variant="tertiary">Tertiary</Cmp{component_name}>
+          </div>
+        </div>
+        
+        <div>
+          <h3>Sizes</h3>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <Cmp{component_name} size="small">Small</Cmp{component_name}>
+            <Cmp{component_name} size="medium">Medium</Cmp{component_name}>
+            <Cmp{component_name} size="large">Large</Cmp{component_name}>
+          </div>
+        </div>
+        
+        <div>
+          <h3>States</h3>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <Cmp{component_name}>Normal</Cmp{component_name}>
+            <Cmp{component_name} disabled>Disabled</Cmp{component_name}>
+          </div>
+        </div>
+      </div>
+    `
+  }})
+}}
+
+// 인터랙티브 스토리
+export const Interactive: Story = {{
+  render: (args) => ({{
+    components: {{ Cmp{component_name} }},
+    setup() {{
+      const clickCount = ref(0)
+      const handleClick = () => {{
+        clickCount.value++
+        console.log(`Cmp{component_name} clicked ${{clickCount.value}} times`)
+      }}
+      return {{ args, clickCount, handleClick }}
+    }},
+    template: `
+      <div style="padding: 20px;">
+        <Cmp{component_name} v-bind="args" @click="handleClick">
+          클릭 횟수: {{clickCount}}
+        </Cmp{component_name}>
+      </div>
+    `
+  }})
+}}
+'''
+    
+    return story_content
+
+
+    @mcp.tool()
+    def download_figma_images_to_workspace(
+            figma_url: str,
+            save_directory: str = "figma_images",
+            image_format: str = "png",
+            scale: float = 2.0,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        피그마 디자인 이미지를 작업공간에 다운로드하여 AI 에이전트가 직접 분석할 수 있도록 함
+        
+        Args:
+            figma_url: 피그마 파일 URL (node-id 파라미터 포함 가능)
+            save_directory: 이미지를 저장할 디렉토리 (기본값: figma_images)
+            image_format: 이미지 포맷 (png, jpg, svg, pdf)
+            scale: 이미지 스케일 (0.01 ~ 4.0, 기본값: 2.0)
+            ctx: MCP 컨텍스트
+            
+        Returns:
+            다운로드 결과 및 저장된 파일 경로 정보
+        """
+        session_id = ctx.session_id if ctx else "unknown"
+        
+        logger.info(f"피그마 이미지 다운로드 요청 - URL: {figma_url}, 디렉토리: {save_directory}")
+        
+        try:
+            # 1. 피그마 파일 키와 노드 ID 추출
+            file_key = figma_client.extract_file_key_from_url(figma_url)
+            node_id = figma_client.extract_node_id_from_url(figma_url)
+            
+            if not file_key:
+                return {
+                    "status": "error",
+                    "message": "피그마 URL에서 파일 키를 추출할 수 없습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["올바른 피그마 URL 형식인지 확인하세요"]
+                }
+            
+            # 2. 피그마 API 연결 테스트
+            if not figma_client.test_connection():
+                return {
+                    "status": "error",
+                    "message": "피그마 API 연결에 실패했습니다",
+                    "session_id": session_id,
+                    "troubleshooting": ["FIGMA_API_TOKEN 환경변수 확인 필요"]
+                }
+            
+            # 3. 노드 ID가 없는 경우 전체 파일의 주요 노드들 추출
+            if not node_id:
+                logger.info("노드 ID가 없어 전체 파일에서 주요 노드들을 추출합니다")
+                design_info = figma_client.get_comprehensive_design_info(file_key)
+                
+                if design_info.get("error"):
+                    return {
+                        "status": "error",
+                        "message": f"피그마 파일 정보 조회 실패: {design_info['error']}",
+                        "session_id": session_id
+                    }
+                
+                # 페이지별로 첫 번째 프레임들을 노드로 사용
+                node_ids = []
+                for page in design_info.get("pages", []):
+                    if page.get("children_count", 0) > 0:
+                        # 페이지의 첫 번째 자식 노드 ID 생성 (실제로는 더 정교한 로직 필요)
+                        page_id = page.get("id", "")
+                        if page_id:
+                            node_ids.append(page_id)
+                
+                if not node_ids:
+                    return {
+                        "status": "error",
+                        "message": "다운로드할 노드를 찾을 수 없습니다",
+                        "session_id": session_id
+                    }
+            else:
+                node_ids = [node_id]
+            
+            # 4. 작업공간 내 저장 디렉토리 생성
+            workspace_save_path = os.path.join(os.getcwd(), save_directory)
+            
+            # 5. 이미지 다운로드 실행
+            download_result = figma_client.download_figma_images(
+                file_key, node_ids, workspace_save_path, image_format, scale
+            )
+            
+            if download_result.get("error"):
+                return {
+                    "status": "error",
+                    "message": f"이미지 다운로드 실패: {download_result['error']}",
+                    "session_id": session_id
+                }
+            
+            # 6. 성공한 다운로드 결과 정리
+            downloaded_files = []
+            for success_item in download_result.get("success", []):
+                downloaded_files.append({
+                    "node_id": success_item["node_id"],
+                    "file_path": success_item["saved_path"],
+                    "filename": success_item["filename"],
+                    "relative_path": os.path.relpath(success_item["saved_path"], os.getcwd())
+                })
+            
+            # 7. AI 에이전트가 읽을 수 있는 파일 목록 제공
+            ai_readable_files = []
+            for file_info in downloaded_files:
+                ai_readable_files.append({
+                    "path": file_info["relative_path"],
+                    "description": f"피그마 노드 {file_info['node_id']}의 디자인 이미지",
+                    "type": "image",
+                    "format": image_format
+                })
+            
+            return {
+                "status": "success",
+                "message": f"피그마 이미지 다운로드 완료: {len(downloaded_files)}개 파일",
+                "session_id": session_id,
+                "download_summary": {
+                    "total_requested": download_result["total_count"],
+                    "successful_downloads": len(downloaded_files),
+                    "failed_downloads": len(download_result.get("failed", [])),
+                    "save_directory": workspace_save_path
+                },
+                "downloaded_files": downloaded_files,
+                "ai_readable_files": ai_readable_files,
+                "instructions": {
+                    "ai_analysis": "다운로드된 이미지 파일들을 직접 읽어서 디자인을 분석할 수 있습니다",
+                    "file_access": f"작업공간의 {save_directory} 디렉토리에서 이미지 파일들을 확인하세요",
+                    "next_steps": "이미지 분석 후 컴포넌트 생성이나 디자인 토큰 추출을 진행할 수 있습니다"
+                }
+            }
+            
+        except Exception as e:
+            logger.error(f"피그마 이미지 다운로드 중 오류 발생: {e}")
+            return {
+                "status": "error",
+                "message": f"예상치 못한 오류가 발생했습니다: {str(e)}",
+                "session_id": session_id,
+                "troubleshooting": [
+                    "피그마 URL이 올바른지 확인하세요",
+                    "FIGMA_API_TOKEN이 설정되어 있는지 확인하세요",
+                    "인터넷 연결 상태를 확인하세요"
+                ]
+            }
+
+
+    @mcp.tool()
+    def figma_to_storybook_workflow(
+            figma_url: str,
+            component_name: str,
+            save_directory: str = "figma_images",
+            target_path: Optional[str] = None,
+            image_format: str = "png",
+            scale: float = 2.0,
+            ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        피그마 디자인을 이미지로 다운로드하고 AI가 분석한 후 스토리북까지 자동 생성하는 통합 워크플로우
+        
+        Args:
+            figma_url: 피그마 파일 URL (node-id 파라미터 포함 가능)
+            component_name: 생성할 컴포넌트 이름
+            save_directory: 이미지를 저장할 디렉토리 (기본값: figma_images)
+            target_path: 컴포넌트를 생성할 경로 (기본값: 프로젝트 루트)
+            image_format: 이미지 포맷 (png, jpg, svg, pdf)
+            scale: 이미지 스케일 (0.01 ~ 4.0, 기본값: 2.0)
+            ctx: MCP 컨텍스트
+            
+        Returns:
+            다운로드 결과, 컴포넌트 생성 결과, 스토리북 생성 결과
+        """
+        session_id = ctx.session_id if ctx else "unknown"
+        
+        logger.info(f"피그마→스토리북 통합 워크플로우 시작 - 컴포넌트: {component_name}, URL: {figma_url}")
+        
+        try:
+            # 1단계: 피그마 이미지 다운로드
+            logger.info("1단계: 피그마 이미지 다운로드 시작")
+            download_result = download_figma_images_to_workspace(
+                figma_url, save_directory, image_format, scale, ctx
+            )
+            
+            if download_result.get("status") != "success":
+                return {
+                    "status": "error",
+                    "message": f"이미지 다운로드 실패: {download_result.get('message')}",
+                    "session_id": session_id,
+                    "step": "image_download"
+                }
+            
+            # 2단계: 피그마 디자인 정보 조회 (스토리북 생성을 위해)
+            logger.info("2단계: 피그마 디자인 정보 조회")
+            file_key = figma_client.extract_file_key_from_url(figma_url)
+            node_id = figma_client.extract_node_id_from_url(figma_url)
+            
+            if node_id:
+                # 특정 노드 정보 조회
+                design_info = figma_client.get_specific_design_from_url(figma_url)
+            else:
+                # 전체 파일 정보 조회
+                design_info = figma_client.get_comprehensive_design_info(file_key)
+            
+            if design_info.get("error"):
+                return {
+                    "status": "error",
+                    "message": f"디자인 정보 조회 실패: {design_info['error']}",
+                    "session_id": session_id,
+                    "step": "design_analysis"
+                }
+            
+            # 3단계: 컴포넌트 생성
+            logger.info("3단계: Vue 컴포넌트 생성")
+            component_result = generate_component_from_figma_design(
+                figma_url, component_name, target_path, "", ctx
+            )
+            
+            if component_result.get("status") != "success":
+                return {
+                    "status": "error",
+                    "message": f"컴포넌트 생성 실패: {component_result.get('message')}",
+                    "session_id": session_id,
+                    "step": "component_generation",
+                    "download_result": download_result
+                }
+            
+            # 4단계: 스토리북 생성
+            logger.info("4단계: 스토리북 생성")
+            storybook_content = _generate_storybook_story_from_specific_design(component_name, design_info)
+            
+            # 스토리북 파일 저장
+            component_dir = component_result.get("component_path", "")
+            if component_dir:
+                storybook_file_path = os.path.join(component_dir, f"{component_name}.stories.js")
+                with open(storybook_file_path, 'w', encoding='utf-8') as f:
+                    f.write(storybook_content)
+                
+                logger.info(f"스토리북 파일 생성 완료: {storybook_file_path}")
+            else:
+                logger.warning("컴포넌트 경로를 찾을 수 없어 스토리북 파일을 저장할 수 없습니다")
+            
+            # 5단계: 결과 정리
+            logger.info("5단계: 워크플로우 완료")
+            
+            return {
+                "status": "success",
+                "message": f"피그마→스토리북 통합 워크플로우 완료: {component_name} 컴포넌트 및 스토리북 생성",
+                "session_id": session_id,
+                "workflow_summary": {
+                    "component_name": component_name,
+                    "figma_url": figma_url,
+                    "total_steps": 5,
+                    "completed_steps": 5
+                },
+                "step_results": {
+                    "1_image_download": download_result,
+                    "2_design_analysis": {
+                        "status": "success",
+                        "file_info": design_info.get("file_info"),
+                        "node_info": design_info.get("node_info"),
+                        "design_analysis": design_info.get("design_analysis")
+                    },
+                    "3_component_generation": component_result,
+                    "4_storybook_generation": {
+                        "status": "success",
+                        "storybook_file": storybook_file_path if component_dir else None,
+                        "content_preview": storybook_content[:200] + "..." if len(storybook_content) > 200 else storybook_content
+                    },
+                    "5_integration": {
+                        "status": "success",
+                        "message": "모든 단계가 성공적으로 완료되었습니다"
+                    }
+                },
+                "generated_files": {
+                    "images": download_result.get("downloaded_files", []),
+                    "component": component_result.get("generated_files", []),
+                    "storybook": [storybook_file_path] if component_dir else []
+                },
+                "ai_analysis_ready": {
+                    "message": "다운로드된 이미지들을 AI가 직접 읽어서 추가 분석할 수 있습니다",
+                    "image_files": download_result.get("ai_readable_files", [])
+                },
+                "next_steps": [
+                    "Storybook에서 컴포넌트 확인",
+                    "이미지 기반 추가 디자인 분석",
+                    "컴포넌트 스타일 조정",
+                    "테스트 케이스 추가"
+                ]
+            }
+            
+        except Exception as e:
+            logger.error(f"피그마→스토리북 워크플로우 중 오류 발생: {e}")
+            return {
+                "status": "error",
+                "message": f"통합 워크플로우 실행 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "troubleshooting": [
+                    "피그마 URL이 올바른지 확인하세요",
+                    "FIGMA_API_TOKEN이 설정되어 있는지 확인하세요",
+                    "컴포넌트 이름이 유효한지 확인하세요",
+                    "대상 경로에 쓰기 권한이 있는지 확인하세요"
+                ]
+            }
