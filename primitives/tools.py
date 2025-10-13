@@ -28,7 +28,7 @@ from .analysis_utils import (
 )
 from .openapi_generators import generate_go_openapi, generate_java_openapi
 from .profiler import profile_go_performance
-from .frontend_generator import FrontendGenerator, EntityConfig, generate_frontend_from_swagger
+from .frontend_generator import FrontendGenerator, EntityConfig, generate_frontend_from_swagger, analyze_project_and_generate_adaptive_fsd
 
 logger = logging.getLogger("FastMCPServer")
 progress = {}
@@ -316,7 +316,8 @@ def setup_tools(mcp):
                 node_id_for_download = figma_client.extract_node_id_from_url(target_url)
                 
                 if file_key_for_download:
-                    workspace_save_path = os.path.join(os.getcwd(), "figma_images")
+                    # target_path 기반으로 이미지 저장 경로 설정
+                    workspace_save_path = component_base_path
                     # 노드 ID가 없으면 전체 파일의 주요 노드들 사용
                     if not node_id_for_download:
                         # 전체 파일에서 첫 번째 페이지의 노드들 사용
@@ -472,7 +473,9 @@ def setup_tools(mcp):
                     node_id_for_download = figma_client.extract_node_id_from_url(target_url)
                     
                     if file_key_for_download:
-                        workspace_save_path = os.path.join(os.getcwd(), "figma_images")
+                        # 프로젝트 설정 기반으로 이미지 저장 경로 설정
+                        typescript_project_path = PROJECT_CONFIG.get("typescript_project_path", os.getcwd())
+                        workspace_save_path = os.path.join(typescript_project_path, "figma-designs")
                         # 노드 ID가 없으면 전체 파일의 주요 노드들 사용
                         if not node_id_for_download:
                             # 전체 파일에서 첫 번째 페이지의 노드들 사용
@@ -625,7 +628,9 @@ def setup_tools(mcp):
                 node_id = figma_client.extract_node_id_from_url(figma_url)
                 
                 if file_key and node_id:
-                    workspace_save_path = os.path.join(os.getcwd(), "figma_images")
+                    # 프로젝트 설정 기반으로 이미지 저장 경로 설정
+                    typescript_project_path = PROJECT_CONFIG.get("typescript_project_path", os.getcwd())
+                    workspace_save_path = os.path.join(typescript_project_path, "figma-designs")
                     download_result = figma_client.download_figma_images(
                         file_key, [node_id], workspace_save_path, "png", 2.0
                     )
@@ -727,6 +732,10 @@ def setup_tools(mcp):
             typescript_project_path = PROJECT_CONFIG.get("typescript_project_path")
             default_component_path = PROJECT_CONFIG.get("default_component_path")
             target_path = os.path.join(typescript_project_path, default_component_path)
+        
+        # 이미지 저장 경로도 target_path 기반으로 설정
+        # target_path에서 컴포넌트 디렉토리 추출 (예: display/card/cmp-form-card)
+        component_base_path = target_path
         
         logger.info(f"특정 피그마 디자인 기반 컴포넌트 생성 요청 - 컴포넌트: {component_name}, 경로: {target_path}")
         
@@ -3109,7 +3118,7 @@ export const Interactive: Story = {{
     @mcp.tool()
     def download_figma_images_to_workspace(
             figma_url: str,
-            save_directory: str = "figma_images",
+            save_directory: str = "figma-designs",
             image_format: str = "png",
             scale: float = 2.0,
             ctx: Context = None
@@ -3183,8 +3192,9 @@ export const Interactive: Story = {{
             else:
                 node_ids = [node_id]
             
-            # 4. 작업공간 내 저장 디렉토리 생성
-            workspace_save_path = os.path.join(os.getcwd(), save_directory)
+            # 4. 작업공간 내 저장 디렉토리 생성 (프로젝트 설정 기반)
+            typescript_project_path = PROJECT_CONFIG.get("typescript_project_path", os.getcwd())
+            workspace_save_path = os.path.join(typescript_project_path, save_directory)
             
             # 5. 이미지 다운로드 실행
             download_result = figma_client.download_figma_images(
@@ -3255,7 +3265,7 @@ export const Interactive: Story = {{
     def figma_to_storybook_workflow(
             figma_url: str,
             component_name: str,
-            save_directory: str = "figma_images",
+            save_directory: str = "figma-designs",
             target_path: Optional[str] = None,
             image_format: str = "png",
             scale: float = 2.0,
@@ -3405,5 +3415,459 @@ export const Interactive: Story = {{
                     "FIGMA_API_TOKEN이 설정되어 있는지 확인하세요",
                     "컴포넌트 이름이 유효한지 확인하세요",
                     "대상 경로에 쓰기 권한이 있는지 확인하세요"
+                ]
+            }
+    
+    # =================================================================
+    # 프로젝트 분석 기반 적응형 FSD 생성 도구들
+    # =================================================================
+    
+    @mcp.tool()
+    def analyze_project_and_generate_adaptive_fsd(
+        project_path: str,
+        entity_name: str,
+        display_name: str,
+        api_path: str,
+        package_path: str = "src",
+        api_instance_type: str = "admin",
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        기존 프로젝트를 분석하여 맞춤형 FSD 구조 생성
+        
+        Args:
+            project_path: 분석할 프로젝트 경로
+            entity_name: 생성할 엔티티 이름 (예: User, Product)
+            display_name: 표시 이름 (예: 사용자, 상품)
+            api_path: API 경로 (예: /api/users)
+            package_path: 생성할 패키지 경로 (기본값: src)
+            api_instance_type: API 인스턴스 타입 (admin, aws, ncp, monitoring, vmware, notification, cmp)
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"프로젝트 분석 및 적응형 FSD 생성 요청 - 프로젝트: {project_path}, 엔티티: {entity_name}")
+        
+        try:
+            # 입력 파라미터 검증
+            logger.info("1단계: 입력 파라미터 검증 중...")
+            if not project_path or not os.path.exists(project_path):
+                return {
+                    "status": "error",
+                    "message": "프로젝트 경로가 올바르지 않습니다",
+                    "session_id": session_id,
+                    "step": "validation"
+                }
+            
+            if not entity_name or not display_name or not api_path:
+                return {
+                    "status": "error",
+                    "message": "엔티티 이름, 표시 이름, API 경로는 필수입니다",
+                    "session_id": session_id,
+                    "step": "validation"
+                }
+            
+            # 2단계: 프로젝트 분석 및 적응형 FSD 생성
+            logger.info("2단계: 프로젝트 분석 및 적응형 FSD 생성 중...")
+            result = analyze_project_and_generate_adaptive_fsd(
+                project_path=project_path,
+                entity_name=entity_name,
+                display_name=display_name,
+                api_path=api_path,
+                package_path=package_path,
+                api_instance_type=api_instance_type
+            )
+            
+            if result.get("status") != "success":
+                return {
+                    "status": "error",
+                    "message": f"적응형 FSD 생성 실패: {result.get('message')}",
+                    "session_id": session_id,
+                    "step": "generation",
+                    "details": result
+                }
+            
+            # 3단계: 결과 정리
+            logger.info("3단계: 결과 정리 중...")
+            
+            return {
+                "status": "success",
+                "message": f"프로젝트 패턴에 맞춰 {entity_name} 엔티티 생성 완료",
+                "session_id": session_id,
+                "workflow_summary": {
+                    "project_path": project_path,
+                    "entity_name": entity_name,
+                    "display_name": display_name,
+                    "api_path": api_path,
+                    "total_steps": 3,
+                    "completed_steps": 3
+                },
+                "analysis_result": result.get("analysis_result", {}),
+                "generated_info": result.get("generated_info", {}),
+                "recommendations": result.get("recommendations", []),
+                "next_steps": [
+                    "생성된 컴포넌트 확인",
+                    "API 연동 테스트",
+                    "스타일링 조정",
+                    "라우터 설정 확인"
+                ]
+            }
+            
+        except Exception as e:
+            logger.error(f"프로젝트 분석 및 적응형 FSD 생성 중 오류: {e}")
+            import traceback
+            logger.error(f"상세 오류: {traceback.format_exc()}")
+            return {
+                "status": "error",
+                "message": f"적응형 FSD 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "프로젝트 경로가 올바른지 확인",
+                    "프로젝트에 src 디렉토리가 있는지 확인",
+                    "엔티티 이름이 올바른지 확인 (영문, PascalCase 권장)",
+                    "API 경로가 올바른지 확인",
+                    "패키지 경로에 쓰기 권한이 있는지 확인"
+                ]
+            }
+    
+    @mcp.tool()
+    def analyze_project_structure_only(
+        project_path: str,
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        프로젝트 구조만 분석 (FSD 생성 없이)
+        
+        Args:
+            project_path: 분석할 프로젝트 경로
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"프로젝트 구조 분석 요청 - 프로젝트: {project_path}")
+        
+        try:
+            from .frontend_generator import ProjectAnalyzer
+            
+            # 프로젝트 분석
+            analyzer = ProjectAnalyzer(project_path)
+            analysis_result = analyzer.analyze_project_structure()
+            
+            return {
+                "status": "success",
+                "message": f"프로젝트 구조 분석 완료: {project_path}",
+                "session_id": session_id,
+                "analysis_result": {
+                    "fsd_pattern": analysis_result.fsd_pattern,
+                    "ui_library": analysis_result.ui_library,
+                    "styling_approach": analysis_result.styling_approach,
+                    "component_patterns": analysis_result.component_patterns,
+                    "api_patterns": analysis_result.api_patterns,
+                    "routing_structure": analysis_result.routing_structure,
+                    "existing_entities": analysis_result.existing_entities,
+                    "directory_structure": analysis_result.directory_structure,
+                    "naming_conventions": analysis_result.naming_conventions,
+                    "template_preferences": analysis_result.template_preferences
+                },
+                "recommendations": [
+                    f"감지된 FSD 패턴: {analysis_result.fsd_pattern}",
+                    f"사용 중인 UI 라이브러리: {analysis_result.ui_library}",
+                    f"스타일링 방식: {analysis_result.styling_approach}",
+                    f"기존 엔티티 수: {len(analysis_result.existing_entities)}",
+                    f"권장 디렉토리 구조: {len(analysis_result.directory_structure)}개 레이어"
+                ]
+            }
+            
+        except Exception as e:
+            logger.error(f"프로젝트 구조 분석 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"프로젝트 구조 분석 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "프로젝트 경로가 올바른지 확인",
+                    "프로젝트에 src 디렉토리가 있는지 확인",
+                    "package.json 파일이 있는지 확인"
+                ]
+            }
+    
+    # =================================================================
+    # Figma 스토리북 생성 도구들
+    # =================================================================
+    
+    @mcp.tool()
+    def generate_storybook_from_figma_url(
+        figma_url: str,
+        output_path: str,
+        framework: str = "react",
+        ui_library: str = "antd",
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Figma URL에서 스토리북 생성
+        
+        Args:
+            figma_url: Figma 파일 URL
+            output_path: 스토리북 출력 경로
+            framework: 프레임워크 ('react', 'vue', 'angular')
+            ui_library: UI 라이브러리 ('antd', 'element-plus', 'vuetify', 'quasar', 'cmp-ui')
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"Figma 스토리북 생성 요청 - URL: {figma_url}, 출력: {output_path}")
+        
+        try:
+            from tools.figma_storybook_tools import generate_storybook_from_figma_url as generate_storybook
+            
+            result = generate_storybook(figma_url, output_path, framework, ui_library)
+            result["session_id"] = session_id
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Figma 스토리북 생성 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"Figma 스토리북 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "Figma URL이 올바른지 확인",
+                    "Figma API 토큰이 설정되어 있는지 확인",
+                    "출력 경로에 쓰기 권한이 있는지 확인",
+                    "지원되는 프레임워크인지 확인 (react, vue, angular)",
+                    "지원되는 UI 라이브러리인지 확인 (antd, element-plus, vuetify, quasar, cmp-ui)"
+                ]
+            }
+    
+    @mcp.tool()
+    def extract_figma_components(
+        figma_url: str,
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Figma에서 컴포넌트 정보 추출
+        
+        Args:
+            figma_url: Figma 파일 URL
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"Figma 컴포넌트 추출 요청 - URL: {figma_url}")
+        
+        try:
+            from tools.figma_storybook_tools import extract_figma_components as extract_components
+            
+            result = extract_components(figma_url)
+            result["session_id"] = session_id
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Figma 컴포넌트 추출 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"Figma 컴포넌트 추출 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "Figma URL이 올바른지 확인",
+                    "Figma API 토큰이 설정되어 있는지 확인",
+                    "파일에 접근 권한이 있는지 확인"
+                ]
+            }
+    
+    @mcp.tool()
+    def generate_storybook_from_components_list(
+        components_data: List[Dict[str, Any]],
+        output_path: str,
+        framework: str = "react",
+        ui_library: str = "antd",
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        컴포넌트 데이터 리스트에서 스토리북 생성
+        
+        Args:
+            components_data: 컴포넌트 데이터 리스트
+            output_path: 스토리북 출력 경로
+            framework: 프레임워크 ('react', 'vue', 'angular')
+            ui_library: UI 라이브러리 ('antd', 'element-plus', 'vuetify', 'quasar', 'cmp-ui')
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"컴포넌트 리스트 스토리북 생성 요청 - 컴포넌트: {len(components_data)}개, 출력: {output_path}")
+        
+        try:
+            from tools.figma_storybook_tools import generate_storybook_from_components_list as generate_from_components
+            
+            result = generate_from_components(components_data, output_path, framework, ui_library)
+            result["session_id"] = session_id
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"컴포넌트 리스트 스토리북 생성 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"컴포넌트 리스트 스토리북 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "컴포넌트 데이터 형식이 올바른지 확인",
+                    "출력 경로에 쓰기 권한이 있는지 확인",
+                    "지원되는 프레임워크인지 확인",
+                    "지원되는 UI 라이브러리인지 확인"
+                ]
+            }
+    
+    @mcp.tool()
+    def create_storybook_config(
+        output_path: str,
+        framework: str = "react",
+        ui_library: str = "antd",
+        component_prefix: str = "",
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        스토리북 설정 파일 생성
+        
+        Args:
+            output_path: 스토리북 출력 경로
+            framework: 프레임워크 ('react', 'vue', 'angular')
+            ui_library: UI 라이브러리 ('antd', 'element-plus', 'vuetify', 'quasar', 'cmp-ui')
+            component_prefix: 컴포넌트 접두사
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"스토리북 설정 생성 요청 - 출력: {output_path}, 프레임워크: {framework}")
+        
+        try:
+            from tools.figma_storybook_tools import create_storybook_config as create_config
+            
+            result = create_config(output_path, framework, ui_library, component_prefix)
+            result["session_id"] = session_id
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"스토리북 설정 생성 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"스토리북 설정 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "출력 경로에 쓰기 권한이 있는지 확인",
+                    "지원되는 프레임워크인지 확인",
+                    "지원되는 UI 라이브러리인지 확인"
+                ]
+            }
+    
+    @mcp.tool()
+    def analyze_figma_design_system(
+        figma_url: str,
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        Figma 디자인 시스템 분석
+        
+        Args:
+            figma_url: Figma 파일 URL
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"Figma 디자인 시스템 분석 요청 - URL: {figma_url}")
+        
+        try:
+            from tools.figma_storybook_tools import analyze_figma_design_system as analyze_design_system
+            
+            result = analyze_design_system(figma_url)
+            result["session_id"] = session_id
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Figma 디자인 시스템 분석 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"Figma 디자인 시스템 분석 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "Figma URL이 올바른지 확인",
+                    "Figma API 토큰이 설정되어 있는지 확인",
+                    "파일에 접근 권한이 있는지 확인"
+                ]
+            }
+    
+    @mcp.tool()
+    def generate_storybook_for_existing_project(
+        project_path: str,
+        figma_url: str,
+        framework: str = "vue",
+        ui_library: str = "cmp-ui",
+        ctx: Context = None
+    ) -> Dict[str, Any]:
+        """
+        기존 프로젝트 구조에 맞게 Figma에서 스토리북 생성
+        
+        Args:
+            project_path: 기존 프로젝트 경로
+            figma_url: Figma 파일 URL
+            framework: 프레임워크 ('vue', 'react')
+            ui_library: UI 라이브러리 ('cmp-ui', 'antd', 'element-plus')
+            ctx: MCP 실행 컨텍스트
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        
+        logger.info(f"기존 프로젝트용 스토리북 생성 요청 - 프로젝트: {project_path}, Figma: {figma_url}")
+        
+        try:
+            from tools.figma_storybook_tools import generate_storybook_from_figma_url as generate_storybook
+            
+            # 기존 프로젝트 구조 분석
+            project_analysis = analyze_project_structure_only(project_path, ctx)
+            if project_analysis.get("status") != "success":
+                return {
+                    "status": "error",
+                    "message": f"프로젝트 구조 분석 실패: {project_analysis.get('message', 'Unknown error')}",
+                    "session_id": session_id
+                }
+            
+            # 분석 결과에서 UI 라이브러리 자동 감지
+            detected_ui_library = project_analysis.get("analysis_result", {}).get("ui_library", ui_library)
+            detected_framework = "vue" if detected_ui_library == "cmp-ui" else framework
+            
+            logger.info(f"감지된 설정 - 프레임워크: {detected_framework}, UI 라이브러리: {detected_ui_library}")
+            
+            # 기존 프로젝트 내에 스토리북 생성
+            result = generate_storybook(figma_url, project_path, detected_framework, detected_ui_library)
+            result["session_id"] = session_id
+            result["project_analysis"] = project_analysis.get("analysis_result", {})
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"기존 프로젝트용 스토리북 생성 중 오류: {e}")
+            return {
+                "status": "error",
+                "message": f"기존 프로젝트용 스토리북 생성 중 오류 발생: {str(e)}",
+                "session_id": session_id,
+                "error_type": type(e).__name__,
+                "troubleshooting": [
+                    "프로젝트 경로가 올바른지 확인",
+                    "Figma URL이 올바른지 확인",
+                    "Figma API 토큰이 설정되어 있는지 확인",
+                    "프로젝트에 쓰기 권한이 있는지 확인",
+                    "지원되는 프레임워크인지 확인",
+                    "지원되는 UI 라이브러리인지 확인"
                 ]
             }
