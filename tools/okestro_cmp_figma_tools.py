@@ -12,7 +12,7 @@ logger = logging.getLogger("OkestroCmpFigmaTools")
 # Okestro CMP 프로젝트 기본 설정
 OKESTRO_CMP_APP_PATH = "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-app"
 FIGMA_DESIGNS_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "figma-designs")
-STORYBOOK_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "packages/ui/.storybook")
+STORYBOOK_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "libs/shared/ui/src")
 SHARED_UI_COMPONENTS_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "packages")
 
 
