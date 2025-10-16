@@ -12,6 +12,8 @@ logger = logging.getLogger("OkestroCmpFigmaTools")
 # Okestro CMP 프로젝트 기본 설정
 OKESTRO_CMP_APP_PATH = "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-app"
 FIGMA_DESIGNS_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "figma-designs")
+STORYBOOK_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "packages/ui/.storybook")
+SHARED_UI_COMPONENTS_PATH = os.path.join(OKESTRO_CMP_APP_PATH, "packages")
 
 
 def setup_okestro_cmp_figma_tools(mcp):
@@ -93,14 +95,18 @@ def setup_okestro_cmp_figma_tools(mcp):
                 component_name=component_name or "ComponentName"
             )
             
-            # 5. 컴포넌트 생성 가이드
+            # 5. 스토리북 컴포넌트 목록 조회
+            storybook_components = _get_available_storybook_components()
+            
+            # 6. 컴포넌트 생성 가이드
             component_guide = _generate_component_creation_guide(
                 design_data=design_data,
                 component_description=component_description,
                 component_type=component_type,
                 domain=domain,
                 component_name=component_name or "ComponentName",
-                downloaded_images=downloaded_images
+                downloaded_images=downloaded_images,
+                storybook_components=storybook_components
             )
             
             logger.info("Okestro CMP 컴포넌트 생성 가이드 완료")
@@ -121,13 +127,23 @@ def setup_okestro_cmp_figma_tools(mcp):
                 "downloaded_images": downloaded_images,
                 "project_structure": project_structure,
                 "component_guide": component_guide,
+                "storybook_components": storybook_components,
+                "styling_rules": {
+                    "no_style_tag": "❌ <style> 태그 사용 절대 금지",
+                    "no_inline_styles": "❌ :style 또는 style 속성 사용 절대 금지",
+                    "use_component_props": "✅ 컴포넌트의 props/class 속성만 사용",
+                    "refer_to_storybook": "✅ 스토리북의 컴포넌트 사용법 참고 필수",
+                    "use_design_tokens": "✅ 디자인 토큰 기반 스타일링 (컴포넌트 내장)"
+                },
                 "next_steps": [
                     "1. 다운로드된 이미지를 확인하여 디자인 구조 파악",
-                    "2. project_structure 정보를 참고하여 파일 생성 위치 결정",
-                    "3. component_guide를 참고하여 Vue 컴포넌트 작성",
-                    "4. 기존 컴포넌트(NameDuplicateCheckInput 등) 재사용",
-                    "5. 라우터 및 Export 설정 추가",
-                    "6. Validation 및 Linter 확인"
+                    "2. storybook_components에서 사용 가능한 공통 컴포넌트 확인",
+                    "3. project_structure 정보를 참고하여 파일 생성 위치 결정",
+                    "4. component_guide를 참고하여 Vue 컴포넌트 작성",
+                    "5. ⚠️ 스타일 태그나 인라인 스타일 절대 사용 금지",
+                    "6. 스토리북 컴포넌트의 props와 class 속성으로만 스타일링",
+                    "7. 라우터 및 Export 설정 추가",
+                    "8. Validation 및 Linter 확인"
                 ]
             }
             
@@ -137,6 +153,68 @@ def setup_okestro_cmp_figma_tools(mcp):
                 "status": "error",
                 "message": str(e)
             }
+
+
+def _get_available_storybook_components() -> Dict[str, Any]:
+    """스토리북에서 사용 가능한 공통 컴포넌트 목록 조회"""
+    
+    try:
+        # 스토리북 컴포넌트 경로에서 컴포넌트 목록 조회
+        available_components = {
+            "layout": [
+                "TheLayout - 기본 레이아웃",
+                "CmpCreateLayout - 생성/수정 페이지 레이아웃 (스텝 포함)"
+            ],
+            "form": [
+                "CmpForm - 폼 래퍼",
+                "CmpFormItemGroup - 폼 아이템 그룹",
+                "CmpFormItem - 폼 아이템 (라벨 포함)",
+                "NameDuplicateCheckInput - 이름 중복 체크 입력"
+            ],
+            "input": [
+                "CmpInput - 기본 입력",
+                "CmpTextarea - 텍스트 영역",
+                "CmpSelect - 셀렉트",
+                "CmpCheckbox - 체크박스",
+                "CmpRadio - 라디오",
+                "CmpSwitch - 스위치"
+            ],
+            "display": [
+                "CmpBasicTitle - 타이틀 (level: h1, h2, h3, label)",
+                "CmpText - 텍스트",
+                "CmpBadge - 배지",
+                "CmpTag - 태그"
+            ],
+            "button": [
+                "CmpButton - 기본 버튼",
+                "CmpIconButton - 아이콘 버튼"
+            ],
+            "feedback": [
+                "CmpAlert - 알림",
+                "CmpTooltip - 툴팁",
+                "CmpModal - 모달"
+            ],
+            "data": [
+                "CmpTable - 테이블",
+                "CmpList - 리스트",
+                "CmpCard - 카드"
+            ]
+        }
+        
+        return {
+            "available": True,
+            "components": available_components,
+            "storybook_url": "http://localhost:6006",
+            "component_docs_path": SHARED_UI_COMPONENTS_PATH,
+            "usage_instruction": "각 컴포넌트는 props와 slots을 통해 커스터마이징하세요. 스타일은 절대 직접 작성하지 마세요."
+        }
+    except Exception as e:
+        logger.warning(f"스토리북 컴포넌트 목록 조회 실패: {e}")
+        return {
+            "available": False,
+            "message": "스토리북 컴포넌트 목록을 자동으로 가져올 수 없습니다.",
+            "instruction": "수동으로 packages/ui/src/components 경로를 참고하세요."
+        }
 
 
 def _generate_okestro_cmp_structure_guide(
@@ -214,7 +292,8 @@ def _generate_component_creation_guide(
     component_type: str,
     domain: str,
     component_name: str,
-    downloaded_images: list
+    downloaded_images: list,
+    storybook_components: Dict[str, Any]
 ) -> Dict[str, Any]:
     """컴포넌트 생성 가이드 생성"""
     
@@ -227,13 +306,24 @@ def _generate_component_creation_guide(
     recommendations = []
     required_components = []
     
+    # 공통 스타일 제약사항 (모든 타입에 적용)
+    style_constraints = [
+        "⚠️ CRITICAL: <style> 태그 절대 사용 금지",
+        "⚠️ CRITICAL: :style 또는 style 속성 절대 사용 금지",
+        "✅ 스토리북 컴포넌트의 props로만 스타일 제어",
+        "✅ 필요한 경우 class 속성만 사용 (Tailwind CSS)",
+        "✅ 레이아웃은 공통 Layout 컴포넌트 사용"
+    ]
+    
     if component_type == "page":
         recommendations.extend([
-            "TheLayout 또는 CmpCreateLayout 사용",
+            "TheLayout 또는 CmpCreateLayout 사용 (레이아웃 구조 제공)",
             "useCmpStepForm 또는 useCmpForm으로 폼 관리",
             "validateOnMount: false 설정하여 초기 validation 방지",
-            "라우터 연결 및 페이지 래퍼 생성"
+            "라우터 연결 및 페이지 래퍼 생성",
+            "스토리북에서 CmpCreateLayout 사용 예제 확인 필수"
         ])
+        recommendations.extend(style_constraints)
         required_components.extend([
             "TheLayout",
             "CmpCreateLayout",
@@ -244,12 +334,16 @@ def _generate_component_creation_guide(
         recommendations.extend([
             "props에 onReady 함수 포함하여 submitFn 전달",
             "CmpForm으로 폼 래핑",
-            "모달 내부에서는 버튼 없이 컨텐츠만"
+            "모달 내부에서는 버튼 없이 컨텐츠만",
+            "스토리북에서 CmpForm 사용 예제 확인 필수"
         ])
+        recommendations.extend(style_constraints)
         required_components.extend([
             "CmpForm",
             "CmpFormItem"
         ])
+    else:
+        recommendations.extend(style_constraints)
     
     # 이미지 정보
     image_info = {}
@@ -273,6 +367,37 @@ def _generate_component_creation_guide(
             "has_image": len(downloaded_images) > 0
         },
         "image_info": image_info,
+        "storybook_reference": {
+            "components": storybook_components,
+            "instruction": "스토리북에서 각 컴포넌트의 사용법과 props를 확인하세요",
+            "url": storybook_components.get("storybook_url", "http://localhost:6006")
+        },
+        "style_guide": {
+            "forbidden": [
+                "<style> 태그",
+                ":style 속성",
+                "style 속성",
+                "인라인 스타일",
+                "직접적인 CSS 작성"
+            ],
+            "allowed": [
+                "컴포넌트 props (size, variant, color 등)",
+                "class 속성 (Tailwind CSS 유틸리티)",
+                "공통 Layout 컴포넌트",
+                "스토리북 컴포넌트 조합"
+            ],
+            "example": """
+<!-- ❌ 금지 -->
+<div style="margin: 10px;">...</div>
+<div :style="{ color: 'red' }">...</div>
+<style scoped>.custom { ... }</style>
+
+<!-- ✅ 권장 -->
+<CmpButton size="large" variant="primary">...</CmpButton>
+<div class="mt-4 mb-2">...</div>
+<CmpCreateLayout>...</CmpCreateLayout>
+            """.strip()
+        },
         "recommendations": recommendations,
         "required_components": required_components,
         "template_structure": _get_template_structure(component_type),
