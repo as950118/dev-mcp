@@ -43,6 +43,10 @@ def setup_tools(mcp):
     # OpenSearch 도구들 등록
     setup_opensearch_tools(mcp)
     
+    # Okestro CMP App 전용 Figma 도구들 등록
+    from tools.okestro_cmp_figma_tools import setup_okestro_cmp_figma_tools
+    setup_okestro_cmp_figma_tools(mcp)
+    
     # =================================================================
     # 케이스 변환 유틸리티 함수들
     # =================================================================
@@ -284,7 +288,9 @@ def setup_tools(mcp):
     # Figma 디자인 조회 도구들 (TypeScript 전용)
     # =================================================================
 
-    @mcp.tool()
+    # @mcp.tool()  # DISABLED: Use generate_okestro_cmp_component_from_figma instead
+
+
     def query_figma_design(
             project_info: str,
             language: str = "TypeScript",
@@ -593,7 +599,9 @@ def setup_tools(mcp):
                 "error_type": type(e).__name__
             }
 
-    @mcp.tool()
+    # @mcp.tool()  # DISABLED: Use generate_okestro_cmp_component_from_figma instead
+
+
     def analyze_specific_figma_design(
             figma_url: str,
             ctx: Context = None
@@ -707,7 +715,9 @@ def setup_tools(mcp):
                 "error_type": type(e).__name__
             }
 
-    @mcp.tool()
+    # @mcp.tool()  # DISABLED: Use generate_okestro_cmp_component_from_figma instead
+
+
     def generate_component_from_figma_node(
             figma_url: str,
             component_name: str,
@@ -847,7 +857,9 @@ def setup_tools(mcp):
                 ]
             }
 
-    @mcp.tool()
+    # @mcp.tool()  # DISABLED: Use generate_okestro_cmp_component_from_figma instead
+
+
     def generate_component_from_figma_design(
             figma_url: str,
             component_name: str,
@@ -3590,284 +3602,5 @@ export const Interactive: Story = {{
                     "프로젝트 경로가 올바른지 확인",
                     "프로젝트에 src 디렉토리가 있는지 확인",
                     "package.json 파일이 있는지 확인"
-                ]
-            }
-    
-    # =================================================================
-    # Figma 스토리북 생성 도구들
-    # =================================================================
-    
-    @mcp.tool()
-    def generate_storybook_from_figma_url(
-        figma_url: str,
-        output_path: str,
-        framework: str = "react",
-        ui_library: str = "antd",
-        ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        Figma URL에서 스토리북 생성
-        
-        Args:
-            figma_url: Figma 파일 URL
-            output_path: 스토리북 출력 경로
-            framework: 프레임워크 ('react', 'vue', 'angular')
-            ui_library: UI 라이브러리 ('antd', 'element-plus', 'vuetify', 'quasar', 'cmp-ui')
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-        
-        logger.info(f"Figma 스토리북 생성 요청 - URL: {figma_url}, 출력: {output_path}")
-        
-        try:
-            from tools.figma_storybook_tools import generate_storybook_from_figma_url as generate_storybook
-            
-            result = generate_storybook(figma_url, output_path, framework, ui_library)
-            result["session_id"] = session_id
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"Figma 스토리북 생성 중 오류: {e}")
-            return {
-                "status": "error",
-                "message": f"Figma 스토리북 생성 중 오류 발생: {str(e)}",
-                "session_id": session_id,
-                "error_type": type(e).__name__,
-                "troubleshooting": [
-                    "Figma URL이 올바른지 확인",
-                    "Figma API 토큰이 설정되어 있는지 확인",
-                    "출력 경로에 쓰기 권한이 있는지 확인",
-                    "지원되는 프레임워크인지 확인 (react, vue, angular)",
-                    "지원되는 UI 라이브러리인지 확인 (antd, element-plus, vuetify, quasar, cmp-ui)"
-                ]
-            }
-    
-    @mcp.tool()
-    def extract_figma_components(
-        figma_url: str,
-        ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        Figma에서 컴포넌트 정보 추출
-        
-        Args:
-            figma_url: Figma 파일 URL
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-        
-        logger.info(f"Figma 컴포넌트 추출 요청 - URL: {figma_url}")
-        
-        try:
-            from tools.figma_storybook_tools import extract_figma_components as extract_components
-            
-            result = extract_components(figma_url)
-            result["session_id"] = session_id
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"Figma 컴포넌트 추출 중 오류: {e}")
-            return {
-                "status": "error",
-                "message": f"Figma 컴포넌트 추출 중 오류 발생: {str(e)}",
-                "session_id": session_id,
-                "error_type": type(e).__name__,
-                "troubleshooting": [
-                    "Figma URL이 올바른지 확인",
-                    "Figma API 토큰이 설정되어 있는지 확인",
-                    "파일에 접근 권한이 있는지 확인"
-                ]
-            }
-    
-    @mcp.tool()
-    def generate_storybook_from_components_list(
-        components_data: List[Dict[str, Any]],
-        output_path: str,
-        framework: str = "react",
-        ui_library: str = "antd",
-        ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        컴포넌트 데이터 리스트에서 스토리북 생성
-        
-        Args:
-            components_data: 컴포넌트 데이터 리스트
-            output_path: 스토리북 출력 경로
-            framework: 프레임워크 ('react', 'vue', 'angular')
-            ui_library: UI 라이브러리 ('antd', 'element-plus', 'vuetify', 'quasar', 'cmp-ui')
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-        
-        logger.info(f"컴포넌트 리스트 스토리북 생성 요청 - 컴포넌트: {len(components_data)}개, 출력: {output_path}")
-        
-        try:
-            from tools.figma_storybook_tools import generate_storybook_from_components_list as generate_from_components
-            
-            result = generate_from_components(components_data, output_path, framework, ui_library)
-            result["session_id"] = session_id
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"컴포넌트 리스트 스토리북 생성 중 오류: {e}")
-            return {
-                "status": "error",
-                "message": f"컴포넌트 리스트 스토리북 생성 중 오류 발생: {str(e)}",
-                "session_id": session_id,
-                "error_type": type(e).__name__,
-                "troubleshooting": [
-                    "컴포넌트 데이터 형식이 올바른지 확인",
-                    "출력 경로에 쓰기 권한이 있는지 확인",
-                    "지원되는 프레임워크인지 확인",
-                    "지원되는 UI 라이브러리인지 확인"
-                ]
-            }
-    
-    @mcp.tool()
-    def create_storybook_config(
-        output_path: str,
-        framework: str = "react",
-        ui_library: str = "antd",
-        component_prefix: str = "",
-        ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        스토리북 설정 파일 생성
-        
-        Args:
-            output_path: 스토리북 출력 경로
-            framework: 프레임워크 ('react', 'vue', 'angular')
-            ui_library: UI 라이브러리 ('antd', 'element-plus', 'vuetify', 'quasar', 'cmp-ui')
-            component_prefix: 컴포넌트 접두사
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-        
-        logger.info(f"스토리북 설정 생성 요청 - 출력: {output_path}, 프레임워크: {framework}")
-        
-        try:
-            from tools.figma_storybook_tools import create_storybook_config as create_config
-            
-            result = create_config(output_path, framework, ui_library, component_prefix)
-            result["session_id"] = session_id
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"스토리북 설정 생성 중 오류: {e}")
-            return {
-                "status": "error",
-                "message": f"스토리북 설정 생성 중 오류 발생: {str(e)}",
-                "session_id": session_id,
-                "error_type": type(e).__name__,
-                "troubleshooting": [
-                    "출력 경로에 쓰기 권한이 있는지 확인",
-                    "지원되는 프레임워크인지 확인",
-                    "지원되는 UI 라이브러리인지 확인"
-                ]
-            }
-    
-    @mcp.tool()
-    def analyze_figma_design_system(
-        figma_url: str,
-        ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        Figma 디자인 시스템 분석
-        
-        Args:
-            figma_url: Figma 파일 URL
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-        
-        logger.info(f"Figma 디자인 시스템 분석 요청 - URL: {figma_url}")
-        
-        try:
-            from tools.figma_storybook_tools import analyze_figma_design_system as analyze_design_system
-            
-            result = analyze_design_system(figma_url)
-            result["session_id"] = session_id
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"Figma 디자인 시스템 분석 중 오류: {e}")
-            return {
-                "status": "error",
-                "message": f"Figma 디자인 시스템 분석 중 오류 발생: {str(e)}",
-                "session_id": session_id,
-                "error_type": type(e).__name__,
-                "troubleshooting": [
-                    "Figma URL이 올바른지 확인",
-                    "Figma API 토큰이 설정되어 있는지 확인",
-                    "파일에 접근 권한이 있는지 확인"
-                ]
-            }
-    
-    @mcp.tool()
-    def generate_storybook_for_existing_project(
-        project_path: str,
-        figma_url: str,
-        framework: str = "vue",
-        ui_library: str = "cmp-ui",
-        ctx: Context = None
-    ) -> Dict[str, Any]:
-        """
-        기존 프로젝트 구조에 맞게 Figma에서 스토리북 생성
-        
-        Args:
-            project_path: 기존 프로젝트 경로
-            figma_url: Figma 파일 URL
-            framework: 프레임워크 ('vue', 'react')
-            ui_library: UI 라이브러리 ('cmp-ui', 'antd', 'element-plus')
-            ctx: MCP 실행 컨텍스트
-        """
-        session_id = getattr(ctx, "session_id", None) if ctx else None
-        
-        logger.info(f"기존 프로젝트용 스토리북 생성 요청 - 프로젝트: {project_path}, Figma: {figma_url}")
-        
-        try:
-            from tools.figma_storybook_tools import generate_storybook_from_figma_url as generate_storybook
-            
-            # 기존 프로젝트 구조 분석
-            project_analysis = analyze_project_structure_only(project_path, ctx)
-            if project_analysis.get("status") != "success":
-                return {
-                    "status": "error",
-                    "message": f"프로젝트 구조 분석 실패: {project_analysis.get('message', 'Unknown error')}",
-                    "session_id": session_id
-                }
-            
-            # 분석 결과에서 UI 라이브러리 자동 감지
-            detected_ui_library = project_analysis.get("analysis_result", {}).get("ui_library", ui_library)
-            detected_framework = "vue" if detected_ui_library == "cmp-ui" else framework
-            
-            logger.info(f"감지된 설정 - 프레임워크: {detected_framework}, UI 라이브러리: {detected_ui_library}")
-            
-            # 기존 프로젝트 내에 스토리북 생성
-            result = generate_storybook(figma_url, project_path, detected_framework, detected_ui_library)
-            result["session_id"] = session_id
-            result["project_analysis"] = project_analysis.get("analysis_result", {})
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"기존 프로젝트용 스토리북 생성 중 오류: {e}")
-            return {
-                "status": "error",
-                "message": f"기존 프로젝트용 스토리북 생성 중 오류 발생: {str(e)}",
-                "session_id": session_id,
-                "error_type": type(e).__name__,
-                "troubleshooting": [
-                    "프로젝트 경로가 올바른지 확인",
-                    "Figma URL이 올바른지 확인",
-                    "Figma API 토큰이 설정되어 있는지 확인",
-                    "프로젝트에 쓰기 권한이 있는지 확인",
-                    "지원되는 프레임워크인지 확인",
-                    "지원되는 UI 라이브러리인지 확인"
                 ]
             }
