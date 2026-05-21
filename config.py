@@ -3,10 +3,26 @@ MCP 서버 설정 및 상수 정의
 """
 
 import os
-from dotenv import load_dotenv
+from pathlib import Path
 
-# 환경변수 로드
-load_dotenv()
+from dotenv import find_dotenv, load_dotenv
+
+# 환경변수 로드: 다양한 실행 환경에 대응
+#   1) SATC_ENV_FILE 환경변수가 가리키는 절대 경로
+#   2) cwd부터 위로 탐색해서 발견된 .env (uvx --from <project>, ./install_and_run.sh 등)
+#   3) 소스 파일 옆 .env (editable install / 직접 실행)
+# wheel로 설치되면 __file__은 site-packages이므로 3번은 거의 의미 없고, 보통 2번이 성공
+_env_override = os.getenv("SATC_ENV_FILE")
+if _env_override and Path(_env_override).is_file():
+    load_dotenv(_env_override)
+else:
+    _found = find_dotenv(usecwd=True)
+    if _found:
+        load_dotenv(_found)
+    else:
+        _src_env = Path(__file__).resolve().parent / ".env"
+        if _src_env.is_file():
+            load_dotenv(_src_env)
 
 # 언어별 워크플로우 스텝 정의 (사용자 요청에 따른 업데이트)
 LANGUAGE_TASKS = {
@@ -70,6 +86,24 @@ FIGMA_CONFIG = {
     "file_url": os.getenv("FIGMA_FILE_URL"),
     "default_image_format": "png",
     "default_scale": 2.0
+}
+
+# Atlassian (Jira + Confluence) 설정
+ATLASSIAN_CONFIG = {
+    "url": os.getenv("ATLASSIAN_URL"),
+    "username": os.getenv("ATLASSIAN_USERNAME"),
+    "api_token": os.getenv("ATLASSIAN_API_TOKEN"),
+    "confluence_url": os.getenv("ATLASSIAN_CONFLUENCE_URL") or (
+        (os.getenv("ATLASSIAN_URL") or "").rstrip("/") + "/wiki"
+        if os.getenv("ATLASSIAN_URL") else None
+    ),
+}
+
+# GitLab 설정
+GITLAB_CONFIG = {
+    "url": os.getenv("GITLAB_URL", "https://gitlab.com"),
+    "private_token": os.getenv("GITLAB_PRIVATE_TOKEN"),
+    "default_branch": os.getenv("GITLAB_DEFAULT_BRANCH", "main"),
 }
 
 # Bitbucket 설정

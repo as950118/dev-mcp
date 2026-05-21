@@ -14,6 +14,8 @@ from clients.figma_client import figma_client
 from clients.elasticsearch_client import elasticsearch_client
 from tools.mariadb_tools import setup_mariadb_tools
 from tools.opensearch_tools import setup_opensearch_tools
+from tools.atlassian_tools import setup_atlassian_tools
+from tools.gitlab_tools import setup_gitlab_tools
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES, SWAGGER_CONFIG, STYLE_TAG_CONFIG, PROJECT_CONFIG
 from clients.bitbucket_client import create_bitbucket_client
 from config import FIGMA_CONFIG
@@ -42,7 +44,13 @@ def setup_tools(mcp):
     
     # OpenSearch 도구들 등록
     setup_opensearch_tools(mcp)
-    
+
+    # Atlassian (Jira + Confluence) 도구들 등록
+    setup_atlassian_tools(mcp)
+
+    # GitLab 도구들 등록
+    setup_gitlab_tools(mcp)
+
     # Okestro CMP App 전용 Figma 도구들 등록
     from tools.okestro_cmp_figma_tools import setup_okestro_cmp_figma_tools
     setup_okestro_cmp_figma_tools(mcp)
