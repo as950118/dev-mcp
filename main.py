@@ -33,6 +33,11 @@ mcp = FastMCP(
     name=MCP_SERVER_CONFIG["name"],
     instructions=MCP_INSTRUCTIONS,
 )
+
+# 모든 tool 호출을 DB에 기록하는 감사 미들웨어 등록
+from primitives.audit_middleware import AuditMiddleware
+mcp.add_middleware(AuditMiddleware())
+
 # 서버 시작 전 초기화
 logger.info("MCP 서버 초기화 시작...")
 
@@ -79,11 +84,15 @@ def main():
         # Cursor MCP용 stdio 모드
         mcp.run(transport="stdio")
     else:
-        # HTTP 모드 (개발/테스트용)
+        # HTTP 모드: /mcp/u/{user_id} 경로 패턴으로 사용자 식별
+        from starlette.middleware import Middleware
+        from primitives.user_path_middleware import UserPathASGIMiddleware
+
         mcp.run(
             transport="streamable-http",
             host=MCP_SERVER_CONFIG["host"],
             port=MCP_SERVER_CONFIG["port"],
+            middleware=[Middleware(UserPathASGIMiddleware)],
         )
 
 
