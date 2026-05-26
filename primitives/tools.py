@@ -2884,7 +2884,7 @@ const meta: Meta<typeof Cmp{component_name}> = {{
 - **피그마 소스**: {design_info.get('file_info', {}).get('name', 'Unknown')}
 
 ## 사용법
-\`\`\`vue
+```vue
 <template>
   <Cmp{component_name} 
     variant="primary" 
@@ -2894,7 +2894,7 @@ const meta: Meta<typeof Cmp{component_name}> = {{
     버튼 텍스트
   </Cmp{component_name}>
 </template>
-\`\`\`
+```
         `
       }}
     }}
