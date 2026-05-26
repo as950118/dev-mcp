@@ -69,6 +69,7 @@ include = [
     "*.py",
     "/clients",
     "/primitives",
+    "/providers",
     "/docs",
     "/README.md",
     "/requirements.txt",

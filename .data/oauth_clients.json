@@ -1,0 +1,512 @@
+{
+  "5502644b-ac2a-42a6-be4c-fd976596c040": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "5502644b-ac2a-42a6-be4c-fd976596c040",
+    "client_secret": null,
+    "client_id_issued_at": 1779442127,
+    "client_secret_expires_at": null
+  },
+  "54b36d0d-34fc-4f92-b18d-be8ddfd665ba": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "54b36d0d-34fc-4f92-b18d-be8ddfd665ba",
+    "client_secret": null,
+    "client_id_issued_at": 1779442129,
+    "client_secret_expires_at": null
+  },
+  "5a79aaab-14a2-4f8a-a51b-341a67eabf76": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "5a79aaab-14a2-4f8a-a51b-341a67eabf76",
+    "client_secret": null,
+    "client_id_issued_at": 1779442273,
+    "client_secret_expires_at": null
+  },
+  "29945406-87cc-45aa-9686-3f8241ad54b8": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "29945406-87cc-45aa-9686-3f8241ad54b8",
+    "client_secret": null,
+    "client_id_issued_at": 1779442310,
+    "client_secret_expires_at": null
+  },
+  "c7957a99-1439-45ef-8401-756ce43f1795": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "c7957a99-1439-45ef-8401-756ce43f1795",
+    "client_secret": null,
+    "client_id_issued_at": 1779442370,
+    "client_secret_expires_at": null
+  },
+  "da10387d-f487-40b6-93ae-3535405bc23e": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "da10387d-f487-40b6-93ae-3535405bc23e",
+    "client_secret": null,
+    "client_id_issued_at": 1779442400,
+    "client_secret_expires_at": null
+  },
+  "21cfb5a9-6816-4ef9-8bc2-15fc1910eb8d": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "21cfb5a9-6816-4ef9-8bc2-15fc1910eb8d",
+    "client_secret": null,
+    "client_id_issued_at": 1779442930,
+    "client_secret_expires_at": null
+  },
+  "8d64f7f9-555f-4233-ae39-7b317972774b": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "8d64f7f9-555f-4233-ae39-7b317972774b",
+    "client_secret": null,
+    "client_id_issued_at": 1779443170,
+    "client_secret_expires_at": null
+  },
+  "84778abd-d960-4b22-9302-bcef96093dd7": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "84778abd-d960-4b22-9302-bcef96093dd7",
+    "client_secret": null,
+    "client_id_issued_at": 1779443171,
+    "client_secret_expires_at": null
+  },
+  "e47809cc-952b-4a88-98dd-a03ee73f4015": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "e47809cc-952b-4a88-98dd-a03ee73f4015",
+    "client_secret": null,
+    "client_id_issued_at": 1779443237,
+    "client_secret_expires_at": null
+  },
+  "cee61b68-314c-4e0b-9efa-82b2565f2d2d": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "cee61b68-314c-4e0b-9efa-82b2565f2d2d",
+    "client_secret": null,
+    "client_id_issued_at": 1779443253,
+    "client_secret_expires_at": null
+  },
+  "1dd08f9e-46f0-4edf-b035-fd7ebcb07d7a": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "1dd08f9e-46f0-4edf-b035-fd7ebcb07d7a",
+    "client_secret": null,
+    "client_id_issued_at": 1779755116,
+    "client_secret_expires_at": null
+  },
+  "53cf8fd2-0d6d-4f46-8c46-dd28ab42b29d": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "53cf8fd2-0d6d-4f46-8c46-dd28ab42b29d",
+    "client_secret": null,
+    "client_id_issued_at": 1779755263,
+    "client_secret_expires_at": null
+  },
+  "a05c5a99-55fb-458a-9d28-41947af09c37": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "a05c5a99-55fb-458a-9d28-41947af09c37",
+    "client_secret": null,
+    "client_id_issued_at": 1779755264,
+    "client_secret_expires_at": null
+  },
+  "938483fa-6180-47f3-b88f-1c56bb976cea": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "938483fa-6180-47f3-b88f-1c56bb976cea",
+    "client_secret": null,
+    "client_id_issued_at": 1779755977,
+    "client_secret_expires_at": null
+  },
+  "56fa0538-1610-4cd3-842d-f5705c0db876": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "56fa0538-1610-4cd3-842d-f5705c0db876",
+    "client_secret": null,
+    "client_id_issued_at": 1779755978,
+    "client_secret_expires_at": null
+  },
+  "d7851d3a-43cf-4a2a-aae7-ba4f09da9165": {
+    "redirect_uris": [
+      "cursor://anysphere.cursor-mcp/oauth/callback",
+      "https://www.cursor.com/agents/mcp/oauth/callback",
+      "http://localhost:8787/callback"
+    ],
+    "token_endpoint_auth_method": "none",
+    "grant_types": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "response_types": [
+      "code"
+    ],
+    "scope": null,
+    "client_name": "Cursor",
+    "client_uri": null,
+    "logo_uri": "https://ptht05hbb1ssoooe.public.blob.vercel-storage.com/assets/uploads/cursorlogomcpv3.svg",
+    "contacts": null,
+    "tos_uri": null,
+    "policy_uri": null,
+    "jwks_uri": null,
+    "jwks": null,
+    "software_id": null,
+    "software_version": null,
+    "client_id": "d7851d3a-43cf-4a2a-aae7-ba4f09da9165",
+    "client_secret": null,
+    "client_id_issued_at": 1779756503,
+    "client_secret_expires_at": null
+  }
+}

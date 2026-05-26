@@ -49,8 +49,20 @@ class UserPathASGIMiddleware:
             return
 
         path = scope.get("path", "")
-        # [DEBUG] 어떤 path가 들어오는지 캡처용. 안정화되면 제거.
-        logger.info(f"[DEBUG] incoming path={path!r} method={scope.get('method')}")
+        # [DEBUG] PoC용: path + Authorization 헤더 존재 여부 캡처
+        _has_auth = "no"
+        try:
+            for hk, hv in scope.get("headers") or []:
+                if hk == b"authorization":
+                    # 토큰 자체는 길어서 prefix 일부만 (마스킹)
+                    val = hv.decode("latin-1", "replace")
+                    _has_auth = val[:25] + ("..." if len(val) > 25 else "")
+                    break
+        except Exception:
+            _has_auth = "parse-error"
+        logger.info(
+            f"[DEBUG] incoming path={path!r} method={scope.get('method')} auth={_has_auth!r}"
+        )
         match = _USER_PATH_RE.match(path)
         if not match:
             await self.app(scope, receive, send)

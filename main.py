@@ -28,10 +28,28 @@ logging.basicConfig(
 )
 logger = logging.getLogger("FastMCPServer")
 
+# OAuth provider 구성 (PoC: SATC_OAUTH_ENABLED=true 일 때만 활성)
+# 목적: Cursor가 MCP OAuth flow를 따라가서 Authorization: Bearer 헤더를 forward하는지 검증
+_auth_provider = None
+if os.getenv("SATC_OAUTH_ENABLED", "").lower() in ("1", "true", "yes"):
+    from mcp.server.auth.settings import ClientRegistrationOptions
+
+    from providers.mariadb_oauth_provider import create_mariadb_auth_provider
+
+    _oauth_base_url = os.getenv("SATC_OAUTH_BASE_URL", "http://127.0.0.1:5555")
+    _auth_provider = create_mariadb_auth_provider(
+        base_url=_oauth_base_url,
+        client_registration_options=ClientRegistrationOptions(enabled=True),
+    )
+    logger.info(
+        f"OAuth(MariaDBAuthProvider + /oauth/login, DCR=on) 활성화: base_url={_oauth_base_url}"
+    )
+
 # MCP 서버 인스턴스 생성
 mcp = FastMCP(
     name=MCP_SERVER_CONFIG["name"],
     instructions=MCP_INSTRUCTIONS,
+    auth=_auth_provider,
 )
 
 # 모든 tool 호출을 DB에 기록하는 감사 미들웨어 등록
@@ -88,10 +106,26 @@ def main():
         from starlette.middleware import Middleware
         from primitives.user_path_middleware import UserPathASGIMiddleware
 
+        port = MCP_SERVER_CONFIG["port"]
+        if _auth_provider is not None:
+            routes = _auth_provider.get_routes()
+            has_login = any(getattr(r, "path", None) == "/oauth/login" for r in routes)
+            if not has_login:
+                logger.error(
+                    "OAuth 활성화됐지만 /oauth/login 라우트가 없습니다. "
+                    "uvx satc-mcp-server(구버전) 대신 ./scripts/start-http.sh 로 실행하세요."
+                )
+                raise SystemExit(1)
+            logger.info(
+                "CMP OAuth 로그인: http://127.0.0.1:%s/oauth/login "
+                "(Cursor satc → Connect 클릭 시 브라우저로 열림)",
+                port,
+            )
+
         mcp.run(
             transport="streamable-http",
             host=MCP_SERVER_CONFIG["host"],
-            port=MCP_SERVER_CONFIG["port"],
+            port=port,
             middleware=[Middleware(UserPathASGIMiddleware)],
         )
 

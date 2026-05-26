@@ -6,6 +6,8 @@
 
 set -e  # 에러 발생 시 스크립트 중단
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # 색상 정의
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -154,15 +156,14 @@ build_package() {
     fi
 }
 
-# 서버 실행
+# 서버 실행 (로컬 소스 — OAuth /oauth/login 포함)
 run_server() {
     log_info "SATC MCP 서버를 실행합니다..."
     log_info "서버 중지: Ctrl+C"
     log_info "서버 URL: http://0.0.0.0:5555/mcp"
+    log_info "OAuth 로그인: http://127.0.0.1:5555/oauth/login (Cursor Connect 후 브라우저)"
     echo ""
-    
-    # uvx로 실행
-    uvx --from . satc-mcp-server
+    exec "${SCRIPT_DIR}/scripts/start-http.sh"
 }
 
 # 메인 실행 함수
@@ -196,10 +197,10 @@ main() {
     echo "1. Cursor에서 MCP 서버 설정 추가"
     echo "2. 서버 실행 (아래 명령어 중 선택)"
     echo ""
-    echo "💡 실행 방법:"
-    echo "   uvx --from . satc-mcp-server"
+    echo "💡 실행 방법 (OAuth 로그인 페이지 포함):"
+    echo "   ./scripts/start-http.sh"
     echo "   또는"
-    echo "   $PYTHON_CMD main.py"
+    echo "   MCP_TRANSPORT=http uv run python main.py"
     echo ""
     
     read -p "지금 서버를 실행하시겠습니까? (y/N): " -n 1 -r
@@ -209,7 +210,7 @@ main() {
         echo ""
         run_server
     else
-        log_info "나중에 'uvx --from . satc-mcp-server' 명령어로 서버를 실행하세요."
+        log_info "나중에 './scripts/start-http.sh' 로 서버를 실행하세요."
     fi
 }
 
