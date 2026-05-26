@@ -20,7 +20,6 @@ _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS mcp_audit_log (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id VARCHAR(255) NOT NULL,
-  user_source VARCHAR(32),
   session_id VARCHAR(255),
   tool_name VARCHAR(255) NOT NULL,
   args_json LONGTEXT,
@@ -36,8 +35,8 @@ CREATE TABLE IF NOT EXISTS mcp_audit_log (
 
 _INSERT_SQL = (
     "INSERT INTO mcp_audit_log "
-    "(user_id, user_source, session_id, tool_name, args_json, status, duration_ms, error_message) "
-    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+    "(user_id, session_id, tool_name, args_json, status, duration_ms, error_message) "
+    "VALUES (%s, %s, %s, %s, %s, %s, %s)"
 )
 
 _MAX_ARGS_LEN = 60000
@@ -56,14 +55,14 @@ class AuditLogClient:
     """
 
     def __init__(self):
-        # MCP_AUDIT_* 가 우선, 없으면 MARIADB_CONFIG 재사용
-        self.host = os.getenv("MCP_AUDIT_HOST") or MARIADB_CONFIG.get("host")
-        self.port = int(os.getenv("MCP_AUDIT_PORT") or MARIADB_CONFIG.get("port") or 3306)
-        self.user = os.getenv("MCP_AUDIT_USER") or MARIADB_CONFIG.get("user")
+        # MARIADB_* 가 우선, 없으면 MARIADB_CONFIG 재사용
+        self.host = os.getenv("MARIADB_HOST") or MARIADB_CONFIG.get("host")
+        self.port = int(os.getenv("MARIADB_PORT") or MARIADB_CONFIG.get("port") or 3306)
+        self.user = os.getenv("MARIADB_USER") or MARIADB_CONFIG.get("user")
         # password는 빈 문자열도 의도된 값일 수 있으므로 명시적 None 체크
-        env_pw = os.getenv("MCP_AUDIT_PASSWORD")
+        env_pw = os.getenv("MARIADB_PASSWORD")
         self.password = env_pw if env_pw is not None else MARIADB_CONFIG.get("password", "")
-        self.database = os.getenv("MCP_AUDIT_DATABASE") or MARIADB_CONFIG.get("database")
+        self.database = os.getenv("MARIADB_DATABASE") or MARIADB_CONFIG.get("database")
 
         # 명시적 비활성화 가능
         self.enabled = _truthy(os.getenv("MCP_AUDIT_ENABLED"), default=True)
@@ -118,7 +117,6 @@ class AuditLogClient:
         self,
         *,
         user_id: str,
-        user_source: str,
         session_id: Optional[str],
         tool_name: str,
         args: Any,
@@ -140,7 +138,6 @@ class AuditLogClient:
                         _INSERT_SQL,
                         (
                             user_id,
-                            user_source,
                             session_id,
                             tool_name,
                             args_json,
