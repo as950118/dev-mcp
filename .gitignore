@@ -150,6 +150,9 @@ activemq-data/
 # Cursor MCP config (contains secrets)
 .cursor/
 
+# OAuth provider 런타임 상태 (client_id/secret 등 포함)
+.data/
+
 # Environments
 .env
 .envrc
