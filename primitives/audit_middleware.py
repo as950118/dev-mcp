@@ -203,6 +203,7 @@ class AuditMiddleware(Middleware):
     async def on_call_tool(self, context, call_next):
         message = context.message
         tool_name = getattr(message, "name", "<unknown>")
+        logger.warning(f"on_call_tool fired: {tool_name}")
         raw_args = getattr(message, "arguments", None) or {}
         # raw_args가 dict가 아닐 수도 있어 보호
         try:
@@ -229,7 +230,6 @@ class AuditMiddleware(Middleware):
             try:
                 audit_log_client.record(
                     user_id=user_id,
-                    user_source=user_source,
                     session_id=str(session_id) if session_id is not None else None,
                     tool_name=tool_name,
                     args=masked_args,
