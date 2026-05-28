@@ -147,6 +147,38 @@ install_and_run.bat
 - ✅ 패키지 빌드 (uv build)
 - ✅ 서버 실행 옵션 제공
 
+### 🔁 `install_and_run.sh` vs `scripts/start-http.sh`
+
+두 스크립트는 수준이 다른 일을 합니다.
+
+- **`install_and_run.sh`** — **첫 세팅용**. Python/uv 설치 체크부터 `.env` 템플릿 생성, `uv build`까지 환경을 처음부터 구성한 뒤, 마지막에 옵션으로 `scripts/start-http.sh` 를 호출하여 서버를 띄움.
+- **`scripts/start-http.sh`** — **이미 세팅된 환경에서 서버만 띄움**. `.env` 로드 → 포트 점유 프로세스 정리 → `MCP_TRANSPORT=http` 설정 → `uv run python main.py` 까지 수행.
+
+| 단계 | `install_and_run.sh` | `scripts/start-http.sh` |
+|---|---|---|
+| Python 3.11+ 설치 체크 | ✅ | ❌ |
+| `uv` 자동 설치 | ✅ | ❌ |
+| `.env` 없으면 템플릿 생성 | ✅ | ❌ |
+| `uv build` | ✅ | ❌ |
+| `.env` 로드 | (위임) | ✅ |
+| 포트 점유 프로세스 정리 | ❌ | ✅ |
+| 서버 부팅 메시지 출력 | ❌ | ✅ |
+| `uv run python main.py` 실행 | (위임) | ✅ |
+
+**언제 무엇을 쓰나:**
+
+| 상황 | 쓸 스크립트 |
+|---|---|
+| 새 PC/서버에 처음 세팅 | `./install_and_run.sh` (한 번) |
+| 이미 세팅 끝났고 서버 재기동 | `./scripts/start-http.sh` |
+| 코드 수정 후 재시작 | `./scripts/start-http.sh` |
+| systemd 등 데몬에서 기동 | `./scripts/start-http.sh` |
+
+즉 **`install_and_run.sh` 는 "처음 한 번"**, **`scripts/start-http.sh` 는 "그 이후 매번"** 쓰는 흐름입니다. install 스크립트의 마지막 단계가 start-http 를 호출하므로 install 을 끝까지 따라가면 그 안에 start-http 실행이 포함됩니다.
+
+> 참고: `install_and_run.sh` 는 OAuth 검증을 포함한 HTTP 모드 기동을 기본으로 합니다.
+> OAuth/인증이 필요 없는 순수 로컬 단일 사용자 시나리오에서는 `MCP_TRANSPORT=stdio`(기본값)로 `uv run python main.py` 또는 Cursor `mcp.json` 의 stdio 등록을 직접 사용하는 편이 자연스럽습니다.
+
 ### 🔧 환경변수 설정 (중요!)
 
 #### 프로젝트 경로 설정
