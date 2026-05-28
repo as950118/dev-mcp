@@ -102,7 +102,6 @@ def main():
         # Cursor MCP용 stdio 모드
         mcp.run(transport="stdio")
     else:
-        # HTTP 모드: /mcp/u/{user_id} 경로 패턴으로 사용자 식별
         from starlette.middleware import Middleware
         from primitives.user_path_middleware import UserPathASGIMiddleware
 
