@@ -118,6 +118,11 @@ setup_environment() {
 MCP_SERVER_HOST=0.0.0.0
 MCP_SERVER_PORT=5555
 
+# OAuth 공개 URL — 원격 서버 배포 시 외부에 노출되는 주소로 설정
+# (OAuth authorize/callback URL이 이 값으로 발급됩니다)
+# 로컬 사용 시 비워두면 http://127.0.0.1:${MCP_SERVER_PORT} 가 사용됩니다.
+# SATC_OAUTH_BASE_URL=https://mcp.example.com
+
 # Figma API 연동 (TypeScript 프로젝트용) - 선택사항
 # FIGMA_API_TOKEN=your_figma_token_here
 # FIGMA_FILE_KEY=your_file_key
@@ -156,12 +161,21 @@ build_package() {
     fi
 }
 
-# 서버 실행 (로컬 소스 — OAuth /oauth/login 포함)
+# 서버 실행 (로컬/원격 — OAuth /oauth/login 포함)
 run_server() {
+    # .env 의 SATC_OAUTH_BASE_URL / MCP_SERVER_PORT 가 안내 URL에도 반영되도록 먼저 로드
+    if [[ -f "${SCRIPT_DIR}/.env" ]]; then
+        set -a
+        . "${SCRIPT_DIR}/.env"
+        set +a
+    fi
+    local _port="${MCP_SERVER_PORT:-5555}"
+    local _public_url="${SATC_OAUTH_BASE_URL:-http://127.0.0.1:${_port}}"
+
     log_info "SATC MCP 서버를 실행합니다..."
     log_info "서버 중지: Ctrl+C"
-    log_info "서버 URL: http://0.0.0.0:5555/mcp"
-    log_info "OAuth 로그인: http://127.0.0.1:5555/oauth/login (Cursor Connect 후 브라우저)"
+    log_info "서버 URL: ${_public_url}/mcp"
+    log_info "OAuth 로그인: ${_public_url}/oauth/login (Cursor Connect 후 브라우저)"
     echo ""
     exec "${SCRIPT_DIR}/scripts/start-http.sh"
 }
