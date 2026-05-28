@@ -31,7 +31,7 @@ logger = logging.getLogger("FastMCPServer")
 # OAuth provider 구성 (PoC: SATC_OAUTH_ENABLED=true 일 때만 활성)
 # 목적: Cursor가 MCP OAuth flow를 따라가서 Authorization: Bearer 헤더를 forward하는지 검증
 _auth_provider = None
-if os.getenv("SATC_OAUTH_ENABLED", "").lower() in ("1", "true", "yes"):
+if os.getenv("SATC_OAUTH_ENABLED") == "true":
     from mcp.server.auth.settings import ClientRegistrationOptions
 
     from providers.mariadb_oauth_provider import create_mariadb_auth_provider
