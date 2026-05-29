@@ -37,6 +37,18 @@ progress = {}
 def setup_tools(mcp):
     """MCP Tool들을 등록하는 함수"""
     
+    # 인증 관련 도구들 등록
+    from tools.auth_tools import setup_auth_tools
+    setup_auth_tools(mcp)
+    
+    # GitLab 도구들 등록
+    from tools.gitlab_tools import setup_gitlab_tools
+    setup_gitlab_tools(mcp)
+    
+    # Atlassian (Jira/Confluence) 도구들 등록
+    from tools.atlassian_tools import setup_atlassian_tools
+    setup_atlassian_tools(mcp)
+    
     # MariaDB 도구들 등록
     setup_mariadb_tools(mcp)
     

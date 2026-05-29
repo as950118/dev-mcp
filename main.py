@@ -33,6 +33,14 @@ mcp = FastMCP(
     name=MCP_SERVER_CONFIG["name"],
     instructions=MCP_INSTRUCTIONS,
 )
+
+# 인증 DB 초기화 및 미들웨어 추가
+from tools.auth_db import init_auth_db
+from tools.auth_middleware import AuthAndAuditMiddleware
+
+init_auth_db()
+mcp.add_middleware(AuthAndAuditMiddleware())
+
 # 서버 시작 전 초기화
 logger.info("MCP 서버 초기화 시작...")
 

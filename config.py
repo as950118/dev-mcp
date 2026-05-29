@@ -139,3 +139,26 @@ STYLE_TAG_CONFIG = {
         "style", "link"
     ]
 }
+
+# GitLab 설정
+GITLAB_CONFIG = {
+    "personal_access_token": os.getenv("GITLAB_PERSONAL_ACCESS_TOKEN", ""),
+    "host": os.getenv("GITLAB_HOST", "https://gitlab.com")
+}
+
+# Atlassian (Jira/Confluence) 설정
+ATLASSIAN_CONFIG = {
+    "host": os.getenv("ATLASSIAN_HOST", ""),
+    "email": os.getenv("ATLASSIAN_EMAIL", ""),
+    "api_token": os.getenv("ATLASSIAN_API_TOKEN", "")
+}
+
+# JWT 및 인증 설정
+import secrets
+JWT_CONFIG = {
+    "secret_key": os.getenv("JWT_SECRET_KEY", secrets.token_hex(32)),
+    "expiry_days": int(os.getenv("JWT_EXPIRY_DAYS", "1"))
+}
+
+# 인증용 local DB 경로
+AUTH_DB_PATH = os.getenv("AUTH_DB_PATH", "/Users/heonjinjeong/.gemini/antigravity/scratch/mcp_auth.db")
