@@ -38,7 +38,7 @@ from mcp.server.auth.handlers.authorize import AuthorizationHandler
 from mcp.server.auth.settings import ClientRegistrationOptions
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, Response, JSONResponse
+from starlette.responses import HTMLResponse, Response, JSONResponse, RedirectResponse
 from starlette.routing import Route
 
 from providers.cmp_password import verify_cmp_password, hash_cmp_password
@@ -652,59 +652,59 @@ button:hover { background: #0056b3; }
             password = form.get("password") or ""
             state_key = str(state) if state else ""
             pending = self._pending.get(state_key) if state_key else None
-            if not pending:
-                return HTMLResponse(
-                    _render_login_html(
-                        error_block='<p class="err">세션이 만료되었습니다. Cursor에서 MCP 연결을 다시 시도하세요.</p>',
-                    ),
-                    status_code=400,
-                )
-
+            
+            # 사용자 인증
             user_claims = await self.validate_user(username, password)
             if not user_claims:
                 return HTMLResponse(
                     _render_login_html(
                         state=quote(state_key),
                         username=username,
-                        error_block='<p class="err">로그인 실패. Login ID와 CMP 비밀번호(평문)를 확인하세요.</p>',
+                        error_block='<p class="err">로그인 실패. 아이디와 비밀번호를 확인하세요.</p>',
                     ),
                     status_code=401,
                 )
 
-            self._pending.pop(state_key, None)
-            login_id = user_claims["sub"]
-            client = pending.client
-            params = pending.params
+            # Cursor 연동 (OAuth) 요청인 경우
+            if pending:
+                self._pending.pop(state_key, None)
+                login_id = user_claims["sub"]
+                client = pending.client
+                params = pending.params
 
-            auth_code_value = f"satc_ac_{secrets.token_hex(16)}"
-            expires_at = time.time() + DEFAULT_AUTH_CODE_EXPIRY_SECONDS
-            scopes_list = list(params.scopes or [])
+                auth_code_value = f"satc_ac_{secrets.token_hex(16)}"
+                expires_at = time.time() + DEFAULT_AUTH_CODE_EXPIRY_SECONDS
+                scopes_list = list(params.scopes or [])
 
-            self.auth_codes[auth_code_value] = AuthorizationCode(
-                code=auth_code_value,
-                client_id=client.client_id,
-                redirect_uri=params.redirect_uri,
-                redirect_uri_provided_explicitly=params.redirect_uri_provided_explicitly,
-                scopes=scopes_list,
-                expires_at=expires_at,
-                code_challenge=params.code_challenge,
-            )
-            self._code_owners[auth_code_value] = login_id
+                self.auth_codes[auth_code_value] = AuthorizationCode(
+                    code=auth_code_value,
+                    client_id=client.client_id,
+                    redirect_uri=params.redirect_uri,
+                    redirect_uri_provided_explicitly=params.redirect_uri_provided_explicitly,
+                    scopes=scopes_list,
+                    expires_at=expires_at,
+                    code_challenge=params.code_challenge,
+                )
+                self._code_owners[auth_code_value] = login_id
 
-            redirect_url = construct_redirect_uri(
-                str(params.redirect_uri),
-                code=auth_code_value,
-                state=params.state,
-            )
-            logger.info(f"OAuth login OK: user={login_id} → redirect client")
-            return oauth_login_success_response(redirect_url)
+                redirect_url = construct_redirect_uri(
+                    str(params.redirect_uri),
+                    code=auth_code_value,
+                    state=params.state,
+                )
+                logger.info(f"OAuth login OK: user={login_id} → redirect client")
+                return oauth_login_success_response(redirect_url)
+            else:
+                # 직접 로그인(단순 확인)인 경우 바로 대시보드로 리다이렉트
+                login_id = user_claims["sub"]
+                logger.info(f"Direct web login OK: user={login_id} → redirect dashboard")
+                return RedirectResponse(url="http://127.0.0.1:8080", status_code=302)
 
         if not state or state not in self._pending:
             return HTMLResponse(
                 _render_login_html(
-                    error_block='<p class="err">유효하지 않은 OAuth 요청입니다. Cursor MCP 연결부터 다시 시도하세요.</p>',
+                    error_block='<p style="color: #6c757d; font-size: 0.9em; margin-top: 12px; text-align: center; background: #f8f9fa; padding: 10px; border-radius: 4px;">💡 현재는 <strong>단순 로그인 테스트</strong> 모드입니다.<br/>Cursor MCP 연동을 원하시면 Cursor 프로그램 안에서 연결 버튼을 누르세요.</p>',
                 ),
-                status_code=400,
             )
         return HTMLResponse(_render_login_html(state=quote(state)))
 
