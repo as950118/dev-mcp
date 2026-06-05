@@ -1080,17 +1080,51 @@ execute_opensearch_query(
 )
 ```
 
+## 🛡️ 관리자 및 감사 로그 (Admin & Audit Log)
+
+로컬 개발 환경에서 MCP Tool 호출 내역을 실시간으로 모니터링하고 사용자를 관리할 수 있는 대시보드를 제공합니다. 효율적인 개발을 위해 백엔드와 프론트엔드 서비스가 분리되어 있습니다.
+
+### 1. 서비스 구성
+- **백엔드 API (Port 5555)**: 인증 및 감사 로그 데이터 제공
+- **어드민 대시보드 (Port 8080)**: 실시간 로그 확인 및 필터링 UI
+
+### 2. 실행 방법 (터미널 2개 필요)
+
+**터미널 1: 백엔드 서버 실행**
+```bash
+./scripts/start-http.sh
+```
+
+**터미널 2: 어드민 대시보드 실행**
+```bash
+./scripts/start-admin.sh
+```
+
+### 3. 접속 정보
+- **대시보드 주소**: [http://127.0.0.1:8080](http://127.0.0.1:8080)
+- **로그인 계정**: `imchaewon` (TinyDB `db.json` 기반)
+- **로그아웃 주소**: [http://127.0.0.1:5555/logout](http://127.0.0.1:5555/logout)
+
+### 4. 주요 기능
+- ✅ **실시간 모니터링**: 10초마다 새로운 도구 호출 로그 자동 갱신
+- ✅ **통계 제공**: 총 호출 수, 성공/에러 횟수 및 에러율 실시간 계산
+- ✅ **상세 분석**: "상세보기"를 통해 도구 호출 시 전달된 JSON 인자값 확인
+- ✅ **검색 및 필터링**: 사용자 ID 또는 도구명으로 검색, 상태별 필터링 지원
+
+---
+
 ## 🏗️ 프로젝트 구조
 
 ```
 satc-mcp-server/
 ├── main.py                        # MCP 서버 메인 엔트리포인트
 ├── config.py                      # 서버 설정 및 환경변수 관리
-├── utils.py                       # 유틸리티 함수들
-├── EmbeddingDocumentSearcher.py   # AI 기반 문서 검색 엔진
-├── requirements.txt               # Python 의존성 목록
-├── docker-compose.yml             # Docker Compose 설정
-├── Dockerfile                     # Docker 이미지 빌드 설정
+├── admin/                         # 어드민 대시보드 프론트엔 (Port 8080)
+│   └── index.html                 # 대시보드 메인 페이지
+├── scripts/                       # 실행 스크립트 모음
+│   ├── start-http.sh              # 백엔드 서버 실행 (OAuth 포함)
+│   ├── start-admin.sh             # 어드민 대시보드 실행
+│   └── init_tinydb.py             # TinyDB 초기화 및 데이터 이관
 ├── clients/                       # 외부 API 클라이언트들
 │   ├── figma_client.py           # Figma API 클라이언트
 │   ├── bitbucket_client.py       # Bitbucket API 클라이언트
