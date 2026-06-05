@@ -34,15 +34,15 @@ _auth_provider = None
 if os.getenv("SATC_OAUTH_ENABLED") == "true":
     from mcp.server.auth.settings import ClientRegistrationOptions
 
-    from providers.mariadb_oauth_provider import create_mariadb_auth_provider
+    from providers.tinydb_oauth_provider import create_tinydb_auth_provider
 
     _oauth_base_url = os.getenv("SATC_OAUTH_BASE_URL", "http://127.0.0.1:5555")
-    _auth_provider = create_mariadb_auth_provider(
+    _auth_provider = create_tinydb_auth_provider(
         base_url=_oauth_base_url,
         client_registration_options=ClientRegistrationOptions(enabled=True),
     )
     logger.info(
-        f"OAuth(MariaDBAuthProvider + /oauth/login, DCR=on) 활성화: base_url={_oauth_base_url}"
+        f"OAuth(TinyDBAuthProvider + /oauth/login, DCR=on) 활성화: base_url={_oauth_base_url}"
     )
 
 # MCP 서버 인스턴스 생성
@@ -103,6 +103,7 @@ def main():
         mcp.run(transport="stdio")
     else:
         from starlette.middleware import Middleware
+        from starlette.middleware.cors import CORSMiddleware
         from primitives.user_path_middleware import UserPathASGIMiddleware
 
         port = MCP_SERVER_CONFIG["port"]
@@ -125,7 +126,10 @@ def main():
             transport="streamable-http",
             host=MCP_SERVER_CONFIG["host"],
             port=port,
-            middleware=[Middleware(UserPathASGIMiddleware)],
+            middleware=[
+                Middleware(UserPathASGIMiddleware),
+                Middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]),
+            ],
         )
 
 
