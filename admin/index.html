@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>SATC MCP Audit Dashboard (Vue 3)</title>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .json-pre { background-color: #0d1117; color: #e2e8f0; padding: 1.25rem; border-radius: 0.75rem; overflow-x: auto; max-height: 500px; border: 1px solid #30363d; }
+        [v-cloak] { display: none; }
+        .animate-in { animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div id="app" v-cloak class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 flex items-center">
+                    <i class="fa-solid fa-shield-halved mr-3 text-emerald-600"></i>
+                    SATC MCP Audit Dashboard
+                </h1>
+                <p class="text-slate-500 mt-1">Vue 3 기반 실시간 감사 로그 모니터링 (Port: 8080)</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="flex items-center text-xs text-slate-400 mr-2">
+                    <span class="relative flex h-2 w-2 mr-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    Last updated: {{ lastUpdated }}
+                </div>
+                <button @click="fetchLogs" :disabled="loading" class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg font-medium transition flex items-center shadow-sm">
+                    <i class="fa-solid fa-rotate mr-2" :class="{'animate-spin': loading}"></i> 새로고침
+                </button>
+                <a href="http://127.0.0.1:5555/logout" class="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2 rounded-lg font-medium transition shadow-sm">로그아웃</a>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div v-for="stat in stats" :key="stat.label" class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 transition hover:shadow-md">
+                <p class="text-slate-500 text-sm font-medium">{{ stat.label }}</p>
+                <h3 class="text-2xl font-bold mt-1" :class="stat.color">{{ stat.value }}</h3>
+            </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-6">
+            <div class="p-4 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" v-model="searchQuery" placeholder="사용자, 도구명, 또는 에러 메시지 검색..." 
+                           class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                </div>
+                <div class="flex items-center gap-3">
+                    <select v-model="statusFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-[120px]">
+                        <option value="all">모든 상태</option>
+                        <option value="success">Success</option>
+                        <option value="error">Error</option>
+                    </select>
+                    <button @click="clearFilters" class="text-xs text-rose-500 hover:text-rose-700 font-medium px-2 py-1">필터 초기화</button>
+                </div>
+            </div>
+            
+            <!-- Main Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-50/50 text-slate-500 text-xs uppercase font-semibold">
+                        <tr>
+                            <th class="px-6 py-4">ID</th>
+                            <th class="px-6 py-4">시간</th>
+                            <th class="px-6 py-4">사용자</th>
+                            <th class="px-6 py-4">도구명</th>
+                            <th class="px-6 py-4">상태</th>
+                            <th class="px-6 py-4 text-right">소요시간</th>
+                            <th class="px-6 py-4"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+                        <tr v-for="log in filteredLogs" :key="log.id" class="hover:bg-slate-50/80 transition group">
+                            <td class="px-6 py-4 font-mono text-xs text-slate-400">#{{ log.id }}</td>
+                            <td class="px-6 py-4 text-slate-500 whitespace-nowrap">{{ formatTime(log.called_at) }}</td>
+                            <td class="px-6 py-4 font-semibold text-slate-900">{{ log.user_id }}</td>
+                            <td class="px-6 py-4">
+                                <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded text-xs font-mono">
+                                    {{ log.tool_name }}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span :class="statusClass(log.status)" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wider">
+                                    {{ log.status }}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-right font-mono text-slate-500">{{ log.duration_ms }}ms</td>
+                            <td class="px-6 py-4 text-right">
+                                <button @click="openDetail(log)" class="text-emerald-600 hover:text-emerald-800 font-bold text-xs uppercase tracking-tight">
+                                    상세보기
+                                </button>
+                            </td>
+                        </tr>
+                        <!-- Empty State -->
+                        <tr v-if="filteredLogs.length === 0">
+                            <td colspan="7" class="px-6 py-24 text-center">
+                                <p class="text-slate-400 font-medium italic">조회된 감사 로그가 없습니다.</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Detail Modal -->
+        <div id="modal" v-if="selectedLog" class="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center p-4 z-50 transition-all">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh] animate-in">
+                <!-- Modal Header -->
+                <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                    <div class="flex items-center">
+                        <div :class="selectedLog.status === 'success' ? 'bg-emerald-500' : 'bg-rose-500'" class="h-3 w-3 rounded-full mr-3"></div>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 leading-none">{{ selectedLog.tool_name }}</h2>
+                            <p class="text-xs text-slate-500 mt-1.5 font-medium">
+                                {{ selectedLog.called_at }} | {{ selectedLog.user_id }}
+                            </p>
+                        </div>
+                    </div>
+                    <button @click="selectedLog = null" class="text-slate-400 hover:text-slate-600 transition p-2">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+
+                <!-- Modal Content -->
+                <div class="flex-1 overflow-y-auto p-0 bg-[#0d1117]">
+                    <div class="px-6 py-3 bg-[#161b22] border-b border-slate-800/50 flex gap-3">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">ID: #{{ selectedLog.id }}</span>
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Duration: {{ selectedLog.duration_ms }}ms</span>
+                    </div>
+
+                    <div class="p-6">
+                        <div class="flex items-center justify-between mb-3">
+                            <p class="text-emerald-400 text-xs font-bold uppercase tracking-widest flex items-center">
+                                <i class="fa-solid fa-code mr-2"></i> Arguments
+                            </p>
+                            <button @click="copyToClipboard(formatJSON(selectedLog.args_json))" class="text-slate-400 hover:text-emerald-400 text-[11px] font-bold transition flex items-center bg-slate-800/50 px-2.5 py-1 rounded border border-slate-700 uppercase tracking-tighter">
+                                <i class="fa-regular fa-copy mr-1.5"></i> Copy JSON
+                            </button>
+                        </div>
+                        <pre class="json-pre text-[13px] leading-relaxed font-mono">{{ formatJSON(selectedLog.args_json) }}</pre>
+                    </div>
+
+                    <div v-if="selectedLog.error_message" class="mx-6 mb-6">
+                        <p class="text-rose-400 text-xs font-bold mb-3 uppercase tracking-widest flex items-center">
+                            <i class="fa-solid fa-triangle-exclamation mr-2"></i> Error Message
+                        </p>
+                        <div class="bg-rose-950/30 text-rose-200 p-4 rounded-xl border border-rose-800/30 text-sm font-mono whitespace-pre-wrap">
+                            {{ selectedLog.error_message }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="px-6 py-4 bg-white border-t border-slate-100 flex justify-end">
+                    <button @click="selectedLog = null" class="bg-slate-900 text-white px-8 py-2.5 rounded-xl font-semibold hover:bg-slate-800 transition">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        console.log("Vue script starting...");
+        const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+
+        createApp({
+            setup() {
+                const allLogs = ref([]);
+                const loading = ref(false);
+                const searchQuery = ref('');
+                const statusFilter = ref('all');
+                const selectedLog = ref(null);
+                const lastUpdated = ref(new Date().toLocaleTimeString());
+                let refreshInterval = null;
+
+                const API_BASE = "http://127.0.0.1:5555";
+
+                const fetchLogs = async () => {
+                    loading.value = true;
+                    try {
+                        const res = await fetch(`${API_BASE}/api/audit-logs`);
+                        const data = await res.json();
+                        allLogs.value = Array.isArray(data) ? data : [];
+                        lastUpdated.value = new Date().toLocaleTimeString();
+                    } catch (err) {
+                        console.error("Fetch error:", err);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const filteredLogs = computed(() => {
+                    const q = searchQuery.value.toLowerCase();
+                    return allLogs.value.filter(log => {
+                        const matchesSearch = 
+                            (log.user_id || '').toLowerCase().includes(q) || 
+                            (log.tool_name || '').toLowerCase().includes(q) ||
+                            (log.error_message || '').toLowerCase().includes(q);
+                        const matchesStatus = statusFilter.value === 'all' || log.status === statusFilter.value;
+                        return matchesSearch && matchesStatus;
+                    });
+                });
+
+                const stats = computed(() => {
+                    const total = allLogs.value.length;
+                    const success = allLogs.value.filter(l => l.status === 'success').length;
+                    const error = allLogs.value.filter(l => l.status === 'error').length;
+                    const errorRate = total === 0 ? 0 : ((error / total) * 100).toFixed(1);
+
+                    return [
+                        { label: '총 호출 수', value: total, color: 'text-slate-900' },
+                        { label: '성공', value: success, color: 'text-emerald-600' },
+                        { label: '에러', value: error, color: 'text-rose-600' },
+                        { label: '에러율', value: `${errorRate}%`, color: 'text-slate-900' }
+                    ];
+                });
+
+                const formatTime = (timeStr) => {
+                    if (!timeStr) return '-';
+                    try {
+                        const parts = timeStr.split(' ');
+                        return parts.length > 1 ? parts[1].split('.')[0] : timeStr;
+                    } catch (e) {
+                        return timeStr;
+                    }
+                };
+
+                const statusClass = (status) => {
+                    return status === 'success' 
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100' 
+                        : 'bg-rose-50 text-rose-700 border-rose-100';
+                };
+
+                const formatJSON = (jsonStr) => {
+                    try {
+                        const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+                        return JSON.stringify(parsed, null, 2);
+                    } catch (e) {
+                        return jsonStr;
+                    }
+                };
+
+                const openDetail = (log) => {
+                    selectedLog.value = log;
+                };
+
+                const copyToClipboard = (text) => {
+                    navigator.clipboard.writeText(text).then(() => {
+                        alert('JSON 데이터가 클립보드에 복사되었습니다.');
+                    });
+                };
+
+                const clearFilters = () => {
+                    searchQuery.value = '';
+                    statusFilter.value = 'all';
+                };
+
+                onMounted(() => {
+                    fetchLogs();
+                    refreshInterval = setInterval(fetchLogs, 10000);
+                });
+
+                onUnmounted(() => {
+                    if (refreshInterval) clearInterval(refreshInterval);
+                });
+
+                return {
+                    allLogs, loading, searchQuery, statusFilter, selectedLog, 
+                    lastUpdated, filteredLogs, stats,
+                    fetchLogs, formatTime, statusClass, formatJSON, openDetail, clearFilters, copyToClipboard
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
