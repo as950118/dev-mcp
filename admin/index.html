@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>SATC MCP Audit Dashboard (Vue 3)</title>
+    <title>SATC MCP Audit Dashboard</title>
     <!-- Vue 3 CDN -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <!-- Tailwind CSS CDN -->
@@ -17,12 +17,17 @@
         [v-cloak] { display: none; }
         .animate-in { animation: fadeIn 0.2s ease-out; }
         @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        
+        .tab-btn { position: relative; transition: all 0.2s ease; }
+        .tab-btn::after { content: ''; position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px; background-color: transparent; transition: all 0.2s ease; }
+        .tab-btn.active { color: #059669; font-weight: 600; }
+        .tab-btn.active::after { background-color: #059669; }
     </style>
 </head>
 <body class="p-4 md:p-8">
     <div id="app" v-cloak class="max-w-7xl mx-auto">
         <!-- Header -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
             <div>
                 <h1 class="text-3xl font-bold text-slate-900 flex items-center">
                     <i class="fa-solid fa-shield-halved mr-3 text-emerald-600"></i>
@@ -38,88 +43,182 @@
                     </span>
                     Last updated: {{ lastUpdated }}
                 </div>
-                <button @click="fetchLogs" :disabled="loading" class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg font-medium transition flex items-center shadow-sm">
+                <button @click="refreshData" :disabled="loading" class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg font-medium transition flex items-center shadow-sm">
                     <i class="fa-solid fa-rotate mr-2" :class="{'animate-spin': loading}"></i> 새로고침
                 </button>
                 <a href="http://127.0.0.1:5555/logout" class="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-4 py-2 rounded-lg font-medium transition shadow-sm">로그아웃</a>
             </div>
         </div>
 
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <div v-for="stat in stats" :key="stat.label" class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 transition hover:shadow-md">
-                <p class="text-slate-500 text-sm font-medium">{{ stat.label }}</p>
-                <h3 class="text-2xl font-bold mt-1" :class="stat.color">{{ stat.value }}</h3>
+        <!-- Navigation Tabs -->
+        <div class="flex gap-6 border-b border-slate-200 mb-6 px-2">
+            <button @click="currentView = 'logs'" class="tab-btn pb-3 text-sm text-slate-500 hover:text-slate-700 font-medium" :class="{ 'active': currentView === 'logs' }">
+                <i class="fa-solid fa-list-ul mr-1.5"></i> 감사 로그 목록
+            </button>
+            <button @click="currentView = 'stats'" class="tab-btn pb-3 text-sm text-slate-500 hover:text-slate-700 font-medium" :class="{ 'active': currentView === 'stats' }">
+                <i class="fa-solid fa-chart-pie mr-1.5"></i> 상세 통계 현황
+            </button>
+        </div>
+
+        <!-- VIEW 1: Logs Dashboard -->
+        <div v-show="currentView === 'logs'" class="animate-in">
+            <!-- Stats Cards (Top Level Summary) -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+                <div v-for="stat in quickStats" :key="stat.label" class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 transition hover:shadow-md">
+                    <p class="text-slate-500 text-sm font-medium">{{ stat.label }}</p>
+                    <h3 class="text-2xl font-bold mt-1" :class="stat.color">{{ stat.value }}</h3>
+                </div>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-6">
+                <div class="p-4 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" v-model="searchQuery" placeholder="사용자, 도구명, 또는 에러 메시지 검색..." 
+                               class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <select v-model="statusFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-[120px]">
+                            <option value="all">모든 상태</option>
+                            <option value="success">Success</option>
+                            <option value="error">Error</option>
+                        </select>
+                        <button @click="clearFilters" class="text-xs text-rose-500 hover:text-rose-700 font-medium px-2 py-1">필터 초기화</button>
+                    </div>
+                </div>
+                
+                <!-- Main Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-50/50 text-slate-500 text-xs uppercase font-semibold">
+                            <tr>
+                                <th class="px-6 py-4">ID</th>
+                                <th class="px-6 py-4">시간</th>
+                                <th class="px-6 py-4">사용자</th>
+                                <th class="px-6 py-4">도구명</th>
+                                <th class="px-6 py-4">상태</th>
+                                <th class="px-6 py-4 text-right">소요시간</th>
+                                <th class="px-6 py-4"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+                            <tr v-for="log in filteredLogs" :key="log.id" class="hover:bg-slate-50/80 transition group">
+                                <td class="px-6 py-4 font-mono text-xs text-slate-400">#{{ log.id }}</td>
+                                <td class="px-6 py-4 text-slate-500 whitespace-nowrap">{{ formatTime(log.called_at) }}</td>
+                                <td class="px-6 py-4 font-semibold text-slate-900">{{ log.user_id }}</td>
+                                <td class="px-6 py-4">
+                                    <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded text-xs font-mono">
+                                        {{ log.tool_name }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <span :class="statusClass(log.status)" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wider">
+                                        {{ log.status }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 text-right font-mono text-slate-500">{{ log.duration_ms }}ms</td>
+                                <td class="px-6 py-4 text-right">
+                                    <button @click="openDetail(log)" class="text-emerald-600 hover:text-emerald-800 font-bold text-xs uppercase tracking-tight">
+                                        상세보기
+                                    </button>
+                                </td>
+                            </tr>
+                            <!-- Empty State -->
+                            <tr v-if="filteredLogs.length === 0">
+                                <td colspan="7" class="px-6 py-24 text-center">
+                                    <p class="text-slate-400 font-medium italic">조회된 감사 로그가 없습니다.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
-        <!-- Toolbar -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mb-6">
-            <div class="p-4 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                    <input type="text" v-model="searchQuery" placeholder="사용자, 도구명, 또는 에러 메시지 검색..." 
-                           class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
-                </div>
-                <div class="flex items-center gap-3">
-                    <select v-model="statusFilter" class="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 min-w-[120px]">
-                        <option value="all">모든 상태</option>
-                        <option value="success">Success</option>
-                        <option value="error">Error</option>
-                    </select>
-                    <button @click="clearFilters" class="text-xs text-rose-500 hover:text-rose-700 font-medium px-2 py-1">필터 초기화</button>
-                </div>
+        <!-- VIEW 2: Detailed Statistics Page -->
+        <div v-show="currentView === 'stats'" class="animate-in space-y-6">
+            <div v-if="!serverStats" class="flex justify-center py-20">
+                <i class="fa-solid fa-spinner animate-spin text-3xl text-emerald-600"></i>
             </div>
             
-            <!-- Main Table -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead class="bg-slate-50/50 text-slate-500 text-xs uppercase font-semibold">
-                        <tr>
-                            <th class="px-6 py-4">ID</th>
-                            <th class="px-6 py-4">시간</th>
-                            <th class="px-6 py-4">사용자</th>
-                            <th class="px-6 py-4">도구명</th>
-                            <th class="px-6 py-4">상태</th>
-                            <th class="px-6 py-4 text-right">소요시간</th>
-                            <th class="px-6 py-4"></th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
-                        <tr v-for="log in filteredLogs" :key="log.id" class="hover:bg-slate-50/80 transition group">
-                            <td class="px-6 py-4 font-mono text-xs text-slate-400">#{{ log.id }}</td>
-                            <td class="px-6 py-4 text-slate-500 whitespace-nowrap">{{ formatTime(log.called_at) }}</td>
-                            <td class="px-6 py-4 font-semibold text-slate-900">{{ log.user_id }}</td>
-                            <td class="px-6 py-4">
-                                <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded text-xs font-mono">
-                                    {{ log.tool_name }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4">
-                                <span :class="statusClass(log.status)" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wider">
-                                    {{ log.status }}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 text-right font-mono text-slate-500">{{ log.duration_ms }}ms</td>
-                            <td class="px-6 py-4 text-right">
-                                <button @click="openDetail(log)" class="text-emerald-600 hover:text-emerald-800 font-bold text-xs uppercase tracking-tight">
-                                    상세보기
-                                </button>
-                            </td>
-                        </tr>
-                        <!-- Empty State -->
-                        <tr v-if="filteredLogs.length === 0">
-                            <td colspan="7" class="px-6 py-24 text-center">
-                                <p class="text-slate-400 font-medium italic">조회된 감사 로그가 없습니다.</p>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- User Request Stats Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+                    <div class="p-5 border-b border-slate-100 bg-indigo-50/50 flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center">
+                            <i class="fa-solid fa-users mr-2 text-indigo-600"></i> 사용자별 요청 통계
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto flex-1 max-h-[500px] overflow-y-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
+                                <tr>
+                                    <th @click="toggleUserSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
+                                        사용자 ID <i class="fa-solid ml-1" :class="getUserSortIcon('name')"></i>
+                                    </th>
+                                    <th @click="toggleUserSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
+                                        요청 횟수 <i class="fa-solid ml-1" :class="getUserSortIcon('count')"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <tr v-for="user in sortedUsers" :key="user.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-semibold text-slate-700">{{ user.name }}</td>
+                                    <td class="px-6 py-3 text-right">
+                                        <span class="bg-indigo-50 text-indigo-700 font-bold px-3 py-1 rounded-full text-xs border border-indigo-100">
+                                            {{ user.count }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="sortedUsers.length === 0">
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">데이터가 없습니다.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Confluence Page Stats Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+                    <div class="p-5 border-b border-slate-100 bg-blue-50/50 flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center">
+                            <i class="fa-brands fa-confluence mr-2 text-blue-600"></i> Confluence 페이지 조회 통계
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto flex-1 max-h-[500px] overflow-y-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
+                                <tr>
+                                    <th @click="toggleConfSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
+                                        페이지 ID / 식별자 <i class="fa-solid ml-1" :class="getConfSortIcon('name')"></i>
+                                    </th>
+                                    <th @click="toggleConfSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
+                                        조회 횟수 <i class="fa-solid ml-1" :class="getConfSortIcon('count')"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <tr v-for="page in sortedConfluence" :key="page.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ page.name }}</td>
+                                    <td class="px-6 py-3 text-right">
+                                        <span class="bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-full text-xs border border-blue-100">
+                                            {{ page.count }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="sortedConfluence.length === 0">
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 Confluence 데이터가 없습니다.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- Detail Modal -->
-        <div id="modal" v-if="selectedLog" class="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center p-4 z-50 transition-all">
+        <!-- Detail Modal (for Logs View) -->
+        <div v-if="selectedLog" class="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center p-4 z-50 transition-all">
             <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh] animate-in">
                 <!-- Modal Header -->
                 <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
@@ -174,24 +273,37 @@
                 </div>
             </div>
         </div>
-    </div>
+
+    </div> <!-- End of #app -->
 
     <script>
-        console.log("Vue script starting...");
-        const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+        const { createApp, ref, computed, onMounted, onUnmounted, watch } = Vue;
 
         createApp({
             setup() {
+                // View State
+                const currentView = ref('logs'); // 'logs' or 'stats'
+                
+                // Logs State
                 const allLogs = ref([]);
                 const loading = ref(false);
                 const searchQuery = ref('');
                 const statusFilter = ref('all');
                 const selectedLog = ref(null);
+                
+                // Stats State
+                const serverStats = ref(null);
+                const userSortKey = ref('count');
+                const userSortOrder = ref(-1); // -1 = desc, 1 = asc
+                const confSortKey = ref('count');
+                const confSortOrder = ref(-1);
+                
+                // General State
                 const lastUpdated = ref(new Date().toLocaleTimeString());
                 let refreshInterval = null;
-
                 const API_BASE = "http://127.0.0.1:5555";
 
+                // --- Data Fetching ---
                 const fetchLogs = async () => {
                     loading.value = true;
                     try {
@@ -206,6 +318,30 @@
                     }
                 };
 
+                const fetchStats = async () => {
+                    try {
+                        const res = await fetch(`${API_BASE}/api/audit-stats`);
+                        serverStats.value = await res.json();
+                    } catch (err) {
+                        console.error("Fetch stats error:", err);
+                    }
+                };
+
+                const refreshData = async () => {
+                    await fetchLogs();
+                    if (currentView.value === 'stats') {
+                        await fetchStats();
+                    }
+                };
+
+                // Fetch stats automatically when switching to the stats tab
+                watch(currentView, (newVal) => {
+                    if (newVal === 'stats' && !serverStats.value) {
+                        fetchStats();
+                    }
+                });
+
+                // --- Computed Properties for Logs View ---
                 const filteredLogs = computed(() => {
                     const q = searchQuery.value.toLowerCase();
                     return allLogs.value.filter(log => {
@@ -218,7 +354,7 @@
                     });
                 });
 
-                const stats = computed(() => {
+                const quickStats = computed(() => {
                     const total = allLogs.value.length;
                     const success = allLogs.value.filter(l => l.status === 'success').length;
                     const error = allLogs.value.filter(l => l.status === 'error').length;
@@ -232,14 +368,73 @@
                     ];
                 });
 
+                // --- Computed Properties & Methods for Stats View (Sorting) ---
+                
+                // Users Sorting
+                const sortedUsers = computed(() => {
+                    if (!serverStats.value || !serverStats.value.users.all) return [];
+                    const obj = serverStats.value.users.all;
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    
+                    return arr.sort((a, b) => {
+                        if (userSortKey.value === 'count') {
+                            return (a.count - b.count) * userSortOrder.value;
+                        } else {
+                            return a.name.localeCompare(b.name) * userSortOrder.value;
+                        }
+                    });
+                });
+
+                const toggleUserSort = (key) => {
+                    if (userSortKey.value === key) {
+                        userSortOrder.value *= -1; // toggle asc/desc
+                    } else {
+                        userSortKey.value = key;
+                        userSortOrder.value = key === 'count' ? -1 : 1; // default: desc for count, asc for name
+                    }
+                };
+
+                const getUserSortIcon = (key) => {
+                    if (userSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return userSortOrder.value === 1 ? 'fa-sort-up text-indigo-600' : 'fa-sort-down text-indigo-600';
+                };
+
+                // Confluence Sorting
+                const sortedConfluence = computed(() => {
+                    if (!serverStats.value || !serverStats.value.confluence.all) return [];
+                    const obj = serverStats.value.confluence.all;
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    
+                    return arr.sort((a, b) => {
+                        if (confSortKey.value === 'count') {
+                            return (a.count - b.count) * confSortOrder.value;
+                        } else {
+                            return a.name.localeCompare(b.name) * confSortOrder.value;
+                        }
+                    });
+                });
+
+                const toggleConfSort = (key) => {
+                    if (confSortKey.value === key) {
+                        confSortOrder.value *= -1;
+                    } else {
+                        confSortKey.value = key;
+                        confSortOrder.value = key === 'count' ? -1 : 1;
+                    }
+                };
+
+                const getConfSortIcon = (key) => {
+                    if (confSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return confSortOrder.value === 1 ? 'fa-sort-up text-blue-600' : 'fa-sort-down text-blue-600';
+                };
+
+                // --- Utility Methods ---
                 const formatTime = (timeStr) => {
                     if (!timeStr) return '-';
                     try {
                         const parts = timeStr.split(' ');
                         return parts.length > 1 ? parts[1].split('.')[0] : timeStr;
-                    } catch (e) {
-                        return timeStr;
-                    }
+                    } catch (e) { return timeStr; }
                 };
 
                 const statusClass = (status) => {
@@ -252,19 +447,13 @@
                     try {
                         const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
                         return JSON.stringify(parsed, null, 2);
-                    } catch (e) {
-                        return jsonStr;
-                    }
+                    } catch (e) { return jsonStr; }
                 };
 
-                const openDetail = (log) => {
-                    selectedLog.value = log;
-                };
+                const openDetail = (log) => selectedLog.value = log;
 
                 const copyToClipboard = (text) => {
-                    navigator.clipboard.writeText(text).then(() => {
-                        alert('JSON 데이터가 클립보드에 복사되었습니다.');
-                    });
+                    navigator.clipboard.writeText(text).then(() => alert('JSON 데이터가 클립보드에 복사되었습니다.'));
                 };
 
                 const clearFilters = () => {
@@ -272,9 +461,10 @@
                     statusFilter.value = 'all';
                 };
 
+                // --- Lifecycle ---
                 onMounted(() => {
-                    fetchLogs();
-                    refreshInterval = setInterval(fetchLogs, 10000);
+                    refreshData();
+                    refreshInterval = setInterval(refreshData, 10000);
                 });
 
                 onUnmounted(() => {
@@ -282,9 +472,17 @@
                 });
 
                 return {
-                    allLogs, loading, searchQuery, statusFilter, selectedLog, 
-                    lastUpdated, filteredLogs, stats,
-                    fetchLogs, formatTime, statusClass, formatJSON, openDetail, clearFilters, copyToClipboard
+                    // State
+                    currentView, allLogs, loading, searchQuery, statusFilter, 
+                    selectedLog, lastUpdated, serverStats,
+                    
+                    // Computed
+                    filteredLogs, quickStats, sortedUsers, sortedConfluence,
+                    
+                    // Methods
+                    refreshData, formatTime, statusClass, formatJSON, 
+                    openDetail, clearFilters, copyToClipboard,
+                    toggleUserSort, getUserSortIcon, toggleConfSort, getConfSortIcon
                 };
             }
         }).mount('#app');

@@ -396,9 +396,54 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             Route("/api/audit-logs", endpoint=self._handle_get_audit_logs, methods=["GET"])
         )
         patched.append(
+            Route("/api/audit-stats", endpoint=self._handle_get_audit_stats, methods=["GET"])
+        )
+        patched.append(
             Route("/oauth/help", endpoint=self._handle_oauth_help, methods=["GET"])
         )
         return patched
+
+    async def _handle_get_audit_stats(self, request: Request) -> Response:
+        """감사 로그 통계 데이터 반환."""
+        from collections import Counter
+        import json
+        
+        try:
+            db = TinyDB(self._db_path)
+            table = db.table('mcp_audit_log')
+            logs = table.all()
+            
+            user_counts = Counter(log.get('user_id') for log in logs if log.get('user_id'))
+            
+            confluence_pages = Counter()
+            for log in logs:
+                tool_name = log.get('tool_name', '')
+                args_str = log.get('args_json', '{}')
+                try:
+                    args = json.loads(args_str)
+                    if 'confluence' in tool_name.lower():
+                        page_id = args.get('page_id') or args.get('url') or args.get('title')
+                        if page_id:
+                            confluence_pages[page_id] += 1
+                except Exception:
+                    pass
+            
+            stats = {
+                "total_logs": len(logs),
+                "users": {
+                    "most_active": user_counts.most_common(1)[0] if user_counts else None,
+                    "least_active": user_counts.most_common()[-1] if user_counts else None,
+                    "all": dict(user_counts)
+                },
+                "confluence": {
+                    "most_requested": confluence_pages.most_common(1)[0] if confluence_pages else None,
+                    "least_requested": confluence_pages.most_common()[-1] if confluence_pages else None,
+                    "all": dict(confluence_pages)
+                }
+            }
+            return JSONResponse(stats)
+        except Exception as e:
+            return JSONResponse({"error": str(e)}, status_code=500)
 
     async def _handle_get_audit_logs(self, request: Request) -> Response:
         """감사 로그 데이터를 JSON으로 반환."""
