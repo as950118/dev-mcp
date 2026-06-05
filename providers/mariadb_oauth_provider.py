@@ -6,6 +6,7 @@ Cursor MCP OAuth 연결 시 /authorize → /oauth/login 에서 CMP 계정으로 
 """
 from __future__ import annotations
 
+import html
 import json
 import logging
 import os
@@ -38,11 +39,12 @@ from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyHttpUrl
 from pymysql.cursors import DictCursor
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, Response
 from starlette.routing import Route
 
 from config import MARIADB_CONFIG
 from providers.cmp_password import verify_cmp_password
+from providers.oauth_success import oauth_login_success_response
 
 logger = logging.getLogger("MariaDBAuthProvider")
 
@@ -125,7 +127,7 @@ _LOGIN_HTML = """<!DOCTYPE html>
   <form method="post" action="/oauth/login">
     <input type="hidden" name="state" value="{state}"/>
     <label>Login ID</label>
-    <input name="username" type="text" required autocomplete="username"/>
+    <input name="username" type="text" required autocomplete="username" value="{username}"/>
     <label>Password (CMP 로그인 비밀번호)</label>
     <input name="password" type="password" required autocomplete="current-password"/>
     <button type="submit">로그인</button>
@@ -134,6 +136,14 @@ _LOGIN_HTML = """<!DOCTYPE html>
 </body>
 </html>
 """
+
+
+def _render_login_html(*, state: str = "", username: str = "", error_block: str = "") -> str:
+    return _LOGIN_HTML.format(
+        state=state,
+        username=html.escape(username, quote=True),
+        error_block=error_block,
+    )
 
 
 class MariaDBAuthProvider(InMemoryOAuthProvider):
@@ -444,20 +454,28 @@ code {{ background: #f4f4f4; padding: 2px 6px; }}</style></head>
             state = form.get("state")
             username = (form.get("username") or "").strip()
             password = form.get("password") or ""
-            pending = self._pending.pop(str(state), None) if state else None
+            state_key = str(state) if state else ""
+            pending = self._pending.get(state_key) if state_key else None
             if not pending:
-                return HTMLResponse(_LOGIN_HTML.format(state="", error_block='<p class="err">세션이 만료되었습니다. Cursor에서 MCP 연결을 다시 시도하세요.</p>'), status_code=400)
+                return HTMLResponse(
+                    _render_login_html(
+                        error_block='<p class="err">세션이 만료되었습니다. Cursor에서 MCP 연결을 다시 시도하세요.</p>',
+                    ),
+                    status_code=400,
+                )
 
             user_claims = await self.validate_user(username, password)
             if not user_claims:
                 return HTMLResponse(
-                    _LOGIN_HTML.format(
-                        state=quote(str(state)),
+                    _render_login_html(
+                        state=quote(state_key),
+                        username=username,
                         error_block='<p class="err">로그인 실패. Login ID와 CMP 비밀번호(평문)를 확인하세요.</p>',
                     ),
                     status_code=401,
                 )
 
+            self._pending.pop(state_key, None)
             login_id = user_claims["sub"]
             client = pending.client
             params = pending.params
@@ -483,17 +501,16 @@ code {{ background: #f4f4f4; padding: 2px 6px; }}</style></head>
                 state=params.state,
             )
             logger.info(f"OAuth login OK: user={login_id} → redirect client")
-            return RedirectResponse(url=redirect_url, status_code=302)
+            return oauth_login_success_response(redirect_url)
 
         if not state or state not in self._pending:
             return HTMLResponse(
-                _LOGIN_HTML.format(
-                    state="",
+                _render_login_html(
                     error_block='<p class="err">유효하지 않은 OAuth 요청입니다. Cursor MCP 연결부터 다시 시도하세요.</p>',
                 ),
                 status_code=400,
             )
-        return HTMLResponse(_LOGIN_HTML.format(state=quote(state), error_block=""))
+        return HTMLResponse(_render_login_html(state=quote(state)))
 
 
 def create_mariadb_auth_provider(
