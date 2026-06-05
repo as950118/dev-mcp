@@ -73,3 +73,24 @@ def verify_cmp_password(
     # 구형 SHA3-256 (plain + salt)
     computed = _hash_sha3_256_with_salt(plain_password, str(salt))
     return computed == stored_hash
+
+def hash_cmp_password(plain_password: str) -> tuple[str, str]:
+    """
+    새로운 비밀번호를 해싱하고, DB에 저장할 (hashed_password, credential_data_json) 튜플을 반환합니다.
+    """
+    import os
+    # Generate a random 32-byte salt and base64 encode it
+    salt_bytes = os.urandom(32)
+    salt_b64 = base64.b64encode(salt_bytes).decode('ascii')
+    iteration = 200000
+    
+    hashed = _hash_pbkdf2_sha256(plain_password, salt_b64, iteration)
+    
+    cred_data = {
+        "salt": salt_b64,
+        "algorithm": PBKDF2_ALGORITHM,
+        "iteration": iteration,
+        "params": None
+    }
+    
+    return hashed, json.dumps(cred_data)

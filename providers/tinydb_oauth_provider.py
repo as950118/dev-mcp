@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import time
+import datetime
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -40,7 +41,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response, JSONResponse
 from starlette.routing import Route
 
-from providers.cmp_password import verify_cmp_password
+from providers.cmp_password import verify_cmp_password, hash_cmp_password
 from providers.oauth_success import oauth_login_success_response
 
 logger = logging.getLogger("TinyDBAuthProvider")
@@ -115,20 +116,28 @@ _LOGIN_HTML = """<!DOCTYPE html>
     body {{ font-family: system-ui, sans-serif; max-width: 400px; margin: 48px auto; }}
     label {{ display: block; margin: 12px 0 4px; }}
     input {{ width: 100%; padding: 8px; box-sizing: border-box; }}
-    button {{ margin-top: 16px; padding: 10px 16px; width: 100%; }}
+    .button-group {{ display: flex; gap: 8px; margin-top: 16px; }}
+    button, .btn-link {{ padding: 10px 16px; width: 100%; text-align: center; border-radius: 4px; font-weight: bold; cursor: pointer; text-decoration: none; box-sizing: border-box; }}
+    button[type="submit"] {{ background: #007bff; color: white; border: none; }}
+    button[type="submit"]:hover {{ background: #0056b3; }}
+    .btn-link {{ background: #f8f9fa; color: #007bff; border: 1px solid #007bff; display: inline-block; line-height: normal; }}
+    .btn-link:hover {{ background: #e2e6ea; }}
     .err {{ color: #c00; margin-top: 12px; }}
   </style>
 </head>
 <body>
   <h2>SATC MCP 로그인</h2>
-  <p>CMP 계정으로 로그인하면 Cursor MCP 연동이 완료됩니다.</p>
   <form method="post" action="/oauth/login">
     <input type="hidden" name="state" value="{state}"/>
     <label>Login ID</label>
     <input name="username" type="text" required autocomplete="username" value="{username}"/>
-    <label>Password (CMP 로그인 비밀번호)</label>
+    <label>Password (비밀번호)</label>
     <input name="password" type="password" required autocomplete="current-password"/>
-    <button type="submit">로그인</button>
+    
+    <div class="button-group">
+        <button type="submit">로그인</button>
+        <a href="/oauth/register" class="btn-link">회원가입</a>
+    </div>
   </form>
   {error_block}
 </body>
@@ -387,6 +396,9 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             Route("/oauth/login", endpoint=self._handle_login, methods=["GET", "POST"])
         )
         patched.append(
+            Route("/oauth/register", endpoint=self._handle_register, methods=["GET", "POST"])
+        )
+        patched.append(
             Route("/logout", endpoint=self._handle_logout, methods=["GET"])
         )
         patched.append(
@@ -520,6 +532,116 @@ code {{ background: #f4f4f4; padding: 2px 6px; }}</style></head>
             client_id or "?",
         )
         return await AuthorizationHandler(self).handle(request)
+
+    async def _handle_register(self, request: Request) -> Response:
+        """회원가입 처리."""
+        if request.method == "GET":
+            html = """<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="utf-8"/><title>SATC MCP 회원가입</title>
+<style>body { font-family: system-ui, sans-serif; max-width: 400px; margin: 48px auto; }
+label { display: block; margin: 12px 0 4px; font-weight: bold;}
+input { width: 100%; padding: 8px; box-sizing: border-box; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;}
+button { margin-top: 16px; padding: 10px 16px; width: 100%; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;}
+button:hover { background: #0056b3; }
+.links { margin-top: 16px; text-align: center; font-size: 0.9em; }
+.links a { color: #007bff; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h2>SATC MCP 회원가입</h2>
+  <p>새로운 계정을 생성합니다.</p>
+  <form method="post" action="/oauth/register">
+    <label>Login ID (아이디)</label>
+    <input name="login_id" type="text" required placeholder="영문, 숫자 조합"/>
+    
+    <label>Name (이름)</label>
+    <input name="full_name" type="text" required placeholder="홍길동"/>
+    
+    <label>Email (이메일)</label>
+    <input name="email" type="email" required placeholder="user@example.com"/>
+    
+    <label>Password (비밀번호)</label>
+    <input name="password" type="password" required/>
+    
+    <button type="submit">가입하기</button>
+  </form>
+  <div class="links">
+      <a href="/oauth/login">이미 계정이 있으신가요? 로그인</a>
+  </div>
+</body>
+</html>"""
+            return HTMLResponse(html)
+            
+        elif request.method == "POST":
+            form = await request.form()
+            login_id = (form.get("login_id") or "").strip()
+            full_name = (form.get("full_name") or "").strip()
+            email = (form.get("email") or "").strip()
+            password = form.get("password") or ""
+            
+            if not login_id or not password:
+                return HTMLResponse("ID와 비밀번호는 필수입니다. <a href='/oauth/register'>돌아가기</a>", status_code=400)
+                
+            try:
+                db = TinyDB(self._db_path)
+                user_table = db.table('bzcm_user')
+                password_table = db.table('bzcm_password')
+                
+                # Check if user exists
+                U = Query()
+                if user_table.get(U.login_id == login_id):
+                    return HTMLResponse("이미 존재하는 아이디입니다. <a href='/oauth/register'>돌아가기</a>", status_code=400)
+                
+                # Create user
+                new_user_id = f"JV-PTR-IAM-{secrets.token_hex(12).upper()}"
+                now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                
+                user_table.insert({
+                    "user_id": new_user_id,
+                    "first_name": None,
+                    "last_name": None,
+                    "full_name": full_name,
+                    "login_id": login_id,
+                    "email": email,
+                    "email_verified": 0,
+                    "phone": "",
+                    "phone_verified": 0,
+                    "status": "ACTIVE",
+                    "failed_attempts": 0,
+                    "type": "ADMIN",
+                    "client_id": None,
+                    "ldap_id": None,
+                    "created_at": now_str,
+                    "updated_at": now_str,
+                    "last_login_at": None,
+                    "last_failed_attempt_at": None
+                })
+                
+                # Create password
+                hashed, cred_data = hash_cmp_password(password)
+                new_pw_id = f"JV-PTR-IAM-{secrets.token_hex(12).upper()}"
+                
+                password_table.insert({
+                    "password_id": new_pw_id,
+                    "user_id": new_user_id,
+                    "hashed_password": hashed,
+                    "credential_data": cred_data,
+                    "temporary": 0,
+                    "expires_at": (datetime.datetime.now() + datetime.timedelta(days=90)).strftime("%Y-%m-%d %H:%M:%S"),
+                    "created_at": now_str
+                })
+                
+                success_html = """<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"/><title>가입 완료</title>
+<style>body { font-family: system-ui,sans-serif; max-width: 400px; margin: 80px auto; text-align: center; }
+.btn { display: inline-block; margin-top: 20px; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 4px; }</style></head>
+<body><h2>회원가입 완료!</h2><p>이제 새로운 계정으로 로그인할 수 있습니다.</p><a href="/oauth/login" class="btn">로그인 페이지로</a></body></html>"""
+                return HTMLResponse(success_html)
+                
+            except Exception as e:
+                logger.error(f"회원가입 처리 중 오류: {e}")
+                return HTMLResponse(f"서버 오류가 발생했습니다. <a href='/oauth/register'>돌아가기</a>", status_code=500)
 
     async def _handle_login(self, request: Request) -> Response:
         state = request.query_params.get("state") if request.method == "GET" else None
