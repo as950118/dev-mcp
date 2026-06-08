@@ -190,6 +190,23 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
         path = self._client_store_path
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
+            
+            # 정리(Cleanup): 생성된 지 30일이 지난 클라이언트는 삭제
+            now = time.time()
+            thirty_days_seconds = 30 * 24 * 60 * 60
+            
+            keys_to_delete = []
+            for cid, client in self.clients.items():
+                issued_at = getattr(client, "client_id_issued_at", 0) or 0
+                if now - issued_at > thirty_days_seconds:
+                    keys_to_delete.append(cid)
+                    
+            for cid in keys_to_delete:
+                del self.clients[cid]
+                
+            if keys_to_delete:
+                logger.info(f"오래된 OAuth 클라이언트 {len(keys_to_delete)}건 자동 정리 완료.")
+                
             payload = {
                 cid: client.model_dump(mode="json")
                 for cid, client in self.clients.items()
