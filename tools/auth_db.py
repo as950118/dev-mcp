@@ -61,12 +61,30 @@ def init_auth_db():
         action TEXT NOT NULL,
         tool_name TEXT,
         arguments TEXT,
+        result_summary TEXT,
+        session_id TEXT,
         timestamp TEXT NOT NULL,
         status TEXT NOT NULL
     )
     """)
-    
-    # 4. 활성 세션 테이블
+    _migrate_audit_logs_columns(cursor)
+
+    # 5. 일별 사용 통계 캐시 테이블
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS daily_usage_stats (
+        date TEXT PRIMARY KEY,
+        total_calls INTEGER NOT NULL DEFAULT 0,
+        unique_users INTEGER NOT NULL DEFAULT 0,
+        success_count INTEGER NOT NULL DEFAULT 0,
+        failure_count INTEGER NOT NULL DEFAULT 0,
+        jira_calls INTEGER NOT NULL DEFAULT 0,
+        confluence_calls INTEGER NOT NULL DEFAULT 0,
+        atlassian_refs INTEGER NOT NULL DEFAULT 0,
+        top_tools TEXT,
+        top_users TEXT,
+        aggregated_at TEXT NOT NULL
+    )
+    """)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS active_sessions (
         session_id TEXT PRIMARY KEY,
@@ -201,19 +219,49 @@ def clean_expired_sessions():
     finally:
         conn.close()
 
+def _migrate_audit_logs_columns(cursor: sqlite3.Cursor):
+    """기존 DB에 신규 감사 로그 컬럼 추가"""
+    cursor.execute("PRAGMA table_info(audit_logs)")
+    existing = {row[1] for row in cursor.fetchall()}
+    if "result_summary" not in existing:
+        cursor.execute("ALTER TABLE audit_logs ADD COLUMN result_summary TEXT")
+    if "session_id" not in existing:
+        cursor.execute("ALTER TABLE audit_logs ADD COLUMN session_id TEXT")
+
+
 # ==========================================
 # 감사 로그(Audit) 및 통계 관련 함수
 # ==========================================
 
-def record_audit(username: str, action: str, tool_name: Optional[str], arguments: Optional[Dict[str, Any]], status: str):
+def record_audit(
+    username: str,
+    action: str,
+    tool_name: Optional[str],
+    arguments: Optional[Dict[str, Any]],
+    status: str,
+    result_summary: Optional[Dict[str, Any]] = None,
+    session_id: Optional[str] = None,
+):
     """작업 수행 감사 로그 기록"""
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
         args_json = json.dumps(arguments, ensure_ascii=False) if arguments else None
+        summary_json = json.dumps(result_summary, ensure_ascii=False) if result_summary else None
         cursor.execute(
-            "INSERT INTO audit_logs (username, action, tool_name, arguments, timestamp, status) VALUES (?, ?, ?, ?, ?, ?)",
-            (username, action, tool_name, args_json, datetime.now().isoformat(), status)
+            """INSERT INTO audit_logs
+               (username, action, tool_name, arguments, result_summary, session_id, timestamp, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                username,
+                action,
+                tool_name,
+                args_json,
+                summary_json,
+                session_id,
+                datetime.now().isoformat(),
+                status,
+            ),
         )
         conn.commit()
     except Exception as e:
@@ -230,11 +278,270 @@ def get_login_history_records(limit: int = 100) -> List[Dict[str, Any]]:
     conn.close()
     return [dict(r) for r in rows]
 
-def get_audit_records(limit: int = 100) -> List[Dict[str, Any]]:
-    """감사 로그 전체 조회"""
+def get_audit_records(
+    limit: int = 100,
+    username: Optional[str] = None,
+    tool_name: Optional[str] = None,
+    action_prefix: Optional[str] = None,
+    has_atlassian_reference: bool = False,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    offset: int = 0,
+) -> List[Dict[str, Any]]:
+    """감사 로그 조회 (필터 지원)"""
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limit,))
+
+    query = "SELECT * FROM audit_logs WHERE 1=1"
+    params: List[Any] = []
+
+    if username:
+        query += " AND username = ?"
+        params.append(username)
+    if tool_name:
+        query += " AND tool_name = ?"
+        params.append(tool_name)
+    if action_prefix:
+        query += " AND action LIKE ?"
+        params.append(f"{action_prefix}%")
+    if has_atlassian_reference:
+        query += " AND (tool_name LIKE 'jira_%' OR tool_name LIKE 'confluence_%' OR result_summary LIKE '%atlassian%')"
+    if start_date:
+        query += " AND timestamp >= ?"
+        params.append(f"{start_date}T00:00:00")
+    if end_date:
+        query += " AND timestamp <= ?"
+        params.append(f"{end_date}T23:59:59.999999")
+
+    query += " ORDER BY id DESC LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
+
+    cursor.execute(query, params)
     rows = cursor.fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    return [_normalize_audit_record(dict(r)) for r in rows]
+
+
+def count_audit_records(
+    username: Optional[str] = None,
+    tool_name: Optional[str] = None,
+    document_query: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> int:
+    """감사 로그 건수 조회"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    query = "SELECT COUNT(*) FROM audit_logs WHERE 1=1"
+    params: List[Any] = []
+    if username:
+        query += " AND username = ?"
+        params.append(username)
+    if tool_name:
+        query += " AND tool_name = ?"
+        params.append(tool_name)
+    if document_query:
+        like = f"%{document_query}%"
+        query += " AND (result_summary LIKE ? OR arguments LIKE ?)"
+        params.extend([like, like])
+    if start_date:
+        query += " AND timestamp >= ?"
+        params.append(f"{start_date}T00:00:00")
+    if end_date:
+        query += " AND timestamp <= ?"
+        params.append(f"{end_date}T23:59:59.999999")
+    cursor.execute(query, params)
+    count = cursor.fetchone()[0]
+    conn.close()
+    return count
+
+
+def search_audit_records(
+    username: Optional[str] = None,
+    tool_name: Optional[str] = None,
+    document_query: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> List[Dict[str, Any]]:
+    """다중 조건 감사 로그 검색"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    query = "SELECT * FROM audit_logs WHERE 1=1"
+    params: List[Any] = []
+
+    if username:
+        query += " AND username = ?"
+        params.append(username)
+    if tool_name:
+        query += " AND tool_name = ?"
+        params.append(tool_name)
+    if document_query:
+        like = f"%{document_query}%"
+        query += " AND (result_summary LIKE ? OR arguments LIKE ?)"
+        params.extend([like, like])
+    if start_date:
+        query += " AND timestamp >= ?"
+        params.append(f"{start_date}T00:00:00")
+    if end_date:
+        query += " AND timestamp <= ?"
+        params.append(f"{end_date}T23:59:59.999999")
+
+    query += " ORDER BY id DESC LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+    return [_normalize_audit_record(dict(r)) for r in rows]
+
+
+def get_distinct_usernames(limit: int = 100) -> List[str]:
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """SELECT DISTINCT username FROM audit_logs
+           WHERE username IS NOT NULL AND username != ''
+           ORDER BY username LIMIT ?""",
+        (limit,),
+    )
+    rows = [r[0] for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+
+def get_distinct_tool_names(limit: int = 200) -> List[str]:
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """SELECT DISTINCT tool_name FROM audit_logs
+           WHERE tool_name IS NOT NULL AND tool_name != ''
+           ORDER BY tool_name LIMIT ?""",
+        (limit,),
+    )
+    rows = [r[0] for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+
+def get_audit_records_for_analytics(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """통계 집계용 감사 로그 전체 조회"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    query = "SELECT * FROM audit_logs WHERE 1=1"
+    params: List[Any] = []
+    if start_date:
+        query += " AND timestamp >= ?"
+        params.append(f"{start_date}T00:00:00")
+    if end_date:
+        query += " AND timestamp <= ?"
+        params.append(f"{end_date}T23:59:59.999999")
+    query += " ORDER BY timestamp ASC"
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+    return [_normalize_audit_record(dict(r)) for r in rows]
+
+
+def upsert_daily_usage_stats(stats: Dict[str, Any]):
+    """일별 통계 캐시 저장"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """INSERT INTO daily_usage_stats
+           (date, total_calls, unique_users, success_count, failure_count,
+            jira_calls, confluence_calls, atlassian_refs, top_tools, top_users, aggregated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(date) DO UPDATE SET
+             total_calls=excluded.total_calls,
+             unique_users=excluded.unique_users,
+             success_count=excluded.success_count,
+             failure_count=excluded.failure_count,
+             jira_calls=excluded.jira_calls,
+             confluence_calls=excluded.confluence_calls,
+             atlassian_refs=excluded.atlassian_refs,
+             top_tools=excluded.top_tools,
+             top_users=excluded.top_users,
+             aggregated_at=excluded.aggregated_at""",
+        (
+            stats["date"],
+            stats["total_calls"],
+            stats["unique_users"],
+            stats["success_count"],
+            stats["failure_count"],
+            stats["jira_calls"],
+            stats["confluence_calls"],
+            stats["atlassian_refs"],
+            json.dumps(stats.get("top_tools", []), ensure_ascii=False),
+            json.dumps(stats.get("top_users", []), ensure_ascii=False),
+            stats["aggregated_at"],
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_daily_usage_stats(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """캐시된 일별 통계 조회"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    query = "SELECT * FROM daily_usage_stats WHERE 1=1"
+    params: List[Any] = []
+    if start_date:
+        query += " AND date >= ?"
+        params.append(start_date)
+    if end_date:
+        query += " AND date <= ?"
+        params.append(end_date)
+    query += " ORDER BY date ASC"
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+    result = []
+    for row in rows:
+        record = dict(row)
+        for field in ("top_tools", "top_users"):
+            if isinstance(record.get(field), str):
+                try:
+                    record[field] = json.loads(record[field])
+                except json.JSONDecodeError:
+                    record[field] = []
+        result.append(record)
+    return result
+
+
+def get_active_user_count() -> int:
+    """현재 활성 세션 수"""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM active_sessions WHERE expires_at >= ?", (datetime.now().isoformat(),))
+    count = cursor.fetchone()[0]
+    conn.close()
+    return count
+
+
+def get_registered_user_count() -> int:
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM users")
+    count = cursor.fetchone()[0]
+    conn.close()
+    return count
+
+
+def _normalize_audit_record(record: Dict[str, Any]) -> Dict[str, Any]:
+    """JSON 컬럼을 파싱해 조회 결과를 정규화"""
+    for field in ("arguments", "result_summary"):
+        value = record.get(field)
+        if isinstance(value, str):
+            try:
+                record[field] = json.loads(value)
+            except json.JSONDecodeError:
+                pass
+    return record

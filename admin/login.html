@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SATC MCP Admin Login</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+  <style>
+    .login-wrap {
+      max-width: 440px; margin: 80px auto; padding: 0 24px;
+    }
+    .login-panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px;
+    }
+    .login-panel h1 { font-size: 24px; margin-bottom: 8px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+    .field input { width: 100%; }
+    .token-box {
+      margin-top: 16px; padding: 12px; background: #0b1220;
+      border: 1px solid var(--border); border-radius: 8px; word-break: break-all;
+      font-size: 12px; color: var(--muted);
+    }
+    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 14px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-panel">
+      <h1>Admin Login</h1>
+      <div class="subtitle" style="margin-bottom:20px;">SATC MCP 관리자 포털</div>
+
+      <form id="loginForm" onsubmit="submitLogin(event)">
+        <div class="field">
+          <label for="username">아이디</label>
+          <input id="username" name="username" autocomplete="username" required placeholder="admin">
+        </div>
+        <div class="field">
+          <label for="password">비밀번호</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+        </div>
+        <button type="submit" style="width:100%;">로그인</button>
+      </form>
+
+      <div id="error" class="error"></div>
+
+      <div id="tokenResult" class="hidden">
+        <div class="meta" style="margin-top:16px;">발급된 JWT 토큰 (복사 가능)</div>
+        <div id="tokenText" class="token-box"></div>
+        <div class="actions">
+          <button type="button" onclick="copyToken()">토큰 복사</button>
+          <button type="button" class="secondary" onclick="goNext()">대시보드로 이동</button>
+        </div>
+        <div class="hint">토큰은 쿠키(<code>satc_admin_token</code>)에도 저장되어 Dashboard/Search에서 자동 사용됩니다.</div>
+      </div>
+
+      <div class="hint">
+        시드 계정 예시: <code>admin / admin123</code>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let issuedToken = '';
+    const nextUrl = new URLSearchParams(window.location.search).get('next') || '/admin/dashboard';
+
+    async function submitLogin(event) {
+      event.preventDefault();
+      document.getElementById('error').textContent = '';
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        const res = await fetch('/admin/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'success') {
+          throw new Error(data.message || '로그인 실패');
+        }
+
+        issuedToken = data.token;
+        document.getElementById('tokenText').textContent = issuedToken;
+        document.getElementById('tokenResult').classList.remove('hidden');
+        document.getElementById('loginForm').classList.add('hidden');
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+      }
+    }
+
+    function copyToken() {
+      navigator.clipboard.writeText(issuedToken).then(() => {
+        alert('토큰이 클립보드에 복사되었습니다.');
+      });
+    }
+
+    function goNext() {
+      window.location.href = nextUrl;
+    }
+
+    // 이미 로그인된 경우 바로 이동
+    fetch('/admin/api/me', { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(data => { if (data.status === 'success') window.location.href = nextUrl; })
+      .catch(() => {});
+  </script>
+</body>
+</html>

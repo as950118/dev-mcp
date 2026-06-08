@@ -162,3 +162,12 @@ JWT_CONFIG = {
 
 # 인증용 local DB 경로
 AUTH_DB_PATH = os.getenv("AUTH_DB_PATH", "/Users/heonjinjeong/.gemini/antigravity/scratch/mcp_auth.db")
+
+# 관리자 대시보드 및 리포트 설정
+ADMIN_CONFIG = {
+    "report_export_dir": os.getenv(
+        "ADMIN_REPORT_EXPORT_DIR",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "exports"),
+    ),
+    "dashboard_enabled": os.getenv("ADMIN_DASHBOARD_ENABLED", "true").lower() == "true",
+}

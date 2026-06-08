@@ -151,18 +151,83 @@ def setup_auth_tools(mcp):
         }
 
     @mcp.tool()
-    def get_audit_logs(limit: int = 50, token: Optional[str] = None, ctx: Context = None) -> Dict[str, Any]:
+    def get_audit_logs(
+        limit: int = 50,
+        username: Optional[str] = None,
+        tool_name: Optional[str] = None,
+        atlassian_only: bool = False,
+        token: Optional[str] = None,
+        ctx: Context = None,
+    ) -> Dict[str, Any]:
         """
         감사 로그 내역을 조회합니다. (인증 필요)
-        
+
         Args:
             limit: 반환할 기록 수 (기본값: 50)
+            username: 특정 사용자 필터 (옵션)
+            tool_name: 특정 도구 필터 (옵션, 예: 'confluence_get_page')
+            atlassian_only: True면 Jira/Confluence 관련 기록만 조회
             token: 인증 토큰 (옵션)
             ctx: MCP 실행 컨텍스트
         """
-        logs = get_audit_records(limit)
+        logs = get_audit_records(
+            limit=limit,
+            username=username,
+            tool_name=tool_name,
+            has_atlassian_reference=atlassian_only,
+        )
         return {
             "status": "success",
             "audit_logs": logs,
-            "total_records": len(logs)
+            "total_records": len(logs),
+        }
+
+    @mcp.tool()
+    def get_usage_history(
+        limit: int = 50,
+        username: Optional[str] = None,
+        tool_name: Optional[str] = None,
+        include_resources: bool = True,
+        token: Optional[str] = None,
+        ctx: Context = None,
+    ) -> Dict[str, Any]:
+        """
+        MCP 사용 내역을 사람이 읽기 쉬운 형태로 조회합니다. (인증 필요)
+
+        각 기록에는 사용자, 도구명, 파라미터, 참조한 문서(Atlassian/명세서/리소스) 정보가 포함됩니다.
+
+        Args:
+            limit: 반환할 기록 수 (기본값: 50)
+            username: 특정 사용자 필터 (옵션)
+            tool_name: 특정 도구 필터 (옵션)
+            include_resources: False면 read_resource 기록 제외
+            token: 인증 토큰 (옵션)
+            ctx: MCP 실행 컨텍스트
+        """
+        logs = get_audit_records(limit=limit, username=username, tool_name=tool_name)
+
+        usage_records = []
+        for log in logs:
+            action = log.get("action", "")
+            if not include_resources and action == "read_resource":
+                continue
+
+            summary = log.get("result_summary") or {}
+            references = summary.get("references", []) if isinstance(summary, dict) else []
+
+            usage_records.append({
+                "timestamp": log.get("timestamp"),
+                "username": log.get("username"),
+                "session_id": log.get("session_id"),
+                "action": action,
+                "tool_name": log.get("tool_name"),
+                "parameters": log.get("arguments"),
+                "referenced_documents": references,
+                "status": log.get("status"),
+            })
+
+        return {
+            "status": "success",
+            "usage_history": usage_records,
+            "total_records": len(usage_records),
         }

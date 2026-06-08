@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SATC MCP Usage Search</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Usage Search</h1>
+    <div class="subtitle">사용자 · 도구 · 문서별 MCP 사용 내역 검색</div>
+
+    <nav class="nav">
+      <a href="/admin/dashboard" data-page="dashboard">Dashboard</a>
+      <a href="/admin/search" data-page="search" class="active">Search</a>
+      <a href="/admin/login" data-page="login">Login</a>
+    </nav>
+
+    <div id="userBar" class="user-bar"></div>
+
+    <div class="auth-bar">
+      <input id="startDate" type="date">
+      <input id="endDate" type="date">
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="user" onclick="switchTab('user')">사용자별</button>
+      <button class="tab" data-tab="tool" onclick="switchTab('tool')">도구별</button>
+      <button class="tab" data-tab="document" onclick="switchTab('document')">문서별</button>
+    </div>
+
+    <div id="panel-user" class="panel">
+      <div class="search-bar">
+        <select id="userSelect" style="flex:1; min-width:200px;"></select>
+        <input id="userInput" placeholder="또는 사용자명 직접 입력" style="flex:1;">
+        <button onclick="searchUser(0)">검색</button>
+      </div>
+    </div>
+
+    <div id="panel-tool" class="panel hidden">
+      <div class="search-bar">
+        <select id="toolSelect" style="flex:1; min-width:200px;"></select>
+        <input id="toolInput" placeholder="또는 도구명 직접 입력 (예: confluence_get_page)" style="flex:1;">
+        <button onclick="searchTool(0)">검색</button>
+      </div>
+    </div>
+
+    <div id="panel-document" class="panel hidden">
+      <div class="search-bar">
+        <select id="docSelect" style="flex:1; min-width:200px;"></select>
+        <input id="docInput" placeholder="문서명/이슈키/파일명 검색 (예: CMP-102, MNRP-BE-7)" style="flex:1;">
+        <button onclick="searchDocument(0)">검색</button>
+      </div>
+    </div>
+
+    <div id="error" class="error"></div>
+    <div id="resultMeta" class="meta"></div>
+    <div id="summaryChips" class="summary-chips"></div>
+
+    <div class="panel">
+      <h2>검색 결과</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th><th>User</th><th>Tool</th><th>Status</th><th>References</th><th>Parameters</th>
+          </tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+      <div class="pagination">
+        <button class="secondary" id="prevBtn" onclick="prevPage()">이전</button>
+        <span id="pageInfo"></span>
+        <button class="secondary" id="nextBtn" onclick="nextPage()">다음</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/admin/static/admin.js"></script>
+  <script>
+    let currentTab = 'user';
+    let currentOffset = 0;
+    const pageSize = 20;
+
+    function switchTab(tab) {
+      currentTab = tab;
+      currentOffset = 0;
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      ['user', 'tool', 'document'].forEach(name => {
+        document.getElementById(`panel-${name}`).classList.toggle('hidden', name !== tab);
+      });
+      document.getElementById('results').innerHTML = '';
+      document.getElementById('resultMeta').textContent = '';
+      document.getElementById('summaryChips').innerHTML = '';
+    }
+
+    async function loadFilters() {
+      try {
+        const data = await apiGet('/admin/api/search/filters');
+        fillSelect('userSelect', data.users, '사용자 선택...');
+        fillSelect('toolSelect', data.tools, '도구 선택...');
+        fillSelect('docSelect', (data.documents || []).map(d => d.label), '문서 선택...');
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+      }
+    }
+
+    function fillSelect(id, items, placeholder) {
+      const sel = document.getElementById(id);
+      sel.innerHTML = `<option value="">${placeholder}</option>` +
+        (items || []).map(v => `<option value="${v}">${v}</option>`).join('');
+    }
+
+    function getQueryValue(selectId, inputId) {
+      const sel = document.getElementById(selectId).value;
+      const input = document.getElementById(inputId).value.trim();
+      return input || sel;
+    }
+
+    function updatePagination(total) {
+      document.getElementById('pageInfo').textContent =
+        `${currentOffset + 1} - ${Math.min(currentOffset + pageSize, total)} / ${total}`;
+      document.getElementById('prevBtn').disabled = currentOffset <= 0;
+      document.getElementById('nextBtn').disabled = currentOffset + pageSize >= total;
+    }
+
+    async function searchUser(offset = 0) {
+      currentOffset = offset;
+      const username = getQueryValue('userSelect', 'userInput');
+      if (!username) return alert('사용자를 선택하거나 입력하세요.');
+      await runSearch('/admin/api/search/user', { username, offset });
+    }
+
+    async function searchTool(offset = 0) {
+      currentOffset = offset;
+      const tool_name = getQueryValue('toolSelect', 'toolInput');
+      if (!tool_name) return alert('도구를 선택하거나 입력하세요.');
+      await runSearch('/admin/api/search/tool', { tool_name, offset });
+    }
+
+    async function searchDocument(offset = 0) {
+      currentOffset = offset;
+      const document_query = getQueryValue('docSelect', 'docInput');
+      if (!document_query) return alert('문서 검색어를 입력하세요.');
+      await runSearch('/admin/api/search/document', { document_query, offset });
+    }
+
+    async function runSearch(path, extra) {
+      document.getElementById('error').textContent = '';
+      try {
+        const params = {
+          start_date: document.getElementById('startDate').value,
+          end_date: document.getElementById('endDate').value,
+          limit: pageSize,
+          offset: currentOffset,
+          ...extra,
+        };
+        const data = await apiGet(path, params);
+        renderUsageTable(data.records || [], 'results');
+        renderSummaryChips(data.summary, 'summaryChips');
+        document.getElementById('resultMeta').textContent =
+          `[${data.search_type}] 총 ${data.total_records}건 중 ${data.returned_records}건 표시`;
+        updatePagination(data.total_records);
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+      }
+    }
+
+    function prevPage() {
+      currentOffset = Math.max(0, currentOffset - pageSize);
+      rerunCurrentSearch();
+    }
+
+    function nextPage() {
+      currentOffset += pageSize;
+      rerunCurrentSearch();
+    }
+
+    function rerunCurrentSearch() {
+      if (currentTab === 'user') searchUser(currentOffset);
+      else if (currentTab === 'tool') searchTool(currentOffset);
+      else searchDocument(currentOffset);
+    }
+
+    setActiveNav('search');
+    setDefaultDates();
+    ensureAuthenticated().then(() => loadFilters());
+  </script>
+</body>
+</html>

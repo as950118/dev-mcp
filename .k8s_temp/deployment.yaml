@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: satc-mcp-server
+  namespace: default
+  labels:
+    app: satc-mcp-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: satc-mcp-server
+  template:
+    metadata:
+      labels:
+        app: satc-mcp-server
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: k8s-cp-1
+      containers:
+      - name: satc-mcp-server
+        image: satc-mcp-server:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 5555
+          name: http
+        env:
+        - name: MCP_TRANSPORT
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: MCP_TRANSPORT
+        - name: MCP_SERVER_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: MCP_SERVER_HOST
+        - name: MCP_SERVER_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: MCP_SERVER_PORT
+        - name: SSH_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: SSH_HOST
+        - name: SSH_USER
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: SSH_USER
+        - name: ES_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: ES_HOST
+        - name: ES_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: ES_PORT
+        - name: FIGMA_FILE_KEY
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: FIGMA_FILE_KEY
+        - name: FIGMA_FILE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: FIGMA_FILE_URL
+        - name: AUTH_DB_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: satc-mcp-config
+              key: AUTH_DB_PATH
+        - name: BITBUCKET_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: satc-mcp-secret
+              key: BITBUCKET_USERNAME
+              optional: true
+        - name: BITBUCKET_APP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: satc-mcp-secret
+              key: BITBUCKET_APP_PASSWORD
+              optional: true
+        - name: BITBUCKET_WORKSPACE
+          valueFrom:
+            secretKeyRef:
+              name: satc-mcp-secret
+              key: BITBUCKET_WORKSPACE
+              optional: true
+        - name: FIGMA_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: satc-mcp-secret
+              key: FIGMA_API_TOKEN
+              optional: true
+        - name: SSH_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: satc-mcp-secret
+              key: SSH_PASSWORD
+              optional: true
+        resources:
+          limits:
+            cpu: "1"
+            memory: 1Gi
+          requests:
+            cpu: 250m
+            memory: 256Mi
+        livenessProbe:
+          tcpSocket:
+            port: 5555
+          initialDelaySeconds: 10
+          periodSeconds: 20
+        readinessProbe:
+          tcpSocket:
+            port: 5555
+          initialDelaySeconds: 5
+          periodSeconds: 10

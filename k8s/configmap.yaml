@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: satc-mcp-config
+  namespace: default
+data:
+  MCP_TRANSPORT: "http"
+  MCP_SERVER_HOST: "0.0.0.0"
+  MCP_SERVER_PORT: "5555"
+  SSH_HOST: "172.10.40.173"
+  SSH_USER: "dev"
+  ES_HOST: "15.164.158.85"
+  ES_PORT: "9200"
+  FIGMA_FILE_KEY: ""
+  FIGMA_FILE_URL: ""
+  AUTH_DB_PATH: "/app/mcp_auth.db"

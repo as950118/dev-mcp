@@ -40,6 +40,10 @@ def setup_tools(mcp):
     # 인증 관련 도구들 등록
     from tools.auth_tools import setup_auth_tools
     setup_auth_tools(mcp)
+
+    # 관리자 전용 도구들 등록
+    from tools.admin_tools import setup_admin_tools
+    setup_admin_tools(mcp)
     
     # GitLab 도구들 등록
     from tools.gitlab_tools import setup_gitlab_tools

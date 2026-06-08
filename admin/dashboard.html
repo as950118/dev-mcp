@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SATC MCP Admin Dashboard</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+  <div class="container">
+    <h1>SATC MCP Admin Dashboard</h1>
+    <div class="subtitle">MCP 사용 내역 · Atlassian 문서 참조 · 일별 통계</div>
+
+    <nav class="nav">
+      <a href="/admin/dashboard" data-page="dashboard" class="active">Dashboard</a>
+      <a href="/admin/search" data-page="search">Search</a>
+      <a href="/admin/login" data-page="login">Login</a>
+    </nav>
+
+    <div id="userBar" class="user-bar"></div>
+
+    <div class="auth-bar">
+      <select id="days">
+        <option value="7">최근 7일</option>
+        <option value="30" selected>최근 30일</option>
+        <option value="90">최근 90일</option>
+      </select>
+      <button onclick="loadDashboard()">새로고침</button>
+    </div>
+
+    <div class="toolbar">
+      <input id="startDate" type="date">
+      <input id="endDate" type="date">
+      <button class="secondary" onclick="exportReport('html')">HTML Export</button>
+      <button class="secondary" onclick="exportReport('markdown')">Markdown Export</button>
+      <button class="secondary" onclick="exportReport('csv')">CSV Export</button>
+    </div>
+
+    <div id="error" class="error"></div>
+    <div id="cards" class="cards"></div>
+
+    <div class="panel">
+      <h2>Daily Calls</h2>
+      <div id="chart" class="chart-bars"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h2>Top Tools</h2>
+        <table><thead><tr><th>Tool</th><th>Count</th></tr></thead><tbody id="topTools"></tbody></table>
+      </div>
+      <div class="panel">
+        <h2>Top Users</h2>
+        <table><thead><tr><th>User</th><th>Count</th></tr></thead><tbody id="topUsers"></tbody></table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Top Atlassian Documents</h2>
+      <table><thead><tr><th>Document</th><th>Access Count</th></tr></thead><tbody id="topDocs"></tbody></table>
+    </div>
+
+    <div class="panel">
+      <h2>Recent Activity</h2>
+      <table>
+        <thead><tr><th>Time</th><th>User</th><th>Tool</th><th>Status</th><th>References</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/admin/static/admin.js"></script>
+  <script>
+    const errorEl = document.getElementById('error');
+
+    function renderCards(totals, meta) {
+      const cards = [
+        ['Total Calls', totals.total_calls],
+        ['Unique Users', totals.unique_users],
+        ['Jira Calls', totals.jira_calls],
+        ['Confluence Calls', totals.confluence_calls],
+        ['Atlassian Refs', totals.atlassian_refs],
+        ['Failures', totals.failure_count],
+        ['Active Sessions', meta.active_sessions],
+        ['Registered Users', meta.registered_users],
+      ];
+      document.getElementById('cards').innerHTML = cards.map(([label, value]) =>
+        `<div class="card"><div class="label">${label}</div><div class="value">${value ?? 0}</div></div>`
+      ).join('');
+    }
+
+    function renderChart(dailyStats) {
+      const max = Math.max(...dailyStats.map(d => d.total_calls), 1);
+      document.getElementById('chart').innerHTML = dailyStats.slice(-14).map(d => {
+        const height = Math.round((d.total_calls / max) * 150);
+        return `<div class="bar-wrap"><div class="bar" style="height:${height}px"></div><div class="bar-label">${d.date.slice(5)}<br>${d.total_calls}</div></div>`;
+      }).join('');
+    }
+
+    function renderTable(id, rows, cols) {
+      document.getElementById(id).innerHTML = rows.map(row =>
+        `<tr>${cols.map(c => `<td>${row[c] ?? ''}</td>`).join('')}</tr>`
+      ).join('');
+    }
+
+    async function loadDashboard() {
+      errorEl.textContent = '';
+      try {
+        const days = document.getElementById('days').value;
+        const data = await apiGet('/admin/api/dashboard', { days });
+        renderCards(data.totals, data);
+        renderChart(data.daily_stats || []);
+        renderTable('topTools', data.top_tools || [], ['tool', 'count']);
+        renderTable('topUsers', data.top_users || [], ['username', 'count']);
+        renderTable('topDocs', data.top_atlassian_documents || [], ['document', 'access_count']);
+
+        document.getElementById('recent').innerHTML = (data.recent_activity || []).map(item => `
+          <tr>
+            <td>${item.timestamp || ''}</td>
+            <td>${item.username || ''}</td>
+            <td>${item.tool_name || item.action || ''}</td>
+            <td class="${item.status === 'success' ? 'status-ok' : 'status-fail'}">${item.status || ''}</td>
+            <td>${renderLinks(item.referenced_documents)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    }
+
+    async function exportReport(format) {
+      errorEl.textContent = '';
+      try {
+        const start = document.getElementById('startDate').value;
+        const end = document.getElementById('endDate').value;
+        const url = `/admin/api/export/download?format=${format}&start_date=${start}&end_date=${end}`;
+        const headers = {};
+        const token = getToken();
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const res = await fetch(url, fetchOptions({ headers }));
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || 'Export failed');
+        }
+        const blob = await res.blob();
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `usage_report_${start}_${end}.${format === 'markdown' ? 'md' : format}`;
+        link.click();
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    }
+
+    setActiveNav('dashboard');
+    setDefaultDates();
+    ensureAuthenticated().then(() => loadDashboard());
+  </script>
+</body>
+</html>
