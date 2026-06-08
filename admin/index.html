@@ -142,15 +142,15 @@
                 <i class="fa-solid fa-spinner animate-spin text-3xl text-emerald-600"></i>
             </div>
             
-            <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-12">
                 <!-- User Request Stats Table -->
-                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
-                    <div class="p-5 border-b border-slate-100 bg-indigo-50/50 flex justify-between items-center">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col max-h-[500px]">
+                    <div class="p-5 border-b border-slate-100 bg-indigo-50/50 flex justify-between items-center sticky top-0 z-20">
                         <h3 class="text-sm font-bold text-slate-800 flex items-center">
                             <i class="fa-solid fa-users mr-2 text-indigo-600"></i> 사용자별 요청 통계
                         </h3>
                     </div>
-                    <div class="overflow-x-auto flex-1 max-h-[500px] overflow-y-auto">
+                    <div class="overflow-x-auto flex-1 overflow-y-auto">
                         <table class="w-full text-left">
                             <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
                                 <tr>
@@ -163,12 +163,10 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-sm">
-                                <tr v-for="user in sortedUsers" :key="user.name" class="hover:bg-slate-50 transition">
-                                    <td class="px-6 py-3 font-semibold text-slate-700">{{ user.name }}</td>
+                                <tr v-for="item in sortedUsers" :key="item.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-semibold text-slate-700">{{ item.name }}</td>
                                     <td class="px-6 py-3 text-right">
-                                        <span class="bg-indigo-50 text-indigo-700 font-bold px-3 py-1 rounded-full text-xs border border-indigo-100">
-                                            {{ user.count }}
-                                        </span>
+                                        <span class="bg-indigo-50 text-indigo-700 font-bold px-3 py-1 rounded-full text-xs border border-indigo-100">{{ item.count }}</span>
                                     </td>
                                 </tr>
                                 <tr v-if="sortedUsers.length === 0">
@@ -180,18 +178,18 @@
                 </div>
 
                 <!-- Confluence Page Stats Table -->
-                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
-                    <div class="p-5 border-b border-slate-100 bg-blue-50/50 flex justify-between items-center">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col max-h-[500px]">
+                    <div class="p-5 border-b border-slate-100 bg-blue-50/50 flex justify-between items-center sticky top-0 z-20">
                         <h3 class="text-sm font-bold text-slate-800 flex items-center">
                             <i class="fa-brands fa-confluence mr-2 text-blue-600"></i> Confluence 페이지 조회 통계
                         </h3>
                     </div>
-                    <div class="overflow-x-auto flex-1 max-h-[500px] overflow-y-auto">
+                    <div class="overflow-x-auto flex-1 overflow-y-auto">
                         <table class="w-full text-left">
                             <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
                                 <tr>
                                     <th @click="toggleConfSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
-                                        페이지 ID / 식별자 <i class="fa-solid ml-1" :class="getConfSortIcon('name')"></i>
+                                        페이지 식별자 <i class="fa-solid ml-1" :class="getConfSortIcon('name')"></i>
                                     </th>
                                     <th @click="toggleConfSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
                                         조회 횟수 <i class="fa-solid ml-1" :class="getConfSortIcon('count')"></i>
@@ -199,16 +197,116 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-sm">
-                                <tr v-for="page in sortedConfluence" :key="page.name" class="hover:bg-slate-50 transition">
-                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ page.name }}</td>
+                                <tr v-for="item in sortedConfluence" :key="item.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
                                     <td class="px-6 py-3 text-right">
-                                        <span class="bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-full text-xs border border-blue-100">
-                                            {{ page.count }}
-                                        </span>
+                                        <span class="bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-full text-xs border border-blue-100">{{ item.count }}</span>
                                     </td>
                                 </tr>
                                 <tr v-if="sortedConfluence.length === 0">
-                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 Confluence 데이터가 없습니다.</td>
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 데이터가 없습니다.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Jira Stats Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col max-h-[500px]">
+                    <div class="p-5 border-b border-slate-100 bg-sky-50/50 flex justify-between items-center sticky top-0 z-20">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center">
+                            <i class="fa-brands fa-jira mr-2 text-sky-600"></i> Jira 이슈 조회 통계
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto flex-1 overflow-y-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
+                                <tr>
+                                    <th @click="toggleJiraSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
+                                        이슈 키 / 식별자 <i class="fa-solid ml-1" :class="getJiraSortIcon('name')"></i>
+                                    </th>
+                                    <th @click="toggleJiraSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
+                                        조회 횟수 <i class="fa-solid ml-1" :class="getJiraSortIcon('count')"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <tr v-for="item in sortedJira" :key="item.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
+                                    <td class="px-6 py-3 text-right">
+                                        <span class="bg-sky-50 text-sky-700 font-bold px-3 py-1 rounded-full text-xs border border-sky-100">{{ item.count }}</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="sortedJira.length === 0">
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 데이터가 없습니다.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- GitLab Stats Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col max-h-[500px]">
+                    <div class="p-5 border-b border-slate-100 bg-orange-50/50 flex justify-between items-center sticky top-0 z-20">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center">
+                            <i class="fa-brands fa-gitlab mr-2 text-orange-600"></i> GitLab 프로젝트 조회 통계
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto flex-1 overflow-y-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
+                                <tr>
+                                    <th @click="toggleGitlabSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
+                                        프로젝트 ID / 경로 <i class="fa-solid ml-1" :class="getGitlabSortIcon('name')"></i>
+                                    </th>
+                                    <th @click="toggleGitlabSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
+                                        조회 횟수 <i class="fa-solid ml-1" :class="getGitlabSortIcon('count')"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <tr v-for="item in sortedGitlab" :key="item.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
+                                    <td class="px-6 py-3 text-right">
+                                        <span class="bg-orange-50 text-orange-700 font-bold px-3 py-1 rounded-full text-xs border border-orange-100">{{ item.count }}</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="sortedGitlab.length === 0">
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 데이터가 없습니다.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Figma Stats Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col max-h-[500px]">
+                    <div class="p-5 border-b border-slate-100 bg-fuchsia-50/50 flex justify-between items-center sticky top-0 z-20">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center">
+                            <i class="fa-brands fa-figma mr-2 text-fuchsia-600"></i> Figma 파일 조회 통계
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto flex-1 overflow-y-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
+                                <tr>
+                                    <th @click="toggleFigmaSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
+                                        파일 키 / URL <i class="fa-solid ml-1" :class="getFigmaSortIcon('name')"></i>
+                                    </th>
+                                    <th @click="toggleFigmaSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
+                                        조회 횟수 <i class="fa-solid ml-1" :class="getFigmaSortIcon('count')"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <tr v-for="item in sortedFigma" :key="item.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
+                                    <td class="px-6 py-3 text-right">
+                                        <span class="bg-fuchsia-50 text-fuchsia-700 font-bold px-3 py-1 rounded-full text-xs border border-fuchsia-100">{{ item.count }}</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="sortedFigma.length === 0">
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 데이터가 없습니다.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -428,6 +526,87 @@
                     return confSortOrder.value === 1 ? 'fa-sort-up text-blue-600' : 'fa-sort-down text-blue-600';
                 };
 
+                // Jira Sorting
+                const jiraSortKey = ref('count');
+                const jiraSortOrder = ref(-1);
+                
+                const sortedJira = computed(() => {
+                    if (!serverStats.value || !serverStats.value.jira.all) return [];
+                    const obj = serverStats.value.jira.all;
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    return arr.sort((a, b) => {
+                        if (jiraSortKey.value === 'count') {
+                            return (a.count - b.count) * jiraSortOrder.value;
+                        } else {
+                            return a.name.localeCompare(b.name) * jiraSortOrder.value;
+                        }
+                    });
+                });
+
+                const toggleJiraSort = (key) => {
+                    if (jiraSortKey.value === key) jiraSortOrder.value *= -1;
+                    else { jiraSortKey.value = key; jiraSortOrder.value = key === 'count' ? -1 : 1; }
+                };
+
+                const getJiraSortIcon = (key) => {
+                    if (jiraSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return jiraSortOrder.value === 1 ? 'fa-sort-up text-sky-600' : 'fa-sort-down text-sky-600';
+                };
+
+                // GitLab Sorting
+                const gitlabSortKey = ref('count');
+                const gitlabSortOrder = ref(-1);
+                
+                const sortedGitlab = computed(() => {
+                    if (!serverStats.value || !serverStats.value.gitlab.all) return [];
+                    const obj = serverStats.value.gitlab.all;
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    return arr.sort((a, b) => {
+                        if (gitlabSortKey.value === 'count') {
+                            return (a.count - b.count) * gitlabSortOrder.value;
+                        } else {
+                            return a.name.localeCompare(b.name) * gitlabSortOrder.value;
+                        }
+                    });
+                });
+
+                const toggleGitlabSort = (key) => {
+                    if (gitlabSortKey.value === key) gitlabSortOrder.value *= -1;
+                    else { gitlabSortKey.value = key; gitlabSortOrder.value = key === 'count' ? -1 : 1; }
+                };
+
+                const getGitlabSortIcon = (key) => {
+                    if (gitlabSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return gitlabSortOrder.value === 1 ? 'fa-sort-up text-orange-600' : 'fa-sort-down text-orange-600';
+                };
+
+                // Figma Sorting
+                const figmaSortKey = ref('count');
+                const figmaSortOrder = ref(-1);
+                
+                const sortedFigma = computed(() => {
+                    if (!serverStats.value || !serverStats.value.figma.all) return [];
+                    const obj = serverStats.value.figma.all;
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    return arr.sort((a, b) => {
+                        if (figmaSortKey.value === 'count') {
+                            return (a.count - b.count) * figmaSortOrder.value;
+                        } else {
+                            return a.name.localeCompare(b.name) * figmaSortOrder.value;
+                        }
+                    });
+                });
+
+                const toggleFigmaSort = (key) => {
+                    if (figmaSortKey.value === key) figmaSortOrder.value *= -1;
+                    else { figmaSortKey.value = key; figmaSortOrder.value = key === 'count' ? -1 : 1; }
+                };
+
+                const getFigmaSortIcon = (key) => {
+                    if (figmaSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return figmaSortOrder.value === 1 ? 'fa-sort-up text-fuchsia-600' : 'fa-sort-down text-fuchsia-600';
+                };
+
                 // --- Utility Methods ---
                 const formatTime = (timeStr) => {
                     if (!timeStr) return '-';
@@ -482,7 +661,10 @@
                     // Methods
                     refreshData, formatTime, statusClass, formatJSON, 
                     openDetail, clearFilters, copyToClipboard,
-                    toggleUserSort, getUserSortIcon, toggleConfSort, getConfSortIcon
+                    toggleUserSort, getUserSortIcon, toggleConfSort, getConfSortIcon,
+                    toggleJiraSort, getJiraSortIcon, sortedJira,
+                    toggleGitlabSort, getGitlabSortIcon, sortedGitlab,
+                    toggleFigmaSort, getFigmaSortIcon, sortedFigma
                 };
             }
         }).mount('#app');

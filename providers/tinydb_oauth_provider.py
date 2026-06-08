@@ -466,31 +466,59 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             
             user_counts = Counter(log.get('user_id') for log in logs if log.get('user_id'))
             
-            confluence_pages = Counter()
+            confluence_stats = Counter()
+            jira_stats = Counter()
+            gitlab_stats = Counter()
+            figma_stats = Counter()
+            
             for log in logs:
-                tool_name = log.get('tool_name', '')
+                tool_name = (log.get('tool_name') or '').lower()
                 args_str = log.get('args_json', '{}')
                 try:
                     args = json.loads(args_str)
-                    if 'confluence' in tool_name.lower():
+                    
+                    # Confluence
+                    if 'confluence' in tool_name:
                         page_id = args.get('page_id') or args.get('url') or args.get('title')
                         if page_id:
-                            confluence_pages[page_id] += 1
+                            confluence_stats[str(page_id)] += 1
+                            
+                    # Jira
+                    elif 'jira' in tool_name:
+                        issue_key = args.get('issue_key') or args.get('jql') or args.get('project_key')
+                        if issue_key:
+                            jira_stats[str(issue_key)] += 1
+                            
+                    # GitLab
+                    elif 'gitlab' in tool_name:
+                        # 단순 search는 제외하고 명시적인 프로젝트 조회만 카운트
+                        project = args.get('project_id') or args.get('project_id_or_path') or args.get('project_path')
+                        if project:
+                            gitlab_stats[str(project)] += 1
+                            
+                    # Figma
+                    elif 'figma' in tool_name:
+                        file_key = args.get('file_key') or args.get('node_id') or args.get('url')
+                        if file_key:
+                            figma_stats[str(file_key)] += 1
+                            
                 except Exception:
                     pass
             
+            def get_top_bottom(counter):
+                return {
+                    "most_requested": counter.most_common(1)[0] if counter else None,
+                    "least_requested": counter.most_common()[-1] if counter else None,
+                    "all": dict(counter)
+                }
+
             stats = {
                 "total_logs": len(logs),
-                "users": {
-                    "most_active": user_counts.most_common(1)[0] if user_counts else None,
-                    "least_active": user_counts.most_common()[-1] if user_counts else None,
-                    "all": dict(user_counts)
-                },
-                "confluence": {
-                    "most_requested": confluence_pages.most_common(1)[0] if confluence_pages else None,
-                    "least_requested": confluence_pages.most_common()[-1] if confluence_pages else None,
-                    "all": dict(confluence_pages)
-                }
+                "users": get_top_bottom(user_counts),
+                "confluence": get_top_bottom(confluence_stats),
+                "jira": get_top_bottom(jira_stats),
+                "gitlab": get_top_bottom(gitlab_stats),
+                "figma": get_top_bottom(figma_stats)
             }
             return JSONResponse(stats)
         except Exception as e:
