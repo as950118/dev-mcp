@@ -112,10 +112,15 @@ _LOGIN_HTML = """<!DOCTYPE html>
 <head>
   <meta charset="utf-8"/>
   <title>SATC MCP 로그인</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
   <style>
     body {{ font-family: system-ui, sans-serif; max-width: 400px; margin: 48px auto; }}
     label {{ display: block; margin: 12px 0 4px; }}
+    .password-container {{ position: relative; display: flex; align-items: center; }}
     input {{ width: 100%; padding: 8px; box-sizing: border-box; }}
+    .password-container input {{ padding-right: 40px; }}
+    .toggle-password {{ position: absolute; right: 10px; cursor: pointer; color: #6c757d; }}
+    .toggle-password:hover {{ color: #343a40; }}
     .button-group {{ display: flex; gap: 8px; margin-top: 16px; }}
     button, .btn-link {{ padding: 10px 16px; width: 100%; text-align: center; border-radius: 4px; font-weight: bold; cursor: pointer; text-decoration: none; box-sizing: border-box; }}
     button[type="submit"] {{ background: #007bff; color: white; border: none; }}
@@ -132,7 +137,10 @@ _LOGIN_HTML = """<!DOCTYPE html>
     <label>Login ID</label>
     <input name="username" type="text" required autocomplete="username" value="{username}"/>
     <label>Password (비밀번호)</label>
-    <input name="password" type="password" required autocomplete="current-password"/>
+    <div class="password-container">
+        <input name="password" id="password" type="password" required autocomplete="current-password"/>
+        <i class="fa-regular fa-eye toggle-password" onclick="togglePasswordVisibility('password', this)"></i>
+    </div>
     
     <div class="button-group">
         <button type="submit">로그인</button>
@@ -140,6 +148,20 @@ _LOGIN_HTML = """<!DOCTYPE html>
     </div>
   </form>
   {error_block}
+  <script>
+    function togglePasswordVisibility(inputId, icon) {{
+      const input = document.getElementById(inputId);
+      if (input.type === 'password') {{
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+      }} else {{
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+      }}
+    }}
+  </script>
 </body>
 </html>
 """
@@ -556,9 +578,14 @@ code {{ background: #f4f4f4; padding: 2px 6px; }}</style></head>
             html = """<!DOCTYPE html>
 <html lang="ko">
 <head><meta charset="utf-8"/><title>SATC MCP 회원가입</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
 <style>body { font-family: system-ui, sans-serif; max-width: 400px; margin: 48px auto; }
 label { display: block; margin: 12px 0 4px; font-weight: bold;}
+.password-container { position: relative; display: flex; align-items: center; margin-bottom: 8px; }
 input { width: 100%; padding: 8px; box-sizing: border-box; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px;}
+.password-container input { margin-bottom: 0; padding-right: 40px; }
+.toggle-password { position: absolute; right: 10px; cursor: pointer; color: #6c757d; }
+.toggle-password:hover { color: #343a40; }
 button { margin-top: 16px; padding: 10px 16px; width: 100%; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;}
 button:hover { background: #0056b3; }
 .links { margin-top: 16px; text-align: center; font-size: 0.9em; }
@@ -579,13 +606,30 @@ button:hover { background: #0056b3; }
     <input name="email" type="email" required placeholder="user@example.com"/>
     
     <label>Password (비밀번호)</label>
-    <input name="password" type="password" required/>
+    <div class="password-container">
+        <input name="password" id="reg-password" type="password" required/>
+        <i class="fa-regular fa-eye toggle-password" onclick="togglePasswordVisibility('reg-password', this)"></i>
+    </div>
     
     <button type="submit">가입하기</button>
   </form>
   <div class="links">
       <a href="/oauth/login">이미 계정이 있으신가요? 로그인</a>
   </div>
+  <script>
+    function togglePasswordVisibility(inputId, icon) {
+      const input = document.getElementById(inputId);
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+      } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+      }
+    }
+  </script>
 </body>
 </html>"""
             return HTMLResponse(html)
