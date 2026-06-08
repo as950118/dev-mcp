@@ -168,6 +168,44 @@ def setup_gitlab_tools(mcp):
             "session_id": session_id,
         }
 
+    @mcp.tool()
+    def gitlab_get_commit(
+        project_id_or_path: Union[int, str],
+        commit_sha: str,
+        include_diff: bool = True,
+        ctx: Context = None,
+    ) -> Dict[str, Any]:
+        """
+        GitLab 커밋 단건 상세 조회
+        Args:
+            project_id_or_path: 프로젝트 ID 또는 namespace/path (예: 'CMP3052/cmp3052-backend')
+            commit_sha: 커밋 SHA (전체 또는 short SHA)
+            include_diff: True면 변경 파일 diff 포함 (기본 True)
+        """
+        session_id = getattr(ctx, "session_id", None) if ctx else None
+        logger.info(f"GitLab 커밋 조회: {project_id_or_path} @ {commit_sha}")
+        result = gitlab_client.get_commit(
+            project_id_or_path,
+            commit_sha=commit_sha,
+            include_diff=include_diff,
+        )
+
+        if result.get("error"):
+            return {
+                "status": "error",
+                "message": result["error"],
+                "session_id": session_id,
+                "project_id_or_path": project_id_or_path,
+                "commit_sha": commit_sha,
+            }
+
+        return {
+            "status": "success",
+            "message": f"{result.get('short_id')}: {result.get('title')}",
+            "data": result,
+            "session_id": session_id,
+        }
+
     # ==================================================== Merge Request
 
     @mcp.tool()

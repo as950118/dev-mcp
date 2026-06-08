@@ -15,6 +15,28 @@ load_dotenv()
 logger = logging.getLogger("FigmaClient")
 
 
+def _record_figma_access(
+    operation: str,
+    resource: str,
+    *,
+    extra_args: Optional[Dict[str, Any]] = None,
+    status: str = "success",
+    error_message: Optional[str] = None,
+) -> None:
+    try:
+        from clients.api_audit import record_figma_api_access
+
+        record_figma_api_access(
+            operation=operation,
+            resource=resource,
+            extra_args=extra_args,
+            status=status,
+            error_message=error_message,
+        )
+    except Exception as e:
+        logger.debug(f"Figma API audit log skip/fail: {e}")
+
+
 class FigmaClient:
     """Figma API와 상호작용하는 클라이언트"""
     
@@ -95,7 +117,7 @@ class FigmaClient:
             logger.error(f"예상치 못한 오류: {e}")
             return None
 
-    def get_file_info(self, file_key: str, depth: int = None) -> Optional[Dict[str, Any]]:
+    def get_file_info(self, file_key: str, depth: int = None, record_audit: bool = True) -> Optional[Dict[str, Any]]:
         """
         Figma 파일 정보 조회 (큰 파일 대응)
         
@@ -129,13 +151,35 @@ class FigmaClient:
             
             file_data = response.json()
             logger.info(f"Figma 파일 정보 조회 성공: {file_key}")
+            if record_audit:
+                _record_figma_access(
+                    "get_file_info",
+                    file_key,
+                    extra_args={"depth": depth},
+                )
             return file_data
             
         except requests.exceptions.Timeout as e:
             logger.error(f"Figma 파일 정보 조회 타임아웃: {e}")
+            if record_audit:
+                _record_figma_access(
+                    "get_file_info",
+                    file_key,
+                    extra_args={"depth": depth},
+                    status="error",
+                    error_message=str(e),
+                )
             return None
         except requests.exceptions.RequestException as e:
             logger.error(f"Figma 파일 정보 조회 실패: {e}")
+            if record_audit:
+                _record_figma_access(
+                    "get_file_info",
+                    file_key,
+                    extra_args={"depth": depth},
+                    status="error",
+                    error_message=str(e),
+                )
             if hasattr(e, 'response') and e.response is not None:
                 logger.error(f"응답 상태 코드: {e.response.status_code}")
                 logger.error(f"응답 내용: {e.response.text}")
@@ -144,7 +188,12 @@ class FigmaClient:
             logger.error(f"예상치 못한 오류: {e}")
             return None
     
-    def get_file_nodes(self, file_key: str, node_ids: List[str]) -> Optional[Dict[str, Any]]:
+    def get_file_nodes(
+        self,
+        file_key: str,
+        node_ids: List[str],
+        record_audit: bool = True,
+    ) -> Optional[Dict[str, Any]]:
         """
         특정 노드들의 정보 조회
         
@@ -168,10 +217,24 @@ class FigmaClient:
             
             nodes_data = response.json()
             logger.info(f"Figma 노드 정보 조회 성공: {len(node_ids)}개 노드")
+            if record_audit:
+                _record_figma_access(
+                    "get_file_nodes",
+                    file_key,
+                    extra_args={"node_ids": node_ids},
+                )
             return nodes_data
             
         except requests.exceptions.RequestException as e:
             logger.error(f"Figma 노드 정보 조회 실패: {e}")
+            if record_audit:
+                _record_figma_access(
+                    "get_file_nodes",
+                    file_key,
+                    extra_args={"node_ids": node_ids},
+                    status="error",
+                    error_message=str(e),
+                )
             return None
     
     def get_file_images(self, file_key: str, node_ids: List[str], 
@@ -286,10 +349,17 @@ class FigmaClient:
         try:
             # 1. 파일 기본 정보 조회 (depth=1로 제한)
             logger.info(f"파일 정보 조회 시작: {file_key}")
-            file_info = self.get_file_info(file_key, depth=1)
+            file_info = self.get_file_info(file_key, depth=1, record_audit=False)
             
             if not file_info:
                 result["error"] = "파일 정보를 가져올 수 없습니다. 파일이 존재하지 않거나 접근 권한이 없습니다."
+                _record_figma_access(
+                    "get_comprehensive_design_info",
+                    file_key,
+                    extra_args={"force_full_structure": force_full_structure},
+                    status="error",
+                    error_message=result["error"],
+                )
                 return result
             
             result["file_info"] = {
@@ -352,11 +422,26 @@ class FigmaClient:
                 result["images"] = images
             
             logger.info(f"종합 디자인 정보 조회 완료: {file_key}")
+            _record_figma_access(
+                "get_comprehensive_design_info",
+                file_key,
+                extra_args={
+                    "force_full_structure": force_full_structure,
+                    "node_ids": node_ids,
+                },
+            )
             return result
             
         except Exception as e:
             logger.error(f"종합 디자인 정보 조회 실패: {e}")
             result["error"] = str(e)
+            _record_figma_access(
+                "get_comprehensive_design_info",
+                file_key,
+                extra_args={"force_full_structure": force_full_structure},
+                status="error",
+                error_message=str(e),
+            )
             return result
 
     def extract_design_tokens_from_separate_sources(self, styles: List[Dict[str, Any]], 
@@ -502,16 +587,29 @@ class FigmaClient:
             
             if not file_key:
                 result["error"] = "피그마 URL에서 파일 키를 추출할 수 없습니다"
+                _record_figma_access(
+                    "get_design_from_url",
+                    figma_url,
+                    status="error",
+                    error_message=result["error"],
+                )
                 return result
             
             if not node_id:
                 result["error"] = "피그마 URL에서 노드 ID를 추출할 수 없습니다"
+                _record_figma_access(
+                    "get_design_from_url",
+                    file_key,
+                    extra_args={"figma_url": figma_url},
+                    status="error",
+                    error_message=result["error"],
+                )
                 return result
             
             logger.info(f"특정 디자인 조회 시작 - 파일: {file_key}, 노드: {node_id}")
             
             # 2. 파일 기본 정보 조회
-            file_info = self.get_file_info(file_key, depth=1)
+            file_info = self.get_file_info(file_key, depth=1, record_audit=False)
             if file_info:
                 result["file_info"] = {
                     "name": file_info.get("name", ""),
@@ -520,7 +618,7 @@ class FigmaClient:
                 }
             
             # 3. 특정 노드 정보 조회
-            node_data = self.get_file_nodes(file_key, [node_id])
+            node_data = self.get_file_nodes(file_key, [node_id], record_audit=False)
             if node_data and "nodes" in node_data:
                 node_info = node_data["nodes"].get(node_id)
                 if node_info:
@@ -539,11 +637,30 @@ class FigmaClient:
                     result["design_analysis"] = self._analyze_node_design(node_info.get("document", {}))
             
             logger.info(f"특정 디자인 조회 완료: {node_id}")
+            _record_figma_access(
+                "get_design_from_url",
+                file_key,
+                extra_args={"node_id": node_id, "figma_url": figma_url},
+                status="success" if not result.get("error") else "error",
+                error_message=result.get("error"),
+            )
             return result
             
         except Exception as e:
             logger.error(f"특정 디자인 조회 실패: {e}")
             result["error"] = str(e)
+            resource = figma_url
+            try:
+                resource = self.extract_file_key_from_url(figma_url) or figma_url
+            except Exception:
+                pass
+            _record_figma_access(
+                "get_design_from_url",
+                resource,
+                extra_args={"figma_url": figma_url},
+                status="error",
+                error_message=str(e),
+            )
             return result
 
     def _analyze_node_design(self, node_data: Dict[str, Any]) -> Dict[str, Any]:

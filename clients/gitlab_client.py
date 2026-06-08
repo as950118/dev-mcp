@@ -12,6 +12,28 @@ from config import GITLAB_CONFIG
 logger = logging.getLogger("GitLabClient")
 
 
+def _record_gitlab_access(
+    operation: str,
+    project: Union[int, str],
+    *,
+    extra_args: Optional[Dict[str, Any]] = None,
+    status: str = "success",
+    error_message: Optional[str] = None,
+) -> None:
+    try:
+        from clients.api_audit import record_gitlab_api_access
+
+        record_gitlab_api_access(
+            operation=operation,
+            project=str(project),
+            extra_args=extra_args,
+            status=status,
+            error_message=error_message,
+        )
+    except Exception as e:
+        logger.debug(f"GitLab API audit log skip/fail: {e}")
+
+
 class GitLabClient:
     """GitLab REST API 래퍼 (python-gitlab 기반)."""
 
@@ -94,9 +116,16 @@ class GitLabClient:
             p = self._get_project(project_id_or_path)
             data = self._project_brief(p)
             data["raw"] = p.attributes
+            _record_gitlab_access("get_project", p.path_with_namespace)
             return data
         except GitlabError as e:
             logger.error(f"GitLab 프로젝트 조회 실패 ({project_id_or_path}): {e}")
+            _record_gitlab_access(
+                "get_project",
+                project_id_or_path,
+                status="error",
+                error_message=str(e),
+            )
             return {"error": str(e)}
 
     # ----------------------------------------------------------------- Branch
@@ -115,7 +144,7 @@ class GitLabClient:
             if search:
                 kwargs["search"] = search
             branches = p.branches.list(**kwargs)
-            return {
+            result = {
                 "project": p.path_with_namespace,
                 "returned": len(branches),
                 "branches": [
@@ -130,8 +159,17 @@ class GitLabClient:
                     for b in branches
                 ],
             }
+            _record_gitlab_access("list_branches", p.path_with_namespace, extra_args={"search": search})
+            return result
         except GitlabError as e:
             logger.error(f"GitLab 브랜치 목록 실패: {e}")
+            _record_gitlab_access(
+                "list_branches",
+                project_id_or_path,
+                extra_args={"search": search},
+                status="error",
+                error_message=str(e),
+            )
             return {"error": str(e)}
 
     def create_branch(
@@ -194,6 +232,64 @@ class GitLabClient:
             logger.error(f"GitLab 커밋 실패: {e}")
             return {"error": str(e)}
 
+    def get_commit(
+        self,
+        project_id_or_path: Union[int, str],
+        commit_sha: str,
+        include_diff: bool = True,
+    ) -> Dict[str, Any]:
+        if not self._gl:
+            return {"error": "GitLab 자격 정보가 설정되지 않았습니다"}
+        try:
+            p = self._get_project(project_id_or_path)
+            commit = p.commits.get(commit_sha)
+            data: Dict[str, Any] = {
+                "project": p.path_with_namespace,
+                "id": commit.id,
+                "short_id": commit.short_id,
+                "title": commit.title,
+                "message": commit.message,
+                "author_name": commit.author_name,
+                "author_email": commit.author_email,
+                "committer_name": commit.committer_name,
+                "committer_email": commit.committer_email,
+                "authored_date": commit.authored_date,
+                "committed_date": commit.committed_date,
+                "web_url": commit.web_url,
+                "parent_ids": commit.parent_ids,
+                "stats": commit.stats,
+            }
+
+            if include_diff:
+                data["files"] = [
+                    {
+                        "old_path": diff.get("old_path"),
+                        "new_path": diff.get("new_path"),
+                        "new_file": diff.get("new_file"),
+                        "renamed_file": diff.get("renamed_file"),
+                        "deleted_file": diff.get("deleted_file"),
+                        "diff": diff.get("diff"),
+                    }
+                    for diff in commit.diff()
+                ]
+
+            _record_gitlab_access(
+                "get_commit",
+                p.path_with_namespace,
+                extra_args={"commit_sha": commit_sha},
+            )
+            return data
+        except GitlabError as e:
+            logger.error(f"GitLab 커밋 조회 실패 ({commit_sha}): {e}")
+            _record_gitlab_access(
+                "get_commit",
+                project_id_or_path,
+                extra_args={"commit_sha": commit_sha},
+                status="error",
+                error_message=str(e),
+            )
+            return {"error": str(e)}
+
     # ---------------------------------------------------------- MergeRequest
 
     def list_merge_requests(
@@ -211,13 +307,26 @@ class GitLabClient:
             if search:
                 kwargs["search"] = search
             mrs = p.mergerequests.list(**kwargs)
-            return {
+            result = {
                 "project": p.path_with_namespace,
                 "returned": len(mrs),
                 "merge_requests": [self._mr_brief(mr) for mr in mrs],
             }
+            _record_gitlab_access(
+                "list_merge_requests",
+                p.path_with_namespace,
+                extra_args={"state": state, "search": search},
+            )
+            return result
         except GitlabError as e:
             logger.error(f"GitLab MR 목록 실패: {e}")
+            _record_gitlab_access(
+                "list_merge_requests",
+                project_id_or_path,
+                extra_args={"state": state, "search": search},
+                status="error",
+                error_message=str(e),
+            )
             return {"error": str(e)}
 
     def get_merge_request(
@@ -234,9 +343,21 @@ class GitLabClient:
             data["description"] = mr.description
             data["labels"] = mr.labels
             data["raw"] = mr.attributes
+            _record_gitlab_access(
+                "get_merge_request",
+                p.path_with_namespace,
+                extra_args={"mr_iid": mr_iid},
+            )
             return data
         except GitlabError as e:
             logger.error(f"GitLab MR 조회 실패 ({mr_iid}): {e}")
+            _record_gitlab_access(
+                "get_merge_request",
+                project_id_or_path,
+                extra_args={"mr_iid": mr_iid},
+                status="error",
+                error_message=str(e),
+            )
             return {"error": str(e)}
 
     def create_merge_request(

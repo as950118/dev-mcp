@@ -312,6 +312,40 @@
                         </table>
                     </div>
                 </div>
+
+                <!-- Bitbucket Stats Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col max-h-[500px]">
+                    <div class="p-5 border-b border-slate-100 bg-teal-50/50 flex justify-between items-center sticky top-0 z-20">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center">
+                            <i class="fa-brands fa-bitbucket mr-2 text-teal-600"></i> Bitbucket 저장소 조회 통계
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto flex-1 overflow-y-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
+                                <tr>
+                                    <th @click="toggleBitbucketSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
+                                        저장소 / 언어 <i class="fa-solid ml-1" :class="getBitbucketSortIcon('name')"></i>
+                                    </th>
+                                    <th @click="toggleBitbucketSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
+                                        조회 횟수 <i class="fa-solid ml-1" :class="getBitbucketSortIcon('count')"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <tr v-for="item in sortedBitbucket" :key="item.name" class="hover:bg-slate-50 transition">
+                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
+                                    <td class="px-6 py-3 text-right">
+                                        <span class="bg-teal-50 text-teal-700 font-bold px-3 py-1 rounded-full text-xs border border-teal-100">{{ item.count }}</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="sortedBitbucket.length === 0">
+                                    <td colspan="2" class="px-6 py-12 text-center text-slate-400 italic">조회된 데이터가 없습니다.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -607,6 +641,33 @@
                     return figmaSortOrder.value === 1 ? 'fa-sort-up text-fuchsia-600' : 'fa-sort-down text-fuchsia-600';
                 };
 
+                // Bitbucket Sorting
+                const bitbucketSortKey = ref('count');
+                const bitbucketSortOrder = ref(-1);
+                
+                const sortedBitbucket = computed(() => {
+                    if (!serverStats.value || !serverStats.value.bitbucket.all) return [];
+                    const obj = serverStats.value.bitbucket.all;
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    return arr.sort((a, b) => {
+                        if (bitbucketSortKey.value === 'count') {
+                            return (a.count - b.count) * bitbucketSortOrder.value;
+                        } else {
+                            return a.name.localeCompare(b.name) * bitbucketSortOrder.value;
+                        }
+                    });
+                });
+
+                const toggleBitbucketSort = (key) => {
+                    if (bitbucketSortKey.value === key) bitbucketSortOrder.value *= -1;
+                    else { bitbucketSortKey.value = key; bitbucketSortOrder.value = key === 'count' ? -1 : 1; }
+                };
+
+                const getBitbucketSortIcon = (key) => {
+                    if (bitbucketSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return bitbucketSortOrder.value === 1 ? 'fa-sort-up text-teal-600' : 'fa-sort-down text-teal-600';
+                };
+
                 // --- Utility Methods ---
                 const formatTime = (timeStr) => {
                     if (!timeStr) return '-';
@@ -664,7 +725,8 @@
                     toggleUserSort, getUserSortIcon, toggleConfSort, getConfSortIcon,
                     toggleJiraSort, getJiraSortIcon, sortedJira,
                     toggleGitlabSort, getGitlabSortIcon, sortedGitlab,
-                    toggleFigmaSort, getFigmaSortIcon, sortedFigma
+                    toggleFigmaSort, getFigmaSortIcon, sortedFigma,
+                    toggleBitbucketSort, getBitbucketSortIcon, sortedBitbucket
                 };
             }
         }).mount('#app');

@@ -13,10 +13,32 @@ from datetime import datetime
 logger = logging.getLogger("BitbucketClient")
 
 
+def _record_bitbucket_access(
+    operation: str,
+    repository: str,
+    *,
+    extra_args: Optional[Dict[str, Any]] = None,
+    status: str = "success",
+    error_message: Optional[str] = None,
+) -> None:
+    try:
+        from clients.api_audit import record_bitbucket_api_access
+
+        record_bitbucket_api_access(
+            operation=operation,
+            repository=repository,
+            extra_args=extra_args,
+            status=status,
+            error_message=error_message,
+        )
+    except Exception as e:
+        logger.debug(f"Bitbucket API audit log skip/fail: {e}")
+
+
 class BitbucketClient:
     """Bitbucket API 클라이언트 클래스"""
 
-    def __init__(self, username: str, app_password: str, workspace: str):
+    def __init__(self, username: str = "", app_password: str = "", workspace: str = "", api_token: str = ""):
         """
         Bitbucket 클라이언트 초기화
         
@@ -24,20 +46,31 @@ class BitbucketClient:
             username: Bitbucket 사용자명
             app_password: Bitbucket App Password
             workspace: Bitbucket 워크스페이스명
+            api_token: Bitbucket API Token
         """
+        self.workspace = workspace
         self.username = username
         self.app_password = app_password
-        self.workspace = workspace
+        self.api_token = api_token
         self.base_url = "https://api.bitbucket.org/2.0"
 
-        # Basic Authentication 헤더 설정
-        auth_string = f"{username}:{app_password}"
-        encoded_auth = base64.b64encode(auth_string.encode()).decode()
         self.headers = {
-            "Authorization": f"Basic {encoded_auth}",
             "Content-Type": "application/json",
             "Accept": "application/json"
         }
+
+        if api_token and username:
+            # Bitbucket user API token: Atlassian account email + token (Basic)
+            auth_string = f"{username}:{api_token}"
+            encoded_auth = base64.b64encode(auth_string.encode()).decode()
+            self.headers["Authorization"] = f"Basic {encoded_auth}"
+        elif api_token:
+            # Repository/workspace access token
+            self.headers["Authorization"] = f"Bearer {api_token}"
+        elif username and app_password:
+            auth_string = f"{username}:{app_password}"
+            encoded_auth = base64.b64encode(auth_string.encode()).decode()
+            self.headers["Authorization"] = f"Basic {encoded_auth}"
 
     def test_connection(self) -> bool:
         """
@@ -318,6 +351,129 @@ class BitbucketClient:
         except Exception as e:
             logger.error(f"PR 목록 조회 중 오류: {e}")
             return []
+
+    @staticmethod
+    def _pull_request_brief(pr: Dict[str, Any], repo_name: str) -> Dict[str, Any]:
+        author = pr.get("author") or {}
+        source = (pr.get("source") or {}).get("branch") or {}
+        destination = (pr.get("destination") or {}).get("branch") or {}
+        summary = pr.get("summary") or {}
+
+        return {
+            "id": pr.get("id"),
+            "title": pr.get("title"),
+            "state": pr.get("state"),
+            "repository": repo_name,
+            "workspace": pr.get("destination", {}).get("repository", {}).get("full_name", "").split("/")[0],
+            "author": author.get("display_name") or author.get("nickname"),
+            "source_branch": source.get("name"),
+            "destination_branch": destination.get("name"),
+            "created_on": pr.get("created_on"),
+            "updated_on": pr.get("updated_on"),
+            "comment_count": pr.get("comment_count"),
+            "task_count": pr.get("task_count"),
+            "summary": summary.get("raw") or summary.get("markup") or "",
+            "description": pr.get("description") or "",
+            "web_url": (pr.get("links") or {}).get("html", {}).get("href"),
+            "merge_commit": (pr.get("merge_commit") or {}).get("hash"),
+            "reviewers": [
+                (reviewer.get("display_name") or reviewer.get("nickname"))
+                for reviewer in (pr.get("reviewers") or [])
+            ],
+        }
+
+    def get_pull_request(self, repo_name: str, pr_id: int) -> Dict[str, Any]:
+        """
+        Pull Request 단건 조회
+
+        Args:
+            repo_name: Repository 이름
+            pr_id: PR ID (저장소 내 번호)
+
+        Returns:
+            PR 요약 정보 또는 error 키를 포함한 딕셔너리
+        """
+        try:
+            response = requests.get(
+                f"{self.base_url}/repositories/{self.workspace}/{repo_name}/pullrequests/{pr_id}",
+                headers=self.headers,
+                timeout=15,
+            )
+
+            if response.status_code == 200:
+                result = self._pull_request_brief(response.json(), repo_name)
+                _record_bitbucket_access(
+                    "get_pull_request",
+                    repo_name,
+                    extra_args={"pr_id": pr_id},
+                )
+                return result
+
+            if response.status_code == 404:
+                _record_bitbucket_access(
+                    "get_pull_request",
+                    repo_name,
+                    extra_args={"pr_id": pr_id},
+                    status="error",
+                    error_message=f"PR #{pr_id} not found",
+                )
+                return {"error": f"PR #{pr_id} not found in {repo_name}"}
+
+            logger.error(f"PR 조회 실패: {response.status_code} - {response.text}")
+            _record_bitbucket_access(
+                "get_pull_request",
+                repo_name,
+                extra_args={"pr_id": pr_id},
+                status="error",
+                error_message=f"HTTP {response.status_code}",
+            )
+            return {"error": f"HTTP {response.status_code}: {response.text[:200]}"}
+
+        except Exception as e:
+            logger.error(f"PR 조회 중 오류: {e}")
+            _record_bitbucket_access(
+                "get_pull_request",
+                repo_name,
+                extra_args={"pr_id": pr_id},
+                status="error",
+                error_message=str(e),
+            )
+            return {"error": str(e)}
+
+    def find_pull_request(
+        self,
+        pr_id: int,
+        repo_names: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        여러 Repository에서 PR ID로 검색
+
+        Args:
+            pr_id: PR ID
+            repo_names: 검색할 Repository 이름 목록
+
+        Returns:
+            matches 목록 또는 단일 결과
+        """
+        repos = repo_names or []
+        matches = []
+
+        for repo_name in repos:
+            result = self.get_pull_request(repo_name, pr_id)
+            if result.get("error"):
+                continue
+            matches.append(result)
+
+        if not matches:
+            return {
+                "error": f"PR #{pr_id} not found in searched repositories",
+                "searched_repositories": repos,
+            }
+
+        return {
+            "matches": matches,
+            "count": len(matches),
+        }
 
     def commit_changes(
             self,
@@ -672,7 +828,7 @@ class BitbucketClient:
 
 
 # Bitbucket 클라이언트 인스턴스 생성 함수
-def create_bitbucket_client(username: str, app_password: str, workspace: str) -> Optional[BitbucketClient]:
+def create_bitbucket_client(username: str = "", app_password: str = "", workspace: str = "", api_token: str = "") -> Optional[BitbucketClient]:
     """
     Bitbucket 클라이언트 인스턴스 생성
     
@@ -680,16 +836,35 @@ def create_bitbucket_client(username: str, app_password: str, workspace: str) ->
         username: Bitbucket 사용자명
         app_password: Bitbucket App Password
         workspace: Bitbucket 워크스페이스명
+        api_token: Bitbucket API Token
         
     Returns:
         BitbucketClient 인스턴스 또는 None
     """
     try:
-        if not all([username, app_password, workspace]):
+        if not workspace or (not api_token and not (username and app_password)):
             logger.error("Bitbucket 설정이 완전하지 않습니다")
             return None
 
-        client = BitbucketClient(username, app_password, workspace)
+        if not username and api_token:
+            from config import ATLASSIAN_CONFIG
+            username = ATLASSIAN_CONFIG.get("username", "")
+            if username:
+                logger.info("BITBUCKET_USERNAME 미설정: ATLASSIAN_USERNAME을 API token 인증에 사용합니다")
+
+        if api_token and not username:
+            logger.error(
+                "BITBUCKET_API_TOKEN 사용 시 Atlassian 계정 이메일이 필요합니다. "
+                "BITBUCKET_USERNAME 또는 ATLASSIAN_USERNAME을 설정하세요."
+            )
+            return None
+
+        client = BitbucketClient(
+            username=username, 
+            app_password=app_password, 
+            workspace=workspace,
+            api_token=api_token
+        )
 
         if not client.test_connection():
             logger.error("Bitbucket 연결 테스트 실패")
@@ -715,10 +890,32 @@ from datetime import datetime
 logger = logging.getLogger("BitbucketClient")
 
 
+def _record_bitbucket_access(
+    operation: str,
+    repository: str,
+    *,
+    extra_args: Optional[Dict[str, Any]] = None,
+    status: str = "success",
+    error_message: Optional[str] = None,
+) -> None:
+    try:
+        from clients.api_audit import record_bitbucket_api_access
+
+        record_bitbucket_api_access(
+            operation=operation,
+            repository=repository,
+            extra_args=extra_args,
+            status=status,
+            error_message=error_message,
+        )
+    except Exception as e:
+        logger.debug(f"Bitbucket API audit log skip/fail: {e}")
+
+
 class BitbucketClient:
     """Bitbucket API 클라이언트 클래스"""
 
-    def __init__(self, username: str, app_password: str, workspace: str):
+    def __init__(self, username: str = "", app_password: str = "", workspace: str = "", api_token: str = ""):
         """
         Bitbucket 클라이언트 초기화
         
@@ -726,20 +923,31 @@ class BitbucketClient:
             username: Bitbucket 사용자명
             app_password: Bitbucket App Password
             workspace: Bitbucket 워크스페이스명
+            api_token: Bitbucket API Token
         """
+        self.workspace = workspace
         self.username = username
         self.app_password = app_password
-        self.workspace = workspace
+        self.api_token = api_token
         self.base_url = "https://api.bitbucket.org/2.0"
 
-        # Basic Authentication 헤더 설정
-        auth_string = f"{username}:{app_password}"
-        encoded_auth = base64.b64encode(auth_string.encode()).decode()
         self.headers = {
-            "Authorization": f"Basic {encoded_auth}",
             "Content-Type": "application/json",
             "Accept": "application/json"
         }
+
+        if api_token and username:
+            # Bitbucket user API token: Atlassian account email + token (Basic)
+            auth_string = f"{username}:{api_token}"
+            encoded_auth = base64.b64encode(auth_string.encode()).decode()
+            self.headers["Authorization"] = f"Basic {encoded_auth}"
+        elif api_token:
+            # Repository/workspace access token
+            self.headers["Authorization"] = f"Bearer {api_token}"
+        elif username and app_password:
+            auth_string = f"{username}:{app_password}"
+            encoded_auth = base64.b64encode(auth_string.encode()).decode()
+            self.headers["Authorization"] = f"Basic {encoded_auth}"
 
     def test_connection(self) -> bool:
         """
@@ -1020,6 +1228,129 @@ class BitbucketClient:
         except Exception as e:
             logger.error(f"PR 목록 조회 중 오류: {e}")
             return []
+
+    @staticmethod
+    def _pull_request_brief(pr: Dict[str, Any], repo_name: str) -> Dict[str, Any]:
+        author = pr.get("author") or {}
+        source = (pr.get("source") or {}).get("branch") or {}
+        destination = (pr.get("destination") or {}).get("branch") or {}
+        summary = pr.get("summary") or {}
+
+        return {
+            "id": pr.get("id"),
+            "title": pr.get("title"),
+            "state": pr.get("state"),
+            "repository": repo_name,
+            "workspace": pr.get("destination", {}).get("repository", {}).get("full_name", "").split("/")[0],
+            "author": author.get("display_name") or author.get("nickname"),
+            "source_branch": source.get("name"),
+            "destination_branch": destination.get("name"),
+            "created_on": pr.get("created_on"),
+            "updated_on": pr.get("updated_on"),
+            "comment_count": pr.get("comment_count"),
+            "task_count": pr.get("task_count"),
+            "summary": summary.get("raw") or summary.get("markup") or "",
+            "description": pr.get("description") or "",
+            "web_url": (pr.get("links") or {}).get("html", {}).get("href"),
+            "merge_commit": (pr.get("merge_commit") or {}).get("hash"),
+            "reviewers": [
+                (reviewer.get("display_name") or reviewer.get("nickname"))
+                for reviewer in (pr.get("reviewers") or [])
+            ],
+        }
+
+    def get_pull_request(self, repo_name: str, pr_id: int) -> Dict[str, Any]:
+        """
+        Pull Request 단건 조회
+
+        Args:
+            repo_name: Repository 이름
+            pr_id: PR ID (저장소 내 번호)
+
+        Returns:
+            PR 요약 정보 또는 error 키를 포함한 딕셔너리
+        """
+        try:
+            response = requests.get(
+                f"{self.base_url}/repositories/{self.workspace}/{repo_name}/pullrequests/{pr_id}",
+                headers=self.headers,
+                timeout=15,
+            )
+
+            if response.status_code == 200:
+                result = self._pull_request_brief(response.json(), repo_name)
+                _record_bitbucket_access(
+                    "get_pull_request",
+                    repo_name,
+                    extra_args={"pr_id": pr_id},
+                )
+                return result
+
+            if response.status_code == 404:
+                _record_bitbucket_access(
+                    "get_pull_request",
+                    repo_name,
+                    extra_args={"pr_id": pr_id},
+                    status="error",
+                    error_message=f"PR #{pr_id} not found",
+                )
+                return {"error": f"PR #{pr_id} not found in {repo_name}"}
+
+            logger.error(f"PR 조회 실패: {response.status_code} - {response.text}")
+            _record_bitbucket_access(
+                "get_pull_request",
+                repo_name,
+                extra_args={"pr_id": pr_id},
+                status="error",
+                error_message=f"HTTP {response.status_code}",
+            )
+            return {"error": f"HTTP {response.status_code}: {response.text[:200]}"}
+
+        except Exception as e:
+            logger.error(f"PR 조회 중 오류: {e}")
+            _record_bitbucket_access(
+                "get_pull_request",
+                repo_name,
+                extra_args={"pr_id": pr_id},
+                status="error",
+                error_message=str(e),
+            )
+            return {"error": str(e)}
+
+    def find_pull_request(
+        self,
+        pr_id: int,
+        repo_names: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        여러 Repository에서 PR ID로 검색
+
+        Args:
+            pr_id: PR ID
+            repo_names: 검색할 Repository 이름 목록
+
+        Returns:
+            matches 목록 또는 단일 결과
+        """
+        repos = repo_names or []
+        matches = []
+
+        for repo_name in repos:
+            result = self.get_pull_request(repo_name, pr_id)
+            if result.get("error"):
+                continue
+            matches.append(result)
+
+        if not matches:
+            return {
+                "error": f"PR #{pr_id} not found in searched repositories",
+                "searched_repositories": repos,
+            }
+
+        return {
+            "matches": matches,
+            "count": len(matches),
+        }
 
     def commit_changes(
             self,
@@ -1374,7 +1705,7 @@ class BitbucketClient:
 
 
 # Bitbucket 클라이언트 인스턴스 생성 함수
-def create_bitbucket_client(username: str, app_password: str, workspace: str) -> Optional[BitbucketClient]:
+def create_bitbucket_client(username: str = "", app_password: str = "", workspace: str = "", api_token: str = "") -> Optional[BitbucketClient]:
     """
     Bitbucket 클라이언트 인스턴스 생성
     
@@ -1382,16 +1713,35 @@ def create_bitbucket_client(username: str, app_password: str, workspace: str) ->
         username: Bitbucket 사용자명
         app_password: Bitbucket App Password
         workspace: Bitbucket 워크스페이스명
+        api_token: Bitbucket API Token
         
     Returns:
         BitbucketClient 인스턴스 또는 None
     """
     try:
-        if not all([username, app_password, workspace]):
+        if not workspace or (not api_token and not (username and app_password)):
             logger.error("Bitbucket 설정이 완전하지 않습니다")
             return None
 
-        client = BitbucketClient(username, app_password, workspace)
+        if not username and api_token:
+            from config import ATLASSIAN_CONFIG
+            username = ATLASSIAN_CONFIG.get("username", "")
+            if username:
+                logger.info("BITBUCKET_USERNAME 미설정: ATLASSIAN_USERNAME을 API token 인증에 사용합니다")
+
+        if api_token and not username:
+            logger.error(
+                "BITBUCKET_API_TOKEN 사용 시 Atlassian 계정 이메일이 필요합니다. "
+                "BITBUCKET_USERNAME 또는 ATLASSIAN_USERNAME을 설정하세요."
+            )
+            return None
+
+        client = BitbucketClient(
+            username=username, 
+            app_password=app_password, 
+            workspace=workspace,
+            api_token=api_token
+        )
 
         if not client.test_connection():
             logger.error("Bitbucket 연결 테스트 실패")

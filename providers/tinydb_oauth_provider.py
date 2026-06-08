@@ -175,6 +175,57 @@ def _render_login_html(*, state: str = "", username: str = "", error_block: str 
     )
 
 
+def _bitbucket_repository_from_args(args: Dict[str, Any]) -> str:
+    """감사 통계용 Bitbucket repository 이름만 추출 (PR ID 등은 사용하지 않음)."""
+    repo = args.get("resource") or args.get("repo_name") or args.get("repository")
+    if repo:
+        return str(repo)
+
+    language = args.get("language")
+    if language:
+        from config import LANGUAGE_REPOSITORIES
+
+        repo_info = LANGUAGE_REPOSITORIES.get(language)
+        if repo_info:
+            return repo_info["name"]
+
+    return "Unknown Repo"
+
+
+def _gitlab_project_from_args(args: Dict[str, Any]) -> Optional[str]:
+    project = (
+        args.get("resource")
+        or args.get("project_id_or_path")
+        or args.get("project_id")
+        or args.get("project_path")
+    )
+    return str(project) if project else None
+
+
+def _figma_resource_from_args(args: Dict[str, Any]) -> Optional[str]:
+    """Figma 통계 키: 파일 키 우선, URL은 file_key 추출 후 집계."""
+    resource = args.get("resource") or args.get("file_key")
+    if resource:
+        return str(resource)
+
+    for url_key in ("figma_url", "url"):
+        url = args.get(url_key)
+        if not url:
+            continue
+        url = str(url)
+        try:
+            from clients.figma_client import figma_client
+
+            file_key = figma_client.extract_file_key_from_url(url)
+            if file_key:
+                return file_key
+        except Exception:
+            pass
+        return url
+
+    return None
+
+
 class TinyDBAuthProvider(InMemoryOAuthProvider):
     """TinyDB 사용자 검증 + OAuth 로그인 UI."""
 
@@ -470,9 +521,12 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             jira_stats = Counter()
             gitlab_stats = Counter()
             figma_stats = Counter()
+            bitbucket_stats = Counter()
             
             for log in logs:
                 tool_name = (log.get('tool_name') or '').lower()
+                if log.get('status') not in (None, 'success'):
+                    continue
                 args_str = log.get('args_json', '{}')
                 try:
                     args = json.loads(args_str)
@@ -489,18 +543,23 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                         if issue_key:
                             jira_stats[str(issue_key)] += 1
                             
-                    # GitLab
-                    elif 'gitlab' in tool_name:
-                        # 단순 search는 제외하고 명시적인 프로젝트 조회만 카운트
-                        project = args.get('project_id') or args.get('project_id_or_path') or args.get('project_path')
+                    # GitLab (MCP tool + 직접 클라이언트 호출 gitlab_api:*)
+                    elif tool_name.startswith('gitlab_api:') or (
+                        'gitlab' in tool_name and tool_name != 'gitlab_list_projects'
+                    ):
+                        project = _gitlab_project_from_args(args)
                         if project:
-                            gitlab_stats[str(project)] += 1
+                            gitlab_stats[project] += 1
                             
-                    # Figma
-                    elif 'figma' in tool_name:
-                        file_key = args.get('file_key') or args.get('node_id') or args.get('url')
-                        if file_key:
-                            figma_stats[str(file_key)] += 1
+                    # Figma (MCP tool + 직접 클라이언트 호출 figma_api:*)
+                    elif tool_name.startswith('figma_api:') or 'figma' in tool_name:
+                        resource = _figma_resource_from_args(args)
+                        if resource:
+                            figma_stats[resource] += 1
+                            
+                    # Bitbucket (MCP tool + 직접 클라이언트 호출 bitbucket_api:*)
+                    elif tool_name.startswith('bitbucket_api:') or 'create_pull_request' in tool_name or 'bitbucket' in tool_name:
+                        bitbucket_stats[_bitbucket_repository_from_args(args)] += 1
                             
                 except Exception:
                     pass
@@ -518,7 +577,8 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                 "confluence": get_top_bottom(confluence_stats),
                 "jira": get_top_bottom(jira_stats),
                 "gitlab": get_top_bottom(gitlab_stats),
-                "figma": get_top_bottom(figma_stats)
+                "figma": get_top_bottom(figma_stats),
+                "bitbucket": get_top_bottom(bitbucket_stats)
             }
             return JSONResponse(stats)
         except Exception as e:

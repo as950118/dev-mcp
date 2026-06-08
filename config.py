@@ -105,11 +105,11 @@ GITLAB_CONFIG = {
     "private_token": os.getenv("GITLAB_PRIVATE_TOKEN"),
     "default_branch": os.getenv("GITLAB_DEFAULT_BRANCH", "main"),
 }
-
 # Bitbucket 설정
 BITBUCKET_CONFIG = {
-    "username": os.getenv("BITBUCKET_USERNAME", "jyshin2"),
-    "app_password": os.getenv("BITBUCKET_APP_PASSWORD"),
+    "username": os.getenv("BITBUCKET_USERNAME", ""),
+    "app_password": os.getenv("BITBUCKET_APP_PASSWORD", ""),
+    "api_token": os.getenv("BITBUCKET_API_TOKEN", ""),
     "workspace": os.getenv("BITBUCKET_WORKSPACE", "okestrolab"),
     "default_target_branch": "dev",
     "default_source_branch": "feature/auto-generated-pr"

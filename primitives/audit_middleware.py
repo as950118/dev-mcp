@@ -218,25 +218,31 @@ class AuditMiddleware(Middleware):
         status = "success"
         error_message = None
 
+        from clients.api_audit import reset_mcp_tool_audit_active, set_mcp_tool_audit_active
+
+        audit_token = set_mcp_tool_audit_active(True)
         try:
-            result = await call_next(context)
-            return result
-        except Exception as e:
-            status = "error"
-            error_message = f"{type(e).__name__}: {e}"
-            raise
-        finally:
-            duration_ms = int((time.monotonic() - start) * 1000)
             try:
-                audit_log_client.record(
-                    user_id=user_id,
-                    session_id=str(session_id) if session_id is not None else None,
-                    tool_name=tool_name,
-                    args=masked_args,
-                    status=status,
-                    duration_ms=duration_ms,
-                    error_message=error_message,
-                )
+                result = await call_next(context)
+                return result
             except Exception as e:
-                # 어떤 경우든 미들웨어가 tool 응답을 깨면 안 됨
-                logger.warning(f"audit log 처리 실패 ({tool_name}): {e}")
+                status = "error"
+                error_message = f"{type(e).__name__}: {e}"
+                raise
+            finally:
+                duration_ms = int((time.monotonic() - start) * 1000)
+                try:
+                    audit_log_client.record(
+                        user_id=user_id,
+                        session_id=str(session_id) if session_id is not None else None,
+                        tool_name=tool_name,
+                        args=masked_args,
+                        status=status,
+                        duration_ms=duration_ms,
+                        error_message=error_message,
+                    )
+                except Exception as e:
+                    # 어떤 경우든 미들웨어가 tool 응답을 깨면 안 됨
+                    logger.warning(f"audit log 처리 실패 ({tool_name}): {e}")
+        finally:
+            reset_mcp_tool_audit_active(audit_token)

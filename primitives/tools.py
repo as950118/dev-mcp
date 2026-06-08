@@ -16,6 +16,7 @@ from tools.mariadb_tools import setup_mariadb_tools
 from tools.opensearch_tools import setup_opensearch_tools
 from tools.atlassian_tools import setup_atlassian_tools
 from tools.gitlab_tools import setup_gitlab_tools
+from tools.bitbucket_tools import setup_bitbucket_tools
 from tools.audit_tools import setup_audit_tools
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES, SWAGGER_CONFIG, STYLE_TAG_CONFIG, PROJECT_CONFIG
 from clients.bitbucket_client import create_bitbucket_client
@@ -51,6 +52,9 @@ def setup_tools(mcp):
 
     # GitLab 도구들 등록
     setup_gitlab_tools(mcp)
+
+    # Bitbucket 도구들 등록
+    setup_bitbucket_tools(mcp)
 
     # Audit 보조 도구들 (audit_identify)
     setup_audit_tools(mcp)
@@ -1997,7 +2001,8 @@ def setup_tools(mcp):
             bitbucket_client = create_bitbucket_client(
                 username=BITBUCKET_CONFIG["username"],
                 app_password=BITBUCKET_CONFIG["app_password"],
-                workspace=BITBUCKET_CONFIG["workspace"]
+                workspace=BITBUCKET_CONFIG["workspace"],
+                api_token=BITBUCKET_CONFIG.get("api_token", "")
             )
 
             if not bitbucket_client:
