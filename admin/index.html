@@ -198,8 +198,11 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-sm">
                                 <tr v-for="item in sortedConfluence" :key="item.name" class="hover:bg-slate-50 transition">
-                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
-                                    <td class="px-6 py-3 text-right">
+                                    <td class="px-6 py-3">
+                                        <div class="font-mono text-xs text-slate-600 break-all">{{ item.name }}</div>
+                                        <div v-if="item.title" class="text-xs text-slate-500 mt-0.5 truncate">{{ item.title }}</div>
+                                    </td>
+                                    <td class="px-6 py-3 text-right align-top">
                                         <span class="bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-full text-xs border border-blue-100">{{ item.count }}</span>
                                     </td>
                                 </tr>
@@ -232,8 +235,11 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-sm">
                                 <tr v-for="item in sortedJira" :key="item.name" class="hover:bg-slate-50 transition">
-                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
-                                    <td class="px-6 py-3 text-right">
+                                    <td class="px-6 py-3">
+                                        <div class="font-mono text-xs text-slate-600 break-all">{{ item.name }}</div>
+                                        <div v-if="item.title" class="text-xs text-slate-500 mt-0.5 truncate">{{ item.title }}</div>
+                                    </td>
+                                    <td class="px-6 py-3 text-right align-top">
                                         <span class="bg-sky-50 text-sky-700 font-bold px-3 py-1 rounded-full text-xs border border-sky-100">{{ item.count }}</span>
                                     </td>
                                 </tr>
@@ -569,8 +575,9 @@
                 const sortedConfluence = computed(() => {
                     if (!serverStats.value || !serverStats.value.confluence.all) return [];
                     const obj = serverStats.value.confluence.all;
-                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
-                    
+                    const titles = serverStats.value.confluence.titles || {};
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count, title: titles[name] }));
+
                     return arr.sort((a, b) => {
                         if (confSortKey.value === 'count') {
                             return (a.count - b.count) * confSortOrder.value;
@@ -601,7 +608,8 @@
                 const sortedJira = computed(() => {
                     if (!serverStats.value || !serverStats.value.jira.all) return [];
                     const obj = serverStats.value.jira.all;
-                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    const titles = serverStats.value.jira.titles || {};
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count, title: titles[name] }));
                     return arr.sort((a, b) => {
                         if (jiraSortKey.value === 'count') {
                             return (a.count - b.count) * jiraSortOrder.value;

@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from fastmcp import Context
 
+from clients.api_audit import merge_audit_extra_args
 from clients.atlassian_client import atlassian_client
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ def setup_atlassian_tools(mcp):
         if result.get("error"):
             return {"status": "error", "message": result["error"], "session_id": session_id}
 
+        merge_audit_extra_args({"resource": issue_key, "title": result.get("summary")})
         return {
             "status": "success",
             "message": f"{issue_key}: {result.get('summary')}",
@@ -187,6 +189,7 @@ def setup_atlassian_tools(mcp):
         if result.get("error"):
             return {"status": "error", "message": result["error"], "session_id": session_id}
 
+        merge_audit_extra_args({"resource": page_id, "title": result.get("title")})
         return {
             "status": "success",
             "message": f"{result.get('title')} (v{result.get('version')})",
