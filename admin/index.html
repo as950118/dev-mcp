@@ -93,12 +93,24 @@
                     <table class="w-full text-left">
                         <thead class="bg-slate-50/50 text-slate-500 text-xs uppercase font-semibold">
                             <tr>
-                                <th class="px-6 py-4">ID</th>
-                                <th class="px-6 py-4">시간</th>
-                                <th class="px-6 py-4">사용자</th>
-                                <th class="px-6 py-4">도구명</th>
-                                <th class="px-6 py-4">상태</th>
-                                <th class="px-6 py-4 text-right">소요시간</th>
+                                <th @click="toggleLogsSort('id')" class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition select-none">
+                                    ID <i class="fa-solid ml-1" :class="getLogsSortIcon('id')"></i>
+                                </th>
+                                <th @click="toggleLogsSort('called_at')" class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition select-none">
+                                    시간 <i class="fa-solid ml-1" :class="getLogsSortIcon('called_at')"></i>
+                                </th>
+                                <th @click="toggleLogsSort('user_id')" class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition select-none">
+                                    사용자 <i class="fa-solid ml-1" :class="getLogsSortIcon('user_id')"></i>
+                                </th>
+                                <th @click="toggleLogsSort('tool_name')" class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition select-none">
+                                    도구명 <i class="fa-solid ml-1" :class="getLogsSortIcon('tool_name')"></i>
+                                </th>
+                                <th @click="toggleLogsSort('status')" class="px-6 py-4 cursor-pointer hover:bg-slate-100 transition select-none">
+                                    상태 <i class="fa-solid ml-1" :class="getLogsSortIcon('status')"></i>
+                                </th>
+                                <th @click="toggleLogsSort('duration_ms')" class="px-6 py-4 text-right cursor-pointer hover:bg-slate-100 transition select-none">
+                                    소요시간 <i class="fa-solid ml-1" :class="getLogsSortIcon('duration_ms')"></i>
+                                </th>
                                 <th class="px-6 py-4"></th>
                             </tr>
                         </thead>
@@ -517,17 +529,46 @@
                 });
 
                 // --- Computed Properties for Logs View ---
+                const logsSortKey = ref('called_at');
+                const logsSortOrder = ref(-1); // -1 = desc (최신순), 1 = asc
+                const _numericLogKeys = new Set(['id', 'duration_ms']);
+
                 const filteredLogs = computed(() => {
                     const q = searchQuery.value.toLowerCase();
-                    return allLogs.value.filter(log => {
-                        const matchesSearch = 
-                            (log.user_id || '').toLowerCase().includes(q) || 
+                    const arr = allLogs.value.filter(log => {
+                        const matchesSearch =
+                            (log.user_id || '').toLowerCase().includes(q) ||
                             (log.tool_name || '').toLowerCase().includes(q) ||
                             (log.error_message || '').toLowerCase().includes(q);
                         const matchesStatus = statusFilter.value === 'all' || log.status === statusFilter.value;
                         return matchesSearch && matchesStatus;
                     });
+                    const key = logsSortKey.value;
+                    const order = logsSortOrder.value;
+                    return arr.slice().sort((a, b) => {
+                        const va = a[key];
+                        const vb = b[key];
+                        if (_numericLogKeys.has(key)) {
+                            return ((Number(va) || 0) - (Number(vb) || 0)) * order;
+                        }
+                        return String(va ?? '').localeCompare(String(vb ?? '')) * order;
+                    });
                 });
+
+                const toggleLogsSort = (key) => {
+                    if (logsSortKey.value === key) {
+                        logsSortOrder.value *= -1;
+                    } else {
+                        logsSortKey.value = key;
+                        // 숫자/시간 컬럼은 기본 desc, 그 외는 asc
+                        logsSortOrder.value = (_numericLogKeys.has(key) || key === 'called_at') ? -1 : 1;
+                    }
+                };
+
+                const getLogsSortIcon = (key) => {
+                    if (logsSortKey.value !== key) return 'fa-sort text-slate-300';
+                    return logsSortOrder.value === 1 ? 'fa-sort-up text-emerald-600' : 'fa-sort-down text-emerald-600';
+                };
 
                 const quickStats = computed(() => {
                     const total = allLogs.value.length;
@@ -800,7 +841,8 @@
                     toggleGitlabSort, getGitlabSortIcon, sortedGitlab,
                     toggleFigmaSort, getFigmaSortIcon, sortedFigma,
                     toggleBitbucketSort, getBitbucketSortIcon, sortedBitbucket,
-                    toggleMariadbSort, getMariadbSortIcon, sortedMariadb
+                    toggleMariadbSort, getMariadbSortIcon, sortedMariadb,
+                    toggleLogsSort, getLogsSortIcon
                 };
             }
         }).mount('#app');
