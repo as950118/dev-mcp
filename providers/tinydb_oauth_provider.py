@@ -522,6 +522,7 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             gitlab_stats = Counter()
             figma_stats = Counter()
             bitbucket_stats = Counter()
+            mariadb_stats = Counter()
             
             for log in logs:
                 tool_name = (log.get('tool_name') or '').lower()
@@ -560,7 +561,19 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                     # Bitbucket (MCP tool + 직접 클라이언트 호출 bitbucket_api:*)
                     elif tool_name.startswith('bitbucket_api:') or 'create_pull_request' in tool_name or 'bitbucket' in tool_name:
                         bitbucket_stats[_bitbucket_repository_from_args(args)] += 1
-                            
+
+                    # MariaDB (스키마/테이블 단위 집계)
+                    elif 'mariadb' in tool_name or tool_name == 'get_detailed_table_info':
+                        schema = args.get('schema_name')
+                        table = args.get('table_name')
+                        if schema and table:
+                            key = f"{schema}.{table}"
+                        elif schema:
+                            key = schema
+                        else:
+                            key = tool_name
+                        mariadb_stats[key] += 1
+
                 except Exception:
                     pass
             
@@ -578,7 +591,8 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                 "jira": get_top_bottom(jira_stats),
                 "gitlab": get_top_bottom(gitlab_stats),
                 "figma": get_top_bottom(figma_stats),
-                "bitbucket": get_top_bottom(bitbucket_stats)
+                "bitbucket": get_top_bottom(bitbucket_stats),
+                "mariadb": get_top_bottom(mariadb_stats)
             }
             return JSONResponse(stats)
         except Exception as e:
