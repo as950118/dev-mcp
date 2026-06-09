@@ -449,6 +449,27 @@
                         <div class="bg-rose-950/30 text-rose-200 p-4 rounded-xl border border-rose-800/30 text-sm font-mono whitespace-pre-wrap">
                             {{ selectedLog.error_message }}
                         </div>
+
+                        <div class="mt-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <p class="text-amber-300 text-xs font-bold uppercase tracking-widest flex items-center">
+                                    <i class="fa-solid fa-robot mr-2"></i> AI 원인 분석
+                                </p>
+                                <button @click="analyzeSelectedError"
+                                        :disabled="analyzing"
+                                        class="text-slate-300 hover:text-amber-300 disabled:opacity-50 text-[11px] font-bold transition flex items-center bg-slate-800/50 px-2.5 py-1 rounded border border-slate-700 uppercase tracking-tighter">
+                                    <i class="fa-solid mr-1.5" :class="analyzing ? 'fa-spinner animate-spin' : 'fa-bolt'"></i>
+                                    {{ analyzing ? '분석 중...' : (analysisText ? '다시 분석' : 'Gemini로 분석') }}
+                                </button>
+                            </div>
+                            <div v-if="analysisError" class="bg-rose-950/30 text-rose-200 p-3 rounded-xl border border-rose-800/30 text-xs font-mono whitespace-pre-wrap">
+                                {{ analysisError }}
+                            </div>
+                            <div v-if="analysisText" class="bg-amber-950/20 text-amber-100 p-4 rounded-xl border border-amber-800/30 text-sm whitespace-pre-wrap leading-relaxed">
+                                {{ analysisText }}
+                                <div v-if="analysisCached" class="mt-2 text-[10px] text-amber-300/70 uppercase tracking-widest">cached</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -477,7 +498,11 @@
                 const searchQuery = ref('');
                 const statusFilter = ref('all');
                 const selectedLog = ref(null);
-                
+                const analyzing = ref(false);
+                const analysisText = ref('');
+                const analysisError = ref('');
+                const analysisCached = ref(false);
+
                 // Stats State
                 const serverStats = ref(null);
                 const userSortKey = ref('count');
@@ -804,7 +829,34 @@
                     } catch (e) { return jsonStr; }
                 };
 
-                const openDetail = (log) => selectedLog.value = log;
+                const openDetail = (log) => {
+                    selectedLog.value = log;
+                    analysisText.value = '';
+                    analysisError.value = '';
+                    analysisCached.value = false;
+                };
+
+                const analyzeSelectedError = async () => {
+                    if (!selectedLog.value || analyzing.value) return;
+                    analyzing.value = true;
+                    analysisError.value = '';
+                    try {
+                        const res = await fetch(`${API_BASE}/api/analyze-error/${selectedLog.value.id}`, {
+                            method: 'POST',
+                        });
+                        const data = await res.json();
+                        if (data.status === 'success') {
+                            analysisText.value = data.analysis || '';
+                            analysisCached.value = !!data.cached;
+                        } else {
+                            analysisError.value = data.message || data.error || '분석 실패';
+                        }
+                    } catch (e) {
+                        analysisError.value = String(e);
+                    } finally {
+                        analyzing.value = false;
+                    }
+                };
 
                 const copyToClipboard = (text) => {
                     navigator.clipboard.writeText(text).then(() => alert('JSON 데이터가 클립보드에 복사되었습니다.'));
@@ -827,8 +879,10 @@
 
                 return {
                     // State
-                    currentView, allLogs, loading, searchQuery, statusFilter, 
+                    currentView, allLogs, loading, searchQuery, statusFilter,
                     selectedLog, lastUpdated, serverStats,
+                    analyzing, analysisText, analysisError, analysisCached,
+                    analyzeSelectedError,
                     
                     // Computed
                     filteredLogs, quickStats, sortedUsers, sortedConfluence,

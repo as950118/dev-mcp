@@ -501,6 +501,9 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             Route("/api/audit-stats", endpoint=self._handle_get_audit_stats, methods=["GET"])
         )
         patched.append(
+            Route("/api/analyze-error/{log_id:int}", endpoint=self._handle_analyze_error, methods=["POST"])
+        )
+        patched.append(
             Route("/oauth/help", endpoint=self._handle_oauth_help, methods=["GET"])
         )
         return patched
@@ -632,6 +635,32 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             return JSONResponse(logs)
         except Exception as e:
             return JSONResponse({"error": str(e)}, status_code=500)
+
+    async def _handle_analyze_error(self, request: Request) -> Response:
+        """단일 감사 로그의 에러 원인을 Gemini로 분석. 결과는 캐싱."""
+        try:
+            log_id = int(request.path_params.get("log_id"))
+        except Exception:
+            return JSONResponse({"error": "invalid log_id"}, status_code=400)
+
+        try:
+            db = TinyDB(self._db_path)
+            logs = db.table('mcp_audit_log').all()
+        except Exception as e:
+            return JSONResponse({"error": str(e)}, status_code=500)
+
+        if log_id < 1 or log_id > len(logs):
+            return JSONResponse({"error": "log not found"}, status_code=404)
+        log = logs[log_id - 1]
+
+        try:
+            from clients.gemini_client import analyze_error_log
+            result = analyze_error_log(log, db_path=self._db_path)
+        except Exception as e:
+            return JSONResponse({"error": str(e)}, status_code=500)
+
+        status_code = 200 if result.get("status") == "success" else 502
+        return JSONResponse(result, status_code=status_code)
 
     async def _handle_audit_dashboard(self, request: Request) -> Response:
         """감사 로그 대시보드 리다이렉트 (이제 별도 서비스 포트 8080 사용 권장)."""
