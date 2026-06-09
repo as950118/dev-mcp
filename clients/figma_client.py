@@ -155,7 +155,7 @@ class FigmaClient:
                 _record_figma_access(
                     "get_file_info",
                     file_key,
-                    extra_args={"depth": depth},
+                    extra_args={"depth": depth, "title": file_data.get("name")},
                 )
             return file_data
             
@@ -221,7 +221,7 @@ class FigmaClient:
                 _record_figma_access(
                     "get_file_nodes",
                     file_key,
-                    extra_args={"node_ids": node_ids},
+                    extra_args={"node_ids": node_ids, "title": nodes_data.get("name")},
                 )
             return nodes_data
             

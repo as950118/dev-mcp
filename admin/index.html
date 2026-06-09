@@ -189,7 +189,7 @@
                             <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
                                 <tr>
                                     <th @click="toggleConfSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
-                                        페이지 식별자 <i class="fa-solid ml-1" :class="getConfSortIcon('name')"></i>
+                                        페이지 식별자 / 제목 <i class="fa-solid ml-1" :class="getConfSortIcon('name')"></i>
                                     </th>
                                     <th @click="toggleConfSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
                                         조회 횟수 <i class="fa-solid ml-1" :class="getConfSortIcon('count')"></i>
@@ -226,7 +226,7 @@
                             <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
                                 <tr>
                                     <th @click="toggleJiraSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
-                                        이슈 키 / 식별자 <i class="fa-solid ml-1" :class="getJiraSortIcon('name')"></i>
+                                        이슈 키 / 제목 <i class="fa-solid ml-1" :class="getJiraSortIcon('name')"></i>
                                     </th>
                                     <th @click="toggleJiraSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
                                         조회 횟수 <i class="fa-solid ml-1" :class="getJiraSortIcon('count')"></i>
@@ -297,7 +297,7 @@
                             <thead class="bg-slate-50 sticky top-0 text-slate-500 text-xs uppercase font-semibold shadow-sm z-10">
                                 <tr>
                                     <th @click="toggleFigmaSort('name')" class="px-6 py-3 cursor-pointer hover:bg-slate-100 transition select-none">
-                                        파일 키 / URL <i class="fa-solid ml-1" :class="getFigmaSortIcon('name')"></i>
+                                        파일 키 / 제목 <i class="fa-solid ml-1" :class="getFigmaSortIcon('name')"></i>
                                     </th>
                                     <th @click="toggleFigmaSort('count')" class="px-6 py-3 text-right cursor-pointer hover:bg-slate-100 transition select-none w-32">
                                         조회 횟수 <i class="fa-solid ml-1" :class="getFigmaSortIcon('count')"></i>
@@ -306,8 +306,11 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-sm">
                                 <tr v-for="item in sortedFigma" :key="item.name" class="hover:bg-slate-50 transition">
-                                    <td class="px-6 py-3 font-mono text-xs text-slate-600 break-all">{{ item.name }}</td>
-                                    <td class="px-6 py-3 text-right">
+                                    <td class="px-6 py-3">
+                                        <div class="font-mono text-xs text-slate-600 break-all">{{ item.name }}</div>
+                                        <div v-if="item.title" class="text-xs text-slate-500 mt-0.5 truncate">{{ item.title }}</div>
+                                    </td>
+                                    <td class="px-6 py-3 text-right align-top">
                                         <span class="bg-fuchsia-50 text-fuchsia-700 font-bold px-3 py-1 rounded-full text-xs border border-fuchsia-100">{{ item.count }}</span>
                                     </td>
                                 </tr>
@@ -663,7 +666,8 @@
                 const sortedFigma = computed(() => {
                     if (!serverStats.value || !serverStats.value.figma.all) return [];
                     const obj = serverStats.value.figma.all;
-                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count }));
+                    const titles = serverStats.value.figma.titles || {};
+                    let arr = Object.entries(obj).map(([name, count]) => ({ name, count, title: titles[name] }));
                     return arr.sort((a, b) => {
                         if (figmaSortKey.value === 'count') {
                             return (a.count - b.count) * figmaSortOrder.value;

@@ -518,12 +518,15 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
             user_counts = Counter(log.get('user_id') for log in logs if log.get('user_id'))
             
             confluence_stats = Counter()
+            confluence_titles: Dict[str, str] = {}
             jira_stats = Counter()
+            jira_titles: Dict[str, str] = {}
             gitlab_stats = Counter()
             figma_stats = Counter()
+            figma_titles: Dict[str, str] = {}
             bitbucket_stats = Counter()
             mariadb_stats = Counter()
-            
+
             for log in logs:
                 tool_name = (log.get('tool_name') or '').lower()
                 if log.get('status') not in (None, 'success'):
@@ -531,18 +534,26 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                 args_str = log.get('args_json', '{}')
                 try:
                     args = json.loads(args_str)
-                    
-                    # Confluence
+
+                    # Confluence (resource=런타임 확정 page_id > 명시적 page_id 만 인정)
                     if 'confluence' in tool_name:
-                        page_id = args.get('page_id') or args.get('url') or args.get('title')
+                        page_id = args.get('resource') or args.get('page_id')
                         if page_id:
                             confluence_stats[str(page_id)] += 1
-                            
-                    # Jira
+                        resource = args.get('resource')
+                        title = args.get('title')
+                        if resource and title:
+                            confluence_titles[str(resource)] = str(title)
+
+                    # Jira (resource=런타임 확정 issue_key > 명시적 issue_key 만 인정)
                     elif 'jira' in tool_name:
-                        issue_key = args.get('issue_key') or args.get('jql') or args.get('project_key')
+                        issue_key = args.get('resource') or args.get('issue_key')
                         if issue_key:
                             jira_stats[str(issue_key)] += 1
+                        resource = args.get('resource')
+                        title = args.get('title')
+                        if resource and title:
+                            jira_titles[str(resource)] = str(title)
                             
                     # GitLab (MCP tool + 직접 클라이언트 호출 gitlab_api:*)
                     elif tool_name.startswith('gitlab_api:') or (
@@ -557,6 +568,9 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                         resource = _figma_resource_from_args(args)
                         if resource:
                             figma_stats[resource] += 1
+                        title = args.get('title')
+                        if resource and title:
+                            figma_titles[str(resource)] = str(title)
                             
                     # Bitbucket (MCP tool + 직접 클라이언트 호출 bitbucket_api:*)
                     elif tool_name.startswith('bitbucket_api:') or 'create_pull_request' in tool_name or 'bitbucket' in tool_name:
@@ -584,13 +598,20 @@ class TinyDBAuthProvider(InMemoryOAuthProvider):
                     "all": dict(counter)
                 }
 
+            confluence_payload = get_top_bottom(confluence_stats)
+            confluence_payload["titles"] = confluence_titles
+            jira_payload = get_top_bottom(jira_stats)
+            jira_payload["titles"] = jira_titles
+            figma_payload = get_top_bottom(figma_stats)
+            figma_payload["titles"] = figma_titles
+
             stats = {
                 "total_logs": len(logs),
                 "users": get_top_bottom(user_counts),
-                "confluence": get_top_bottom(confluence_stats),
-                "jira": get_top_bottom(jira_stats),
+                "confluence": confluence_payload,
+                "jira": jira_payload,
                 "gitlab": get_top_bottom(gitlab_stats),
-                "figma": get_top_bottom(figma_stats),
+                "figma": figma_payload,
                 "bitbucket": get_top_bottom(bitbucket_stats),
                 "mariadb": get_top_bottom(mariadb_stats)
             }
