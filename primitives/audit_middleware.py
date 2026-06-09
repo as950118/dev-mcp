@@ -218,9 +218,16 @@ class AuditMiddleware(Middleware):
         status = "success"
         error_message = None
 
-        from clients.api_audit import reset_mcp_tool_audit_active, set_mcp_tool_audit_active
+        from clients.api_audit import (
+            begin_audit_extra_args,
+            get_audit_extra_args,
+            reset_audit_extra_args,
+            reset_mcp_tool_audit_active,
+            set_mcp_tool_audit_active,
+        )
 
         audit_token = set_mcp_tool_audit_active(True)
+        extra_args_token = begin_audit_extra_args()
         try:
             try:
                 result = await call_next(context)
@@ -236,7 +243,7 @@ class AuditMiddleware(Middleware):
                         user_id=user_id,
                         session_id=str(session_id) if session_id is not None else None,
                         tool_name=tool_name,
-                        args=masked_args,
+                        args={**masked_args, **get_audit_extra_args()},
                         status=status,
                         duration_ms=duration_ms,
                         error_message=error_message,
@@ -245,4 +252,5 @@ class AuditMiddleware(Middleware):
                     # 어떤 경우든 미들웨어가 tool 응답을 깨면 안 됨
                     logger.warning(f"audit log 처리 실패 ({tool_name}): {e}")
         finally:
+            reset_audit_extra_args(extra_args_token)
             reset_mcp_tool_audit_active(audit_token)

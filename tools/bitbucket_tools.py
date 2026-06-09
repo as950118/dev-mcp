@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastmcp import Context
 
 from clients.bitbucket_client import create_bitbucket_client
+from clients.api_audit import merge_audit_extra_args
 from config import BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ def setup_bitbucket_tools(mcp):
                     "pr_id": pr_id,
                 }
 
+            merge_audit_extra_args({"resource": resolved_repo})
             return {
                 "status": "success",
                 "message": f"#{pr_id}: {result.get('title')}",
@@ -114,6 +116,7 @@ def setup_bitbucket_tools(mcp):
         matches = search_result.get("matches", [])
         if len(matches) == 1:
             match = matches[0]
+            merge_audit_extra_args({"resource": match.get("repository")})
             return {
                 "status": "success",
                 "message": f"#{pr_id}: {match.get('title')}",

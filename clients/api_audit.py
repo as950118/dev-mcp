@@ -20,6 +20,11 @@ _mcp_tool_audit_active: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "mcp_tool_audit_active", default=False
 )
 
+# MCP tool 실행 중 런타임에 확정되는 감사 args (예: PR 검색 후 repository)
+_audit_extra_args: contextvars.ContextVar[Dict[str, Any]] = contextvars.ContextVar(
+    "audit_extra_args", default=None
+)
+
 
 def set_mcp_tool_audit_active(active: bool):
     return _mcp_tool_audit_active.set(active)
@@ -27,6 +32,28 @@ def set_mcp_tool_audit_active(active: bool):
 
 def reset_mcp_tool_audit_active(token) -> None:
     _mcp_tool_audit_active.reset(token)
+
+
+def begin_audit_extra_args() -> contextvars.Token:
+    """tool 호출 시작 시 extra args 초기화. 반환 token은 reset_audit_extra_args로 복원."""
+    return _audit_extra_args.set({})
+
+
+def merge_audit_extra_args(extra: Dict[str, Any]) -> None:
+    """실행 중 확정된 값을 감사 로그 args에 병합 (MCP middleware가 기록 시 사용)."""
+    if not extra:
+        return
+    current = dict(_audit_extra_args.get() or {})
+    current.update(extra)
+    _audit_extra_args.set(current)
+
+
+def get_audit_extra_args() -> Dict[str, Any]:
+    return dict(_audit_extra_args.get() or {})
+
+
+def reset_audit_extra_args(token: contextvars.Token) -> None:
+    _audit_extra_args.reset(token)
 
 
 def _resolve_user_id() -> str:
