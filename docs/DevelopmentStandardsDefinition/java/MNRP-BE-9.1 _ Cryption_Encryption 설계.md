@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245533  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245533/MNRP-BE-9.1+Cryption+Encryption  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245533/MNRP-BE-9.1+Cryption+Encryption  
 **최종 수정**: 2025-08-13T10:00:45.796Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-9.1 : Cryption/Encryption 설계
@@ -21,7 +21,7 @@ none
 
 # 1. 개요
 
-본 문서는 Okestro CMP 플랫폼에서 사용되는 암호화(Encryption) 및 해싱(Hashing) 시스템의 설계와 구현 방안을 정의합니다.
+본 문서는  플랫폼에서 사용되는 암호화(Encryption) 및 해싱(Hashing) 시스템의 설계와 구현 방안을 정의합니다.
 
 시스템은 대칭키 암호화(AES-256-GCM)와 단방향 해싱(SHA3-256)을 통해 민감한 데이터의 기밀성과 무결성을 보장하며, 솔트 기반 키 파생과 안전한 랜덤 생성을 통해 보안 강도를 극대화합니다.
 
@@ -107,9 +107,9 @@ CMP 시스템에서는 양방향 암호화(AES-256)를 통해 복호화된 민�
 양방향, 단방향 모두에게 사용되는 행위 및 정보 정의
 
 ```java
-package com.okestro.common.secret;
+package com.example.common.secret;
 
-import com.okestro.common.utils.StringUtils;
+import com.example.common.utils.StringUtils;
 import java.security.SecureRandom;
 import java.util.Base64;
 
@@ -175,7 +175,7 @@ interface SecretService {
 단방향에서 사용되는 행위 및 정보 정의
 
 ```java
-package com.okestro.common.secret;
+package com.example.common.secret;
 
 public interface HashingSecretService extends SecretService {
 
@@ -211,7 +211,7 @@ public interface HashingSecretService extends SecretService {
 양방향에서 사용되는 행위 및 정보 정의
 
 ```java
-package com.okestro.common.secret;
+package com.example.common.secret;
 
 public interface SymmetricSecretService extends  SecretService {
 

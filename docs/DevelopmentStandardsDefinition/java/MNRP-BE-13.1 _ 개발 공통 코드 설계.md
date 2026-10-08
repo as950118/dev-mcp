@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245764  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245764/MNRP-BE-13.1  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245764/MNRP-BE-13.1  
 **최종 수정**: 2025-08-13T10:01:23.616Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-13.1 : 개발 공통 코드 설계

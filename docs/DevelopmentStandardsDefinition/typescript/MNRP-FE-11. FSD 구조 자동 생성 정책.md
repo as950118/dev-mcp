@@ -1,14 +1,14 @@
 # MNRP-FE-10. FSD 구조 자동 생성 정책
 
 **페이지 ID:** MNRP-FE-10  
-**스페이스:** Okestro CMP Development Standards  
+**스페이스:**  Development Standards  
 **작성자:** MCP 서버  
 **최종 수정:** 2025-01-23  
 **경로:** MNRP-FE-10. FSD 구조 자동 생성 정책
 
 ## 개요
 
-본 문서는 Okestro CMP 애플리케이션에서 Feature-Sliced Design(FSD) 구조의 자동 생성에 대한 표준 정책을 정의합니다. OpenAPI/Swagger 명세를 기반으로 일관된 FSD 구조와 코드를 자동 생성하여 개발 효율성을 높이고 표준화된 코드베이스를 유지하는 것이 목적입니다.
+본 문서는  애플리케이션에서 Feature-Sliced Design(FSD) 구조의 자동 생성에 대한 표준 정책을 정의합니다. OpenAPI/Swagger 명세를 기반으로 일관된 FSD 구조와 코드를 자동 생성하여 개발 효율성을 높이고 표준화된 코드베이스를 유지하는 것이 목적입니다.
 
 ## FSD 구조 생성 원칙
 

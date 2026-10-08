@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107342863  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107342863/MNRP-FE-1.  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107342863/MNRP-FE-1.  
 **최종 수정**: 2025-08-13T09:47:17.742Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-1. 모노레포 설계 및 가이드 문서
@@ -13,20 +13,20 @@ none
 
 ## 개요
 
-본 문서는 Okestro CMP 애플리케이션의 모노레포 아키텍처에 대한 설계 문서입니다. 이 문서에서는 모노레포의 구조, 사용된 도구, 관리 전략 및 패키지 간 의존성에 대해 설명합니다.
+본 문서는  애플리케이션의 모노레포 아키텍처에 대한 설계 문서입니다. 이 문서에서는 모노레포의 구조, 사용된 도구, 관리 전략 및 패키지 간 의존성에 대해 설명합니다.
 
 **참고**: 본 모노레포는 [Nx](https://nx.dev/) 기반으로 구성되었습니다.
 
 ## 모노레포 구조
 
-Okestro CMP 애플리케이션은 NX와 pnpm을 활용한 모노레포 구조로 설계되어 있습니다. 이를 통해 코드 재사용성을 높이고, 일관된 개발 환경을 제공하며, 효율적인 빌드 및 테스트 프로세스를 구현합니다.
+ 애플리케이션은 NX와 pnpm을 활용한 모노레포 구조로 설계되어 있습니다. 이를 통해 코드 재사용성을 높이고, 일관된 개발 환경을 제공하며, 효율적인 빌드 및 테스트 프로세스를 구현합니다.
 
 ### 폴더 구조
 
 ```
-okestro-cmp-app/
+example-app/
 ├── apps/                    # 최종 애플리케이션
-│   └── okestro-cmp/         # CMP 메인 애플리케이션
+│   └── example-app/         # CMP 메인 애플리케이션
 ├── libs/                    # 공유 라이브러리
 │   └── shared/              # 공유 코드
 │       ├── api/             # API 관련 코드
@@ -93,7 +93,7 @@ okestro-cmp-app/
 
 메인 애플리케이션을 포함하며, 최종 사용자에게 제공되는 제품입니다.
 
-- **okestro-cmp**: 메인 CMP 애플리케이션
+- **example-app**: 메인 CMP 애플리케이션
 
 ### libs/shared
 
@@ -118,7 +118,7 @@ okestro-cmp-app/
 ### 공유 라이브러리 의존성
 
 ```
-apps/okestro-cmp
+apps/example-app
   ├── packages/cmp
   ├── packages/inventory
   ├── packages/monitoring
@@ -140,10 +140,10 @@ apps/okestro-cmp
 ### 개발 워크플로우
 
 1. `pnpm install -w`: 모든 패키지의 의존성 설치 (packages 개별 app이 없기 때문에 최상단 패키지에서 모두 관리)
-2. `pnpm local {#appName}`: 개발 서버 실행 (ex) pnpm local okestro-cmp)
+2. `pnpm local {#appName}`: 개발 서버 실행 (ex) pnpm local example-app)
 3. `pnpm run lint`: 코드 품질 검사 (IDE에서 자동으로 됨)
 4. `pnpm run build`: 프로덕션 빌드
-5. `pnpx preview {#appName}`: 프로덕션 으로 개발 서버 실행 (ex) pnpx preview okestro-cmp
+5. `pnpx preview {#appName}`: 프로덕션 으로 개발 서버 실행 (ex) pnpx preview example-app
 6. `pnpm run storybook`: UI 컴포넌트 문서화 도구 실행
 
 ### NX 캐시 및 영향 분석
@@ -197,10 +197,10 @@ nvm use 20.19.0
 
 ```sh
 # 리포지토리 클론
-git clone git@bitbucket.org:okestrolab/okestro-cmp-app.git
+git clone git@bitbucket.org:your-org/example-app.git
 
 # 프로젝트 디렉토리로 이동
-cd okestro-cmp-app
+cd example-app
 
 # 올바른 Node.js 버전 사용 확인
 nvm use
@@ -213,10 +213,10 @@ pnpm install
 
 ```sh
 # 일반 개발 서버 실행
-pnpx nx serve okestro-cmp
+pnpx nx serve example-app
 
 # 또는 로그인 토큰 정보를 자동으로 가져와서 서버 실행
-pnpm local okestro-cmp
+pnpm local example-app
 ```
 
 #### 스토리북 실행
@@ -241,7 +241,7 @@ pnpm run storybook
 
 ## 코드 컨벤션
 
-Okestro CMP 모노레포 프로젝트는 일관된 코드 스타일과 품질을 유지하기 위해 다양한 코드 컨벤션을 적용하고 있습니다.
+ 모노레포 프로젝트는 일관된 코드 스타일과 품질을 유지하기 위해 다양한 코드 컨벤션을 적용하고 있습니다.
 
 ### JavaScript/TypeScript 코드 컨벤션
 
@@ -390,6 +390,6 @@ SCSS 코드 스타일링을 위한 주요 규칙:
 
 ## 결론
 
-Okestro CMP 모노레포 아키텍처는 코드 재사용성, 개발 효율성, 일관된 코드 품질을 위해 설계되었습니다. NX와 pnpm을 활용한 현대적인 모노레포 접근 방식은 복잡한 엔터프라이즈 애플리케이션 개발에 적합하며, Feature-Sliced Design 패턴을 통해 확장 가능하고 유지보수하기 쉬운 코드베이스를 구축할 수 있습니다.
+ 모노레포 아키텍처는 코드 재사용성, 개발 효율성, 일관된 코드 품질을 위해 설계되었습니다. NX와 pnpm을 활용한 현대적인 모노레포 접근 방식은 복잡한 엔터프라이즈 애플리케이션 개발에 적합하며, Feature-Sliced Design 패턴을 통해 확장 가능하고 유지보수하기 쉬운 코드베이스를 구축할 수 있습니다.
 
 이 설계 문서는 개발팀이 모노레포 구조를 이해하고, 모범 사례를 따르며, 효율적으로 협업할 수 있도록 가이드라인을 제공합니다.

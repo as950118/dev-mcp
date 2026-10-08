@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310143  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310143/MNRP-GO-3  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310143/MNRP-GO-3  
 **최종 수정**: 2025-08-13T09:45:06.769Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-3: 어플리케이션 설정
@@ -47,7 +47,7 @@ RDB 연결 환경 변수는 `<모듈이름>_<DB이름>_<설정이름>`의 명명
 | --- | --- | --- | --- |
 | <모듈이름>\_LOG\_LEVEL | 로그 레벨 | info | debug, info, warn, error 등 지원 |
 | <모듈이름>\_LOG\_FILE | 로그 파일명 | producer |  |
-| <모듈이름>\_LOG\_DIR | 로그 디렉토리 | C:\Users\okestro\Desktop\작업폴더\log |  |
+| <모듈이름>\_LOG\_DIR | 로그 디렉토리 | C:\Users\developer\Desktop\작업폴더\log |  |
 | <모듈이름>\_LOG\_COMPRESS | 로그 압축 여부 | true | true/false |
 | <모듈이름>\_LOG\_MAX\_SIZE | 로그 파일 최대 크기(MB) | 100 | 숫자(MB) |
 | <모듈이름>\_LOG\_MAX\_BACKUPS | 로그 파일 최대 백업 개수 | 3 | 숫자 |
@@ -58,7 +58,7 @@ RDB 연결 환경 변수는 `<모듈이름>_<DB이름>_<설정이름>`의 명명
 - 쿠버네티스 환경에서는 주요 환경변수를 **ConfigMap**으로 관리한다.
 
   - **ConfigMap**은 배포 시 컨테이너 환경변수로 자동 주입되며, **Viper**가 이를 읽어 사용한다.
-  - **ConfigMap** 관리 방법은 [config-mgmt](https://bitbucket.org/okestrolab/config-mgmt/src/main/) 레포 참조
+  - **ConfigMap** 관리 방법은 [config-mgmt](https://bitbucket.org/your-org/config-mgmt/src/main/) 레포 참조
 - **예시 코드**
 ```go
 func main() {
@@ -96,7 +96,7 @@ func main() {
 ## 로그 환경변수
 - `COMMON\_PROCESS\_LOG\_LEVEL` : 로그 레벨 (예: info)
 - `COMMON\_PROCESS\_LOG\_FILE` : 로그 파일명 (예: producer)
-- `COMMON\_PROCESS\_LOG\_DIR` : 로그 디렉토리 (예: C:\Users\okestro\Desktop\작업폴더\log)
+- `COMMON\_PROCESS\_LOG\_DIR` : 로그 디렉토리 (예: C:\Users\developer\Desktop\작업폴더\log)
 - `COMMON\_PROCESS\_LOG\_COMPRESS` : 로그 압축 여부 (true/false)
 - `COMMON\_PROCESS\_LOG\_MAX\_SIZE` : 로그 파일 최대 크기(MB, 예: 100)
 - `COMMON\_PROCESS\_LOG\_MAX\_BACKUPS` : 로그 파일 최대 백업 개수 (예: 3)
@@ -114,7 +114,7 @@ export COMMON\_PROCESS\_DP\_COMMON\_MAXCONNLIFETIME=5
 export COMMON\_PROCESS\_KAFKA\_BROKERS=172.16.1.206:2227
 export COMMON\_PROCESS\_LOG\_LEVEL=info
 export COMMON\_PROCESS\_LOG\_FILE=producer
-export COMMON\_PROCESS\_LOG\_DIR=C:\Users\okestro\Desktop\작업폴더\log
+export COMMON\_PROCESS\_LOG\_DIR=C:\Users\developer\Desktop\작업폴더\log
 export COMMON\_PROCESS\_LOG\_COMPRESS=true
 export COMMON\_PROCESS\_LOG\_MAX\_SIZE=100
 export COMMON\_PROCESS\_LOG\_MAX\_BACKUPS=3

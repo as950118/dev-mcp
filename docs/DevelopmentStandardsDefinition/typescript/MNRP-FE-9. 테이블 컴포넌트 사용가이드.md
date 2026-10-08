@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107343037  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107343037/MNRP-FE-9.  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107343037/MNRP-FE-9.  
 **최종 수정**: 2025-08-13T09:47:19.360Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-9. 테이블 컴포넌트 사용가이드
@@ -13,7 +13,7 @@
 
 # 개요
 
-`CmpTable`은 Okestro CMP 플랫폼에서 사용하는 커스터마이징 가능한 테이블 컴포넌트입니다. [Ant Design Vue의 Table 컴포넌트](https://next.antdv.com/components/table)를 기반으로 하여 다양한 데이터 타입 표시, 필터링, 정렬, 페이지네이션 등의 기능을 제공합니다.
+`CmpTable`은  플랫폼에서 사용하는 커스터마이징 가능한 테이블 컴포넌트입니다. [Ant Design Vue의 Table 컴포넌트](https://next.antdv.com/components/table)를 기반으로 하여 다양한 데이터 타입 표시, 필터링, 정렬, 페이지네이션 등의 기능을 제공합니다.
 
 # CmpTable Usage
 
@@ -252,7 +252,7 @@ const dateFilter = ref({
 
 ## BodyCells
 
-`type`, `typeOption` 속성에 [정의된 type](https://okestro.atlassian.net/wiki/spaces/OC3/pages/2107343037/MNRP-FE-9.#ColumnType-Property)을 추가하여 미리 정의된 `bodyCell`을 사용할 수 있습니다.
+`type`, `typeOption` 속성에 [정의된 type](https://docs.example.com/wiki/spaces/OC3/pages/2107343037/MNRP-FE-9.#ColumnType-Property)을 추가하여 미리 정의된 `bodyCell`을 사용할 수 있습니다.
 
 ```javascript
 <template>

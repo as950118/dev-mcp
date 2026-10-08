@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244877  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244877/MNRP-BE-13  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244877/MNRP-BE-13  
 **최종 수정**: 2025-08-13T09:59:33.741Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-13 : 개발 공통 코드 정책

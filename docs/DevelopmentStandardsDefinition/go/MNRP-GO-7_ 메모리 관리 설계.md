@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310263  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310263/MNRP-GO-7  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310263/MNRP-GO-7  
 **최종 수정**: 2025-08-13T10:25:20.016Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-7: 메모리 관리 설계

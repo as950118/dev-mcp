@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244765  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244765/MNRP-BE-8  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244765/MNRP-BE-8  
 **최종 수정**: 2025-08-13T09:39:13.123Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-8 : 다국어 표준 정책

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310505  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310505/MNRP-GO-13+Transaction  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310505/MNRP-GO-13+Transaction  
 **최종 수정**: 2025-08-13T10:26:35.364Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-13: Transaction 정책
@@ -25,7 +25,7 @@ none
 
 GORM을 활용한 트랜잭션 처리의 전체 흐름
 
-2100202814285320132006311Untitled Diagram-1753422766549.drawio11https://okestro.atlassian.net/wikiUntitled Diagram-1753422766549.drawio0681675
+2100202814285320132006311Untitled Diagram-1753422766549.drawio11https://docs.example.com/wikiUntitled Diagram-1753422766549.drawio0681675
 
 ## 1. GORM 연결 관리 아키텍처
 

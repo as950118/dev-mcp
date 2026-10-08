@@ -23,7 +23,7 @@
 
 ## 4. 로그인 이력 테이블 (Entity)
 
-해당 테이블은 `package okestro.persistence.entities` 에 정의된 `LoginTraceEntity.java` 파일 기준입니다.
+해당 테이블은 `package example.persistence.entities` 에 정의된 `LoginTraceEntity.java` 파일 기준입니다.
 
 | 필드명           | 타입        | 설명                             |
 |----------------|------------|----------------------------------|

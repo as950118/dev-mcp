@@ -1,0 +1,138 @@
+# 코드 → docs-portal 문서 자동 동기화 (재사용 workflow)
+# 설계: ARCH-0001(기본), ARCH-0002(사내망), ADR-0002~0004
+#
+# 대상 레포에서의 사용 예 (.github/workflows/docs-sync.yml):
+#
+#   on:
+#     push:
+#       branches: [main]          # pull_request 트리거 금지 (ARCH-0002 S1)
+#   jobs:
+#     docs:
+#       uses: as950118/dev-mcp/.github/workflows/docs-sync.yml@<commit-sha>   # SHA 고정 권장
+#       with:
+#         lang: java
+#         project-path: backend
+#         runs-on: '["self-hosted", "docs-sync"]'   # 사내망 포털이면 self-hosted (Mode A)
+#       secrets:
+#         DOCS_SYNC_TOKEN: ${{ secrets.DOCS_SYNC_TOKEN }}
+#         DOCS_SYNC_PORTAL_URL: ${{ secrets.DOCS_SYNC_PORTAL_URL }}
+#         DOCS_SYNC_TOOLS_TOKEN: ${{ secrets.DOCS_SYNC_TOOLS_TOKEN }}   # dev-mcp 가 private 이므로 필요
+name: docs-sync
+
+on:
+  workflow_call:
+    inputs:
+      lang:
+        description: "go | java"
+        required: true
+        type: string
+      project-path:
+        description: "레포 루트 기준 생성 대상 경로"
+        required: false
+        type: string
+        default: "."
+      framework:
+        description: "비우면 go=gin, java=spring"
+        required: false
+        type: string
+        default: ""
+      parent-id:
+        description: "최초 생성 시 배치할 포털 폴더 ID"
+        required: false
+        type: string
+        default: ""
+      runs-on:
+        description: 'runner 라벨 JSON 배열. 사내망: ["self-hosted", "docs-sync"]'
+        required: false
+        type: string
+        default: '["ubuntu-latest"]'
+      tools-ref:
+        description: "docs_sync CLI 를 가져올 dev-mcp ref (SHA 고정 권장)"
+        required: false
+        type: string
+        default: "main"
+    secrets:
+      DOCS_SYNC_TOKEN:
+        required: true
+      DOCS_SYNC_PORTAL_URL:
+        required: true
+      DOCS_SYNC_TOOLS_TOKEN:
+        description: "dev-mcp contents:read fine-grained PAT"
+        required: true
+      DOCS_SYNC_CA_BUNDLE_PEM:
+        description: "사내 사설 CA 인증서(PEM). 공인 인증서면 생략"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: 15
+    # 같은 소스는 순서대로 처리 (포털의 sourceKey 충돌 409 방지)
+    concurrency:
+      group: docs-sync-${{ github.repository }}-${{ inputs.project-path }}-${{ inputs.lang }}
+      cancel-in-progress: false
+    steps:
+      - name: Guard trigger
+        # self-hosted runner 에서 포크 PR 코드가 실행되지 않도록 push/수동 실행만 허용 (ARCH-0002 S1)
+        if: github.event_name != 'push' && github.event_name != 'workflow_dispatch'
+        run: |
+          echo "::error::docs-sync 는 push/workflow_dispatch 에서만 실행됩니다 (현재: ${{ github.event_name }})"
+          exit 1
+
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+
+      - name: Checkout docs_sync CLI
+        uses: actions/checkout@v4
+        with:
+          repository: as950118/dev-mcp
+          ref: ${{ inputs.tools-ref }}
+          token: ${{ secrets.DOCS_SYNC_TOOLS_TOKEN }}
+          path: .docs-sync-tools
+          sparse-checkout: |
+            docs_sync.py
+            primitives/openapi_generators.py
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CLI dependencies
+        # MCP 서버 전체 의존성(torch 등) 대신 CLI 에 필요한 것만 설치
+        run: python -m pip install --disable-pip-version-check pyyaml==6.0.2 requests==2.32.5
+
+      - name: Configure private CA
+        env:
+          CA_PEM: ${{ secrets.DOCS_SYNC_CA_BUNDLE_PEM }}
+        run: |
+          if [ -n "$CA_PEM" ]; then
+            printf '%s\n' "$CA_PEM" > "$RUNNER_TEMP/docs-sync-ca.pem"
+            echo "DOCS_SYNC_CA_BUNDLE=$RUNNER_TEMP/docs-sync-ca.pem" >> "$GITHUB_ENV"
+          fi
+
+      - name: Generate and sync
+        env:
+          DOCS_SYNC_TOKEN: ${{ secrets.DOCS_SYNC_TOKEN }}
+          DOCS_SYNC_PORTAL_URL: ${{ secrets.DOCS_SYNC_PORTAL_URL }}
+          INPUT_LANG: ${{ inputs.lang }}
+          INPUT_PROJECT: ${{ inputs.project-path }}
+          INPUT_FRAMEWORK: ${{ inputs.framework }}
+          INPUT_PARENT_ID: ${{ inputs.parent-id }}
+        run: |
+          args=(run --lang "$INPUT_LANG" --project "$INPUT_PROJECT" --out "$RUNNER_TEMP/docs-sync")
+          [ -n "$INPUT_FRAMEWORK" ] && args+=(--framework "$INPUT_FRAMEWORK")
+          [ -n "$INPUT_PARENT_ID" ] && args+=(--parent-id "$INPUT_PARENT_ID")
+          python .docs-sync-tools/docs_sync.py "${args[@]}"
+
+      - name: Upload generated spec
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-sync-${{ inputs.lang }}-${{ github.sha }}
+          path: ${{ runner.temp }}/docs-sync
+          if-no-files-found: ignore
+          retention-days: 14

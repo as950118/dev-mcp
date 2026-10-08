@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245728  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245728/MNRP-BE-12.1  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245728/MNRP-BE-12.1  
 **최종 수정**: 2025-08-13T10:01:17.203Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-12.1 : 날짜/공통 설계
@@ -358,7 +358,7 @@ public class TimestampValidatorImpl implements TimestampValidator {
 
 ## 6. 클래스 다이어그램
 
-2100202502969320075650301제목 없는 다이어그램-1753357900212.drawio22https://okestro.atlassian.net/wiki제목 없는 다이어그램-1753357900212.drawio06561027
+2100202502969320075650301제목 없는 다이어그램-1753357900212.drawio22https://docs.example.com/wiki제목 없는 다이어그램-1753357900212.drawio06561027
 
 ## 7. 사용 예시
 

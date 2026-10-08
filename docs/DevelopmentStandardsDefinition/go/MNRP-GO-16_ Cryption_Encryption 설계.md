@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310570  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310570/MNRP-GO-16+Cryption+Encryption  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310570/MNRP-GO-16+Cryption+Encryption  
 **최종 수정**: 2025-08-13T10:26:52.503Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-16: Cryption/Encryption 설계
@@ -17,7 +17,7 @@ none
 
 ## 1. 개요
 
-Okestro CMP 플랫폼은 민감 데이터 보호를 위해 AES-256-GCM(양방향), SHA3-256(단방향) 기반의 암호화/해싱 시스템을 제공합니다.
+ 플랫폼은 민감 데이터 보호를 위해 AES-256-GCM(양방향), SHA3-256(단방향) 기반의 암호화/해싱 시스템을 제공합니다.
 Clean Architecture 기반의 모듈 구조와, 표준화된 마스킹 정책, 보안 로그, 유연한 인터페이스를 통해 보안성과 확장성을 모두 확보합니다.
 
 ---

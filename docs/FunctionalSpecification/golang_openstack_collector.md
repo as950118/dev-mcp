@@ -60,7 +60,7 @@ OpenStack 환경에서 클라우드 리소스의 메타데이터를 주기적으
 
 ### 디렉토리 구조
 ```
-/Users/okestro/go/src/okestro-cmp-go/
+/Users/developer/go/src/example-app-go/
 ├── job-producer/                    # 작업 스케줄링 서비스
 │   ├── cmd/                        # 메인 애플리케이션
 │   ├── internal/
@@ -374,7 +374,7 @@ JOB_WORKER_OPENSTACK_PROJECT_NAME=cmp-data
 
 ### 데이터베이스 연결
 ```bash
-JOB_WORKER_DP_COMMON_DSN=maestro:okestro2018@tcp(127.0.0.1:3306)/dp_common?charset=utf8mb4&parseTime=True&loc=Local
+JOB_WORKER_DP_COMMON_DSN=maestro:changeme2024@tcp(127.0.0.1:3306)/dp_common?charset=utf8mb4&parseTime=True&loc=Local
 ```
 
 ### 큐 및 메시징
@@ -390,7 +390,7 @@ JOB_WORKER_KAFKA_BROKERS=127.0.0.1:9092
 ## 개발 컨벤션
 
 ### 1. 모듈 및 패키지 명명 규칙
-- **모듈명**: `okestro-cmp-go/job-worker`
+- **모듈명**: `example-app-go/job-worker`
 - **패키지명**: 소문자, 단어 구분은 없음 (예: `openstack`, `collector`)
 - **파일명**: 소문자, 언더스코어 구분 (예: `openstack_collector.go`)
 

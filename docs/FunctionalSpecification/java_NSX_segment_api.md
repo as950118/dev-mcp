@@ -39,11 +39,11 @@ Gradle 설정에 다음 의존성들이 포함되어야 합니다:
 
 ### 2.3 프로젝트 구조
 다음 패키지 구조로 개발해주세요:
-- 컨트롤러: `com.okestro.vmwareapi.nsx.networking.connectivity.segment.controller`
-- 서비스: `com.okestro.vmwareapi.nsx.networking.connectivity.segment.service`
-- 모델: `com.okestro.vmwareapi.nsx.networking.connectivity.segment.model`
-- 예외: `com.okestro.vmwareapi.nsx.networking.connectivity.segment.exception`
-- 공통: `com.okestro.vmwareapi.common`
+- 컨트롤러: `com.example.vmwareapi.nsx.networking.connectivity.segment.controller`
+- 서비스: `com.example.vmwareapi.nsx.networking.connectivity.segment.service`
+- 모델: `com.example.vmwareapi.nsx.networking.connectivity.segment.model`
+- 예외: `com.example.vmwareapi.nsx.networking.connectivity.segment.exception`
+- 공통: `com.example.vmwareapi.common`
 
 ## 3. API 상세 명세
 

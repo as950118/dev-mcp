@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107343064  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107343064/MNRP-FE-10.+MSW  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107343064/MNRP-FE-10.+MSW  
 **최종 수정**: 2025-08-13T09:47:19.591Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-10. MSW 사용 가이드
@@ -259,4 +259,4 @@ const getList = async(mockData) => {
 
 ## 마치며
 
-더 상세한 정보는 CMP 스페이스에 존재하는 <https://okestro.atlassian.net/wiki/x/CYJobg> 에서 확인하실 수 있습니다.
+더 상세한 정보는 CMP 스페이스에 존재하는 <https://docs.example.com/wiki/x/CYJobg> 에서 확인하실 수 있습니다.

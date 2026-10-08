@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310158  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310158/MNRP-GO-4+Framework+Architecture  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310158/MNRP-GO-4+Framework+Architecture  
 **최종 수정**: 2025-08-13T10:24:45.200Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-4: Framework Architecture 뷰
@@ -18,7 +18,7 @@ none
 
 ## 1. 논리 아키텍처 뷰
 
-2100201280792120120869871golang\_프레임워크\_구조.drawio66https://okestro.atlassian.net/wikigolang\_프레임워크\_구조.drawio01240.76000000000021110.5
+2100201280792120120869871golang\_프레임워크\_구조.drawio66https://docs.example.com/wikigolang\_프레임워크\_구조.drawio01240.76000000000021110.5
 
 ---
 

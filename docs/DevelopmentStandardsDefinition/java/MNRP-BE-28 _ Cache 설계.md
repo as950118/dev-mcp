@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245684  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245684/MNRP-BE-28+Cache  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245684/MNRP-BE-28+Cache  
 **최종 수정**: 2025-08-13T10:04:17.815Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-28 : Cache 설계
@@ -162,7 +162,7 @@ public class RedisTemplateConfig {
 #### 서비스
 
 ```java
-package com.okestro.maestro.admin.common.api.service;
+package com.example.maestro.admin.common.api.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;

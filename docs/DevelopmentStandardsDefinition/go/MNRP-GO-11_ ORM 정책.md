@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310429  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310429/MNRP-GO-11+ORM  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310429/MNRP-GO-11+ORM  
 **최종 수정**: 2025-08-13T10:25:39.663Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-11: ORM 정책
@@ -33,7 +33,7 @@ none
 
 ### 기본 처리 흐름
 
-2100202172021320182468141Untitled Diagram-1753336597460.drawio11https://okestro.atlassian.net/wikiUntitled Diagram-1753336597460.drawio0876551
+2100202172021320182468141Untitled Diagram-1753336597460.drawio11https://docs.example.com/wikiUntitled Diagram-1753336597460.drawio0876551
 
 ## 3. 연결 관리
 

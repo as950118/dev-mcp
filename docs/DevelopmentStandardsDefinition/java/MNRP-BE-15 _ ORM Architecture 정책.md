@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245058  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245058/MNRP-BE-15+ORM+Architecture  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245058/MNRP-BE-15+ORM+Architecture  
 **최종 수정**: 2025-08-13T10:02:11.661Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-15 : ORM Architecture 정책
@@ -34,7 +34,7 @@ ORM 기술의 특성과 설계 패턴을 이해하여 개발 표준을 수립하
 
 ## 3. 논리적 아키텍처
 
-2100200733499919597887461JPA\_QueryDSL논리아키텍처.drawio22https://okestro.atlassian.net/wikiJPA\_QueryDSL논리아키텍처.drawio0959.1199999999999480
+2100200733499919597887461JPA\_QueryDSL논리아키텍처.drawio22https://docs.example.com/wikiJPA\_QueryDSL논리아키텍처.drawio0959.1199999999999480
 
 ---
 

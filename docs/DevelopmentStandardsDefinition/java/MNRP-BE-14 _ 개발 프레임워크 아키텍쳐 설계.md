@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244911  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244911/MNRP-BE-14  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244911/MNRP-BE-14  
 **최종 수정**: 2025-08-13T10:01:57.041Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-14 : 개발 프레임워크 아키텍쳐 설계
@@ -28,7 +28,7 @@ Framework 아키텍처에 대한 심층적 이해를 통해 개발 표준을 수
 
 ## 2. Logical 아키텍처 뷰
 
-2100200779411819592973441BE\_논리적아키텍처\_뷰.drawio27https://okestro.atlassian.net/wiki제목 없는 다이어그램-1752823799241.drawio012762320.3
+2100200779411819592973441BE\_논리적아키텍처\_뷰.drawio27https://docs.example.com/wiki제목 없는 다이어그램-1752823799241.drawio012762320.3
 
 ---
 
@@ -97,7 +97,7 @@ Framework 아키텍처에 대한 심층적 이해를 통해 개발 표준을 수
 
 ## 4. 기술 스택 아키텍처 뷰
 
-10199524391519952438331기술스택아키텍처.drawio0https://okestro.atlassian.net/wiki1959297344기술스택아키텍처.drawio06I0OCvxSQrVGMHxT2VVA 18901c7961e25600c4aefb9236e074f17e5c6a1ec4c6cautotop1020
+10199524391519952438331기술스택아키텍처.drawio0https://docs.example.com/wiki1959297344기술스택아키텍처.drawio06I0OCvxSQrVGMHxT2VVA 18901c7961e25600c4aefb9236e074f17e5c6a1ec4c6cautotop1020
 
 ---
 
@@ -200,4 +200,4 @@ Framework 아키텍처에 대한 심층적 이해를 통해 개발 표준을 수
 
 ## 7. @Transational 논리적 아키텍처 뷰
 
-2100200854758219592973441transactional\_논리적아키텍처.drawio11https://okestro.atlassian.net/wikitransactional\_논리적아키텍처.drawio0959.1199999999999640
+2100200854758219592973441transactional\_논리적아키텍처.drawio11https://docs.example.com/wikitransactional\_논리적아키텍처.drawio0959.1199999999999640

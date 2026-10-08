@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107342979  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107342979/MNRP-FE-7.  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107342979/MNRP-FE-7.  
 **최종 수정**: 2025-08-13T09:47:18.823Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-7.  테스트 정책
@@ -1798,7 +1798,7 @@ E2E 테스트 작성 및 적용은 **필수가 아닌 개발자의 선택사항*
 #### **디렉토리 구조**
 
 ```
-apps/okestro-cmp-app-admin/
+apps/example-app-admin/
 ├── e2e/
 │   ├── fixtures/
 │   │   ├── test-data.json

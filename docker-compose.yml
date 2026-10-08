@@ -1,6 +1,29 @@
 version: '3.8'
 
 services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      # 로컬 Docker 디스크 여유가 적어도 샤드 할당되도록 워터마크 체크 비활성화
+      - cluster.routing.allocation.disk.threshold_enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m -XX:UseSVE=0"
+      # Apple Silicon(M4) JVM SIGILL 크래시 우회
+      - "CLI_JAVA_OPTS=-XX:UseSVE=0"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
   satc-mcp-server:
     build: .
     container_name: satc-mcp-server
@@ -19,9 +42,11 @@ services:
       - FIGMA_FILE_URL=${FIGMA_FILE_URL:-}
       - SSH_HOST=172.10.40.173
       - SSH_USER=dev
-      - SSH_PASSWORD=okestro2018
-      - ES_HOST=15.164.158.85
+      - SSH_PASSWORD=changeme
+      - ES_HOST=elasticsearch
       - ES_PORT=9200
+      - OPENSEARCH_HOST=elasticsearch
+      - OPENSEARCH_PORT=9200
 
     volumes:
       # 개발 시 코드 변경사항 실시간 반영을 위한 볼륨 마운트 (선택사항)
@@ -29,12 +54,18 @@ services:
       # SSH 키 공유 (선택사항 - SSH 키 기반 인증 사용 시)
       # - ~/.ssh:/root/.ssh:ro
     restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import socket; s=socket.socket(); s.settimeout(1); s.connect(('localhost', 5555)); s.close()"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+
+volumes:
+  es-data:
 
 networks:
   default:

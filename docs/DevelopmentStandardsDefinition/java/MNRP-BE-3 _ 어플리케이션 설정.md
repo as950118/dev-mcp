@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244632  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244632/MNRP-BE-3  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244632/MNRP-BE-3  
 **최종 수정**: 2025-08-13T09:39:11.359Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-3 : 어플리케이션 설정

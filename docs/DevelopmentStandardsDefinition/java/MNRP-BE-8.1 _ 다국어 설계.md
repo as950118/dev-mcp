@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245426  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245426/MNRP-BE-8.1  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245426/MNRP-BE-8.1  
 **최종 수정**: 2025-08-13T10:00:53.311Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-8.1 : 다국어 설계
@@ -60,7 +60,7 @@ MNRP-BE-8 : 다국어 표준 정책
 ## 디렉토리 구조
 
 ```
-okestro-cmp-java/messages/i18n/
+example-app-java/messages/i18n/
 ├── common/                    # 공통 메시지
 │   ├── messages_ko.properties
 │   ├── messages_en.properties
@@ -142,7 +142,7 @@ spring:
 - MessageService
 
 ```java
-package com.okestro.maestro.i18n;
+package com.example.maestro.i18n;
 
 import java.util.Locale;
 
@@ -204,7 +204,7 @@ public interface MessageService {
 ```
 
 ```java
-package com.okestro.maestro.i18n;
+package com.example.maestro.i18n;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
@@ -299,7 +299,7 @@ public class MessageServiceImpl implements MessageService {
 프로젝트 내부에 i18n을 사용하는 경우
 
 ```java
-package com.okestro.maestro.i18n;
+package com.example.maestro.i18n;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
@@ -371,7 +371,7 @@ public class MessageServiceImpl implements MessageService {
 ## 테스트 및 검증
 
 ```java
-package com.okestro.maestro.controller;
+package com.example.maestro.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;

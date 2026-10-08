@@ -175,7 +175,7 @@ expect eof
         # 환경변수에서 SSH 설정 읽기
         ssh_host = os.getenv('SSH_HOST', '172.10.40.173')
         ssh_user = os.getenv('SSH_USER', 'dev')
-        ssh_password = os.getenv('SSH_PASSWORD', 'okestro2018')
+        ssh_password = os.getenv('SSH_PASSWORD', 'changeme')
 
         # expect 스크립트와 동일한 방식으로 처리하기 위해 
         # execute_ssh_command_full 메서드 사용

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244651  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244651/MNRP-BE-4+Swagger  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244651/MNRP-BE-4+Swagger  
 **최종 수정**: 2025-08-13T09:39:11.602Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-4: Swagger 표준 정책
@@ -268,7 +268,7 @@ public class SwaggerI18nConfig {
 @Parameter(description = "수정할 사용자ID", schema = @Schema(type = "string", format = "uuid"), required = true
 
 예시2- email 포맷
-@Schema(format = "email", description = "이메일. 중복등록 불가능", example = "ws.park@okestro.com")
+@Schema(format = "email", description = "이메일. 중복등록 불가능", example = "ws.park@example.com")
 ```
 
 ### 4.3. Enum 명시하기
@@ -347,8 +347,8 @@ public class SwaggerI18nConfig {
 {
   "openapi": "3.0.1",
   "info": {
-    "title": "OKESTRO",
-    "description": "OKESTRO OPEN API DOC",
+    "title": "EXAMPLE",
+    "description": "EXAMPLE OPEN API DOC",
     "version": "1.0.0"
   },
   "servers": [

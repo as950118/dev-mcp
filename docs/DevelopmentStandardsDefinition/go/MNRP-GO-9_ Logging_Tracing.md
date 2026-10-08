@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310394  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310394/MNRP-GO-9+Logging+Tracing  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310394/MNRP-GO-9+Logging+Tracing  
 **최종 수정**: 2025-08-13T10:25:29.989Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-9: Logging/Tracing
@@ -101,7 +101,7 @@ lib/pkg/log/
 
 | **환경** | **LOG\_DIR** | **LOG\_LEVEL** | **LOG\_MAX\_AGE** | **LOG\_MAX\_BACKUPS** | **LOG\_MAX\_SIZE(MB)** | **LOG\_COMPRESS** | **설명** |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DEV  (LOCAL) | (개발 PC 지정 경로)예: `C:/Users/okestro/Desktop/workspace/log` | debug/info | 7 | 3 | 100 | true | 개발 환경의 로그 보관 |
+| DEV  (LOCAL) | (개발 PC 지정 경로)예: `C:/Users/developer/Desktop/workspace/log` | debug/info | 7 | 3 | 100 | true | 개발 환경의 로그 보관 |
 | QA | `/var/log/cmp` 또는 테스트 서버 지정 경로 | info | 15 | 5 | 500 | true | 테스트 환경의 로그 보관 |
 | PRD | `/var/log/cmp` 등 운영 서버 표준 경로 | info/warn | 30 | 10 | 2048 | true | 운영 환경의 로그 보관 |
 
@@ -186,6 +186,6 @@ func NewLumberjackLogger(fileName string) io.Writer {
 }
 ```
 
-- **[1]**: **Viper**를 통해 로그 레벨 설정 값을 가져옵니다. ([**로그 레벨 정의**](https://okestro.atlassian.net/wiki/spaces/OC3/pages/2107310394/MNRP-GO-9+Logging+Tracing#4.-%EB%A1%9C%EA%B7%B8-%EB%A0%88%EB%B2%A8-%EC%A0%95%EC%9D%98))
+- **[1]**: **Viper**를 통해 로그 레벨 설정 값을 가져옵니다. ([**로그 레벨 정의**](https://docs.example.com/wiki/spaces/OC3/pages/2107310394/MNRP-GO-9+Logging+Tracing#4.-%EB%A1%9C%EA%B7%B8-%EB%A0%88%EB%B2%A8-%EC%A0%95%EC%9D%98))
 - **[2]**: **Logrus Logger**를 생성합니다.
 - **[3]**: 로그 파일 Writer를 위해 **Natefinch** **Lumberjack**를 활용합니다.

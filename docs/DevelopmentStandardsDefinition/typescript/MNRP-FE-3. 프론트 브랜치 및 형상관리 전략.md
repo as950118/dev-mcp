@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107342895  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107342895/MNRP-FE-3.  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107342895/MNRP-FE-3.  
 **최종 수정**: 2025-08-13T09:47:17.964Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-3. 프론트 브랜치 및 형상관리 전략
@@ -73,7 +73,7 @@ refactor: api 호출 구조 개선
 
 🐞 관련 이슈 번호
 
-https://okestro.atlassian.net/browse/CMPGOV-26
+https://docs.example.com/browse/CMPGOV-26
 
 ✨ 주요 변경 사항
 <!-- 추가적으로 입력하고 싶은 메세지 입력-->

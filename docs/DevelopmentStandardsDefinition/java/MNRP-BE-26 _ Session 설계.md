@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245596  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245596/MNRP-BE-26+Session  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245596/MNRP-BE-26+Session  
 **최종 수정**: 2025-08-13T10:03:48.918Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-26 : Session 설계

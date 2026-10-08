@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310085  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310085/MNRP-GO-1  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310085/MNRP-GO-1  
 **최종 수정**: 2025-08-13T10:05:24.724Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-1: 개발 가이드 정책
