@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244782  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244782/MNRP-BE-9  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244782/MNRP-BE-9  
 **최종 수정**: 2025-08-13T09:57:24.818Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-9 : 암/복호화 표준 정책

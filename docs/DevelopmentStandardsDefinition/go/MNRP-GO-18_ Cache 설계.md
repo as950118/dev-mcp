@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310636  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310636/MNRP-GO-18+Cache  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310636/MNRP-GO-18+Cache  
 **최종 수정**: 2025-08-13T10:27:05.741Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-18: Cache 설계
@@ -29,7 +29,7 @@ Go 생태계에서는 Redis를 단순 키-값 저장소 외에도 작업 큐(Asy
 
 ## 2. Redis 캐시 구성도
 
-20.800206726764520592396241REDIS303https://okestro.atlassian.net/wikiREDIS01141.63861072018271140
+20.800206726764520592396241REDIS303https://docs.example.com/wikiREDIS01141.63861072018271140
 
 ---
 

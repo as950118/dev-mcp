@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245306  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245306/MNRP-BE-20+Common+Bean+IoC+Config  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245306/MNRP-BE-20+Common+Bean+IoC+Config  
 **최종 수정**: 2025-08-13T10:03:02.430Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-20 : Common Bean/IoC Config
@@ -52,7 +52,7 @@ none
 ## 1-2. 물리적 구조
 
 ```
-okestro-cmp-java/                         # 루트 프로젝트
+example-app-java/                         # 루트 프로젝트
 │
 ├── 📁 infrastructure/               
 │   ├── 📁 database/                   
@@ -91,9 +91,9 @@ okestro-cmp-java/                         # 루트 프로젝트
 └── src/                           
     └── main/
         ├── java/
-        │   └── com.okestro/
+        │   └── com.example/
         │       ├── config/        
-        │       └── OkestroApplication.java
+        │       └── ExampleApplication.java
         └── resources/
             └── application.yml   
 ```
@@ -199,18 +199,18 @@ com.company.project
 
   ```java
   @SpringBootApplication
-  @ComponentScan(basePackages = "com.okestro")
-  public class OkestroApplication { }
+  @ComponentScan(basePackages = "com.example")
+  public class ExampleApplication { }
   ```
 
 - **제외 패턴 설정**: 불필요한 스캔 방지
 
   ```java
   @ComponentScan(
-    basePackages = "com.okestro",
+    basePackages = "com.example",
     excludeFilters = @ComponentScan.Filter(
         type = FilterType.REGEX,
-        pattern = "com.okestro.poc.test.*"
+        pattern = "com.example.poc.test.*"
     )
   )
   ```

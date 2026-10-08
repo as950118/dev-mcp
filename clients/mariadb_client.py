@@ -20,7 +20,7 @@ class MariaDBClient:
         self.host = MARIADB_CONFIG.get("host", "172.10.50.30")
         self.port = MARIADB_CONFIG.get("port", 32006)
         self.user = MARIADB_CONFIG.get("user", "maestro")
-        self.password = MARIADB_CONFIG.get("password", "okestro2018")
+        self.password = MARIADB_CONFIG.get("password", "")
         self.database = MARIADB_CONFIG.get("database", "maestro")
         
         logger.info(f"Initialized MariaDBClient - Host: {self.host}:{self.port}, User: {self.user}")

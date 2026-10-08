@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310204  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310204/MNRP-GO-5+HTTP  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310204/MNRP-GO-5+HTTP  
 **최종 수정**: 2025-08-13T10:24:49.705Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-5: 서비스 구조 설계 (HTTP)
@@ -26,7 +26,7 @@ Gin 프레임워크를 이용한 MVC 패턴과 클린 아키텍처, DDD(Domain-D
 
 ### 2.1 논리적 구조
 
-2110201644474720164447020clean\_architecture1313https://okestro.atlassian.net/wikiclean\_architecture010811181
+2110201644474720164447020clean\_architecture1313https://docs.example.com/wikiclean\_architecture010811181
 
 ### 2.2 물리적 구조
 

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244604  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244604/MNRP-BE-2  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244604/MNRP-BE-2  
 **최종 수정**: 2025-08-13T10:05:13.696Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-2 : 개발 명명 규칙 정책

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244843  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244843/MNRP-BE-11+API+Endpoint  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244843/MNRP-BE-11+API+Endpoint  
 **최종 수정**: 2025-08-13T10:05:18.901Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-11 : API Endpoint  표준 정책

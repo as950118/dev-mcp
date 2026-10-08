@@ -125,9 +125,9 @@ SWAGGER_CONFIG = {
 
 # 프로젝트 경로 설정
 PROJECT_CONFIG = {
-    "typescript_project_path": os.getenv("TYPESCRIPT_PROJECT_PATH", "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-app"),
-    "java_project_path": os.getenv("JAVA_PROJECT_PATH", "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-java"),
-    "go_project_path": os.getenv("GO_PROJECT_PATH", "/Users/jogihyeon1/Desktop/khjo/workspace/maestro/okestro-cmp-go"),
+    "typescript_project_path": os.getenv("TYPESCRIPT_PROJECT_PATH", "./workspace/frontend-app"),
+    "java_project_path": os.getenv("JAVA_PROJECT_PATH", "./workspace/backend-app-java"),
+    "go_project_path": os.getenv("GO_PROJECT_PATH", "./workspace/backend-app-go"),
     "default_component_path": os.getenv("DEFAULT_COMPONENT_PATH", "libs/shared/ui/src/form-elements/input-components")
 }
 

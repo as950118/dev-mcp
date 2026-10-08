@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107342940  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107342940/MNRP-FE-4.  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107342940/MNRP-FE-4.  
 **최종 수정**: 2025-08-13T09:47:18.512Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-4. 스타일 공통 정책
@@ -15,7 +15,7 @@ none
 
 ```
 apps/
-└── okestro-cmp-app-admin/   # 앱
+└── example-app-admin/   # 앱
 libs/
   └── shared/
       ├── style/             # 공통 SCSS

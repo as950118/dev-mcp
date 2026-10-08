@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245445  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245445/MNRP-BE-23  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245445/MNRP-BE-23  
 **최종 수정**: 2025-08-13T10:03:20.650Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-23 : 트랜잭션 설계
@@ -59,7 +59,7 @@ K --> E
 # 2. 구조
 
 ```
-common/common-core/src/main/java/com/okestro/common/
+common/common-core/src/main/java/com/example/common/
 ├── transaction/
 │   └── TransactionTemplateUtils.java  # 프로그래밍적 트랜잭션 유틸리티
 ├── config/

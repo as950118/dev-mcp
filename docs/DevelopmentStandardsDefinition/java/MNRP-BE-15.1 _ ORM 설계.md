@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245330  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245330/MNRP-BE-15.1+ORM  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245330/MNRP-BE-15.1+ORM  
 **최종 수정**: 2025-08-13T10:02:20.038Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-15.1 : ORM 설계

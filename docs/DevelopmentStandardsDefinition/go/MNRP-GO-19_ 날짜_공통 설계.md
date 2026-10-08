@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310659  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310659/MNRP-GO-19  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310659/MNRP-GO-19  
 **최종 수정**: 2025-08-13T10:27:09.987Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-19: 날짜/공통 설계

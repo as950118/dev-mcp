@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310303  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310303/MNRP-GO-8  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310303/MNRP-GO-8  
 **최종 수정**: 2025-08-13T10:25:25.224Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-8: 병렬 처리 설계
@@ -129,35 +129,35 @@ val := <-ch
 - 하나의 입력 소스를 여러 goroutine에 분배(fan-out)하여 처리 효율을 높이고,
   처리 결과를 다시 하나의 채널이나 데이터 구조로 모으는(fan-in) 패턴입니다.
 
-2100202021278720162814351fan\_out\_fan\_in11https://okestro.atlassian.net/wikifan\_out\_fan\_in01091691
+2100202021278720162814351fan\_out\_fan\_in11https://docs.example.com/wikifan\_out\_fan\_in01091691
 
 ### 5.2 Worker Pool
 
 - 고정된 수의 goroutine(워커)로 대량의 작업을 처리하여,
   과도한 goroutine 생성에 의한 리소스 낭비를 방지하고 안정적인 성능을 유지합니다.
 
-2100202027839220162814351worker\_pool11https://okestro.atlassian.net/wikiworker\_pool01393.0000000000002518.0000000000001
+2100202027839220162814351worker\_pool11https://docs.example.com/wikiworker\_pool01393.0000000000002518.0000000000001
 
 ### 5.3 Pipeline 패턴
 
 - 여러 단계의 데이터 처리 과정을 각 goroutine과 채널로 연결하여,
   스트림 형태로 데이터를 순차적이면서 병렬로 처리할 수 있게 만드는 구조입니다.
 
-201020162814352021720066pipeline\_패턴111https://okestro.atlassian.net/wikipipeline\_패턴01418.9999999999995212.00000000000006
+201020162814352021720066pipeline\_패턴111https://docs.example.com/wikipipeline\_패턴01418.9999999999995212.00000000000006
 
 ### 5.4 Context Propagation
 
 - 각 작업 단계에 context를 명시적으로 전달해,
   전체 흐름에 timeout이나 cancel 신호를 일관되게 전파하고 리소스 정리를 쉽게 할 수 있습니다.
 
-201020162814352021818371context\_propagation111https://okestro.atlassian.net/wikicontext\_propagation0879531
+201020162814352021818371context\_propagation111https://docs.example.com/wikicontext\_propagation0879531
 
 ### 5.5 Errgroup 패턴
 
 - golang.org/x/sync/errgroup 패키지를 이용해,
   여러 goroutine의 실행 중 하나라도 에러가 발생하면 즉시 취소 신호를 전파하고 에러를 모아 관리할 수 있습니다.
 
-201020162814352021949443에러\_그룹\_패턴111https://okestro.atlassian.net/wiki에러\_그룹\_패턴01285583
+201020162814352021949443에러\_그룹\_패턴111https://docs.example.com/wiki에러\_그룹\_패턴01285583
 
 ---
 

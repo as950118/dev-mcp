@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244729  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244729/MNRP-BE-7.1+HTTP  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244729/MNRP-BE-7.1+HTTP  
 **최종 수정**: 2025-08-13T10:01:02.048Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-7.1 : HTTP 요청 공통화 설계

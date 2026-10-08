@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245489  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245489/MNRP-BE-24+AOP  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245489/MNRP-BE-24+AOP  
 **최종 수정**: 2025-08-13T10:03:53.535Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-24 : AOP 설계
@@ -116,7 +116,7 @@ D --> P[정상 처리 완료]
 # 2. 공통 모듈 구조 설계
 
 ```
-common/common-core/src/main/java/com/okestro/common/
+common/common-core/src/main/java/com/example/common/
 ├── annotation/
 │   ├── LogExecutionTime.java
 │   ├── SecureMethod.java
@@ -282,7 +282,7 @@ public class RetryAspect {
 ```java
 @Configuration
 @EnableAspectJAutoProxy
-@ComponentScan(basePackages = "com.okestro.common.aop")
+@ComponentScan(basePackages = "com.example.common.aop")
 public class CommonAopConfig {
 
     @Bean

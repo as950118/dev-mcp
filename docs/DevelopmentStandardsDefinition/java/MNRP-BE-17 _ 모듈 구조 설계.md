@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245159  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245159/MNRP-BE-17  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245159/MNRP-BE-17  
 **최종 수정**: 2025-08-13T10:02:33.630Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-17 : 모듈 구조 설계
@@ -43,7 +43,7 @@ none
 ## 1-3. 물리적 구조
 
 ```
-okestro-cmp-java/                      # 루트 프로젝트
+example-app-java/                      # 루트 프로젝트
 │
 ├── 📁 infrastructure/                     # 인프라스트럭처 계층
 │   ├── 📁 database/                       # 데이터베이스 관련
@@ -72,9 +72,9 @@ okestro-cmp-java/                      # 루트 프로젝트
 └── 📁 src/                           # 메인 애플리케이션 - Application Layer
     └──  main/
         ├── java/
-        │   └── com.okestro/
+        │   └── com.example/
         │       ├── config/         # 애플리케이션 설정
-        │       └── OkestroApplication.java
+        │       └── ExampleApplication.java
         └── resources/
             └── application.yml        # 애플리케이션 설정
 ```
@@ -83,9 +83,9 @@ okestro-cmp-java/                      # 루트 프로젝트
 
 | **module** | **Description** | **비고** |
 | --- | --- | --- |
-| common | Okestro 전체 팀이 공통으로 사용할 기능들이 포함된 모듈 |  |
-| infrastructure | Okestro 전체 팀이 공통으로 인프라에 접근할 때 사용하는 기능들이 포함된 모듈 |  |
-| 대분류 도메인 | Okestro 서비스를 나누는 대분류 도메인 | governance, monitoring… |
+| common | 전체 팀이 공통으로 사용할 기능들이 포함된 모듈 |  |
+| infrastructure | 전체 팀이 공통으로 인프라에 접근할 때 사용하는 기능들이 포함된 모듈 |  |
+| 대분류 도메인 | 서비스를 나누는 대분류 도메인 | governance, monitoring… |
 
 ## 1-4. 내부 처리 흐름
 
@@ -96,7 +96,7 @@ okestro-cmp-java/                      # 루트 프로젝트
 ## 2-1. 모듈 계층 정의
 
 ```java
-okestro-cmp-java
+example-app-java
 ├── 상위 도메인 (governance, infrastructure, common)
 │   └── 하위 도메인 (user, notification, ncp, aws)
 │       └── 세부 도메인 (ncp-storage, ncp-network)
@@ -163,7 +163,7 @@ include '{상위도메인}:{하위도메인}:{세부도메인}'
 
 **[예시]**
 ```
-rootProject.name = 'okestro-cmp-java'
+rootProject.name = 'example-app-java'
 
 //[governance]
 include 'governance'

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310672  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310672/MNRP-GO-20  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310672/MNRP-GO-20  
 **최종 수정**: 2025-08-13T10:27:17.241Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-20: 공통 코드 설계
@@ -32,7 +32,7 @@ none
 
 ## 3. 구성도
 
-2100206946342820699874051db11https://okestro.atlassian.net/wikidb0630420
+2100206946342820699874051db11https://docs.example.com/wikidb0630420
 
 ---
 

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310130  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310130/MNRP-GO-2  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310130/MNRP-GO-2  
 **최종 수정**: 2025-08-13T09:45:06.619Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-2: 개발 명명 규칙 정의

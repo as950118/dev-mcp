@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245358  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245358/MNRP-BE-21  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245358/MNRP-BE-21  
 **최종 수정**: 2025-08-13T10:03:07.746Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-21 : 예외처리 설계
@@ -51,7 +51,7 @@ X --> Y[ErrorResponse - 500 Internal Server Error]
 # 2. 구조
 
 ```
-common/common-core/src/main/java/com/okestro/common/
+common/common-core/src/main/java/com/example/common/
 ├── exception/
 │   ├── ErrorCode.java              # 표준화된 에러 코드
 │   ├── CustomException.java        # 기본 커스텀 예외
@@ -626,7 +626,7 @@ public class DashboardController {
 
 ```java
 @Configuration
-@ComponentScan(basePackages = "com.okestro.common.exception")
+@ComponentScan(basePackages = "com.example.common.exception")
 public class CommonExceptionConfig {
     
     @Bean

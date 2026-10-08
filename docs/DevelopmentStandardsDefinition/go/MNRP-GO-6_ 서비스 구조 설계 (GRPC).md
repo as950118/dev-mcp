@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310236  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310236/MNRP-GO-6+GRPC  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310236/MNRP-GO-6+GRPC  
 **최종 수정**: 2025-08-13T10:24:55.606Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-6: 서비스 구조 설계 (GRPC)
@@ -32,7 +32,7 @@ none
 
 ### 2.1 논리적 구조
 
-2100201795201620182140871gRPC\_Clean11https://okestro.atlassian.net/wikigRPC\_Clean015841572
+2100201795201620182140871gRPC\_Clean11https://docs.example.com/wikigRPC\_Clean015841572
 
 ### 2.2 물리적 구조
 

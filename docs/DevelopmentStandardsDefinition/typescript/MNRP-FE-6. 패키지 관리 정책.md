@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107342966  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107342966/MNRP-FE-6.  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107342966/MNRP-FE-6.  
 **최종 수정**: 2025-08-13T09:47:18.721Z  
 **작성자**: 최두영  
 **경로**: MNRP-FE-6. 패키지 관리 정책
@@ -17,7 +17,7 @@ none
 
 ## 1. 개요
 
-OKESTRO CMP 모노레포의 패키지 관리 정책과 가이드라인을 정의합니다.
+ 모노레포의 패키지 관리 정책과 가이드라인을 정의합니다.
 
 ---
 
@@ -26,7 +26,7 @@ OKESTRO CMP 모노레포의 패키지 관리 정책과 가이드라인을 정의
 ### 디렉토리 구조
 
 ```
-okestro-cmp-app/          
+example-app/          
 ├── packages/             
 │   ├── cmp/                    
 │   │   └── package.json        # CMP

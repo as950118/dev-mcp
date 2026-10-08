@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310592  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310592/MNRP-GO-17+ID+Geneation  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310592/MNRP-GO-17+ID+Geneation  
 **최종 수정**: 2025-08-13T10:27:00.294Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-17: ID Generation 설계
@@ -29,7 +29,7 @@ none
 
 ### 2.1 아키텍처 다이어그램
 
-2100206022250920593707601다이어그램44https://okestro.atlassian.net/wiki다이어그램0707.5258.5
+2100206022250920593707601다이어그램44https://docs.example.com/wiki다이어그램0707.5258.5
 
 ---
 

@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245626  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245626/MNRP-BE-27+ID+Generation  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245626/MNRP-BE-27+ID+Generation  
 **최종 수정**: 2025-08-13T10:04:05.629Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-27 : ID Generation 설계
@@ -23,7 +23,7 @@ none
 
 ## 2. ID Generation 아키텍처
 
-2100200736866920073357451ID\_Generation아키텍처.drawio44https://okestro.atlassian.net/wikiID\_Generation아키텍처.drawio01010320
+2100200736866920073357451ID\_Generation아키텍처.drawio44https://docs.example.com/wikiID\_Generation아키텍처.drawio01010320
 
 ## 3. ID 생성 규칙 및 제약사항
 

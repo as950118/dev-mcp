@@ -7,10 +7,10 @@
 
 | 환경 | URL | 설명 |
 |------|-----|------|
-| DEV-admin | `https://dev.admin.okestro.cloud/v1/maestro/admin` | DEV-admin |
-| STG-admin | `https://maestro-admin.okestro.cloud/v1/maestro/admin` | STG-admin |
-| DEV-user | `https://dev.portal.okestro.cloud/v1/maestro/admin` | DEV-user |
-| STG-user | `https://maestro-user.okestro.cloud/v1/maestro/admin` | STG-user |
+| DEV-admin | `https://dev.admin.example.com/v1/maestro/admin` | DEV-admin |
+| STG-admin | `https://maestro-admin.example.com/v1/maestro/admin` | STG-admin |
+| DEV-user | `https://dev.portal.example.com/v1/maestro/admin` | DEV-user |
+| STG-user | `https://maestro-user.example.com/v1/maestro/admin` | STG-user |
 | LOCAL | `http://localhost:8080/v1/maestro/admin` | LOCAL |
 
 ## API 목록

@@ -9,7 +9,7 @@ description = "Standard for AI Tools Commando (SATC) MCP Server"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
-    {name = "Okestro", email = "dev@okestro.com"}
+    {name = "SATC MCP Server Contributors", email = "dev@example.com"}
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

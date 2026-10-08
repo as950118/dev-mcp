@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244712  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244712/MNRP-BE-7+HTTP  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244712/MNRP-BE-7+HTTP  
 **최종 수정**: 2025-08-13T09:58:00.684Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-7 : HTTP 요청/응답 공통화 표준 정책

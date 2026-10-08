@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245104  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245104/MNRP-BE-16  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245104/MNRP-BE-16  
 **최종 수정**: 2025-08-13T10:02:26.361Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-16 : 서비스 구조 설계
@@ -19,7 +19,7 @@ monitoring-service 를 참고하여 작성된 문서입니다.
 
 ## 1. 목적
 
-본 설계는 okestro-cmp-java Repository의 아키텍처 설계를 정의합니다.
+본 설계는 example-app-java Repository의 아키텍처 설계를 정의합니다.
 
 MVC(Model-View-Controller), DDD(Domain-Driven Design), TDD(Test-Driven Development) 패턴을 균형있게 활용하여 비즈니스 요구사항의 효과적 구현, 코드 품질 보장, 장기적인 유지보수성과 확장성 확보를 목적으로 합니다.
 
@@ -159,12 +159,12 @@ public interface DashboardRepository extends JpaRepository<Dashboard, Long> {
 
 ### 3.4. 논리적 구조
 
-2100200772868719900662201제목 없는 다이어그램-1753081958356.drawio33https://okestro.atlassian.net/wiki제목 없는 다이어그램-1753081958356.drawio0760760
+2100200772868719900662201제목 없는 다이어그램-1753081958356.drawio33https://docs.example.com/wiki제목 없는 다이어그램-1753081958356.drawio0760760
 
 ### 3.5. 물리적 구조
 
 ```java
-okestro-cmp-java/
+example-app-java/
 ├── 📁 common/                          # 공통 모듈 (통합)
 │   ├── 📁 exception/                   # 공통 예외 처리
 │   ├── 📁 response/                    # 공통 응답 형식
@@ -225,7 +225,7 @@ okestro-cmp-java/
 │                └── 📁 kafka/
 ├── 📁 src/test/                        # 테스트 코드
 │   ├── 📁 java/
-│   │   └── 📁 com/okestro/monitoring/domain/
+│   │   └── 📁 com/example/monitoring/domain/
 │   │       ├── 📁 domainA/             # 도메인 A 테스트
 │   │       │   ├── 📁 controller/      # Controller 테스트
 │   │       │   ├── 📁 service/         # Service 테스트
@@ -256,7 +256,7 @@ okestro-cmp-java/
 
 ### 3.6. 흐름도
 
-2100200854753719900662201제목 없는 다이어그램-1753086360760.drawio33https://okestro.atlassian.net/wiki제목 없는 다이어그램-1753086360760.drawio0760550
+2100200854753719900662201제목 없는 다이어그램-1753086360760.drawio33https://docs.example.com/wiki제목 없는 다이어그램-1753086360760.drawio0760550
 
 ## 4. DDD 도메인 구조화
 
@@ -424,7 +424,7 @@ class DashboardIntegrationTest {
 ```
 src/test/
 ├── 📁 java/
-│   └── 📁 com/okestro/monitoring/domain/sub-domain/
+│   └── 📁 com/example/monitoring/domain/sub-domain/
 │       ├── 📁 controller/              # Controller 테스트
 │       ├── 📁 service/                 # Service 테스트
 │       ├── 📁 repository/              # Repository 테스트
@@ -438,7 +438,7 @@ src/test/
 ```
 src/test/
 ├── 📁 java/
-│   └── 📁 com/okestro/monitoring/domain/sub-domain/
+│   └── 📁 com/example/monitoring/domain/sub-domain/
 │       ├── 📁 controller/              # Controller domain
                  UserController.java
 │       ├── 📁 service/                 # Service domain

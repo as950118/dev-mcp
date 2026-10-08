@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107310699  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107310699/MNRP-GO-21+Golang+Lint  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107310699/MNRP-GO-21+Golang+Lint  
 **최종 수정**: 2025-08-13T10:28:09.016Z  
 **작성자**: 최두영  
 **경로**: MNRP-GO-21: Golang Lint 프레임워크 설계

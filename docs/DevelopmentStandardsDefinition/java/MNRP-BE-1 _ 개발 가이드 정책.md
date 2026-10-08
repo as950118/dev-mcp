@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107244549  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107244549/MNRP-BE-1  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107244549/MNRP-BE-1  
 **최종 수정**: 2025-08-13T10:05:08.222Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-1 : 개발 가이드 정책
@@ -99,7 +99,7 @@ none
 
 ### 2.3. Git Flow
 
-- Jetbrain - Jira - Git Flow를 연동하는 작업방식 제안드립니다. <https://okestro.atlassian.net/wiki/x/VIC3eg>
+- Jetbrain - Jira - Git Flow를 연동하는 작업방식 제안드립니다. <https://docs.example.com/wiki/x/VIC3eg>
 
 ### 2.4. PR 및 Merge 정책
 

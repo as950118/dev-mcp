@@ -2,7 +2,7 @@
 
 **페이지 ID**: 2107245382  
 **스페이스**: None (None)  
-**URL**: https://okestro.atlassian.net/spaces/OC3/pages/2107245382/MNRP-BE-22+Logging  
+**URL**: https://docs.example.com/spaces/OC3/pages/2107245382/MNRP-BE-22+Logging  
 **최종 수정**: 2025-08-13T10:03:14.284Z  
 **작성자**: 최두영  
 **경로**: MNRP-BE-22 : Logging 설계
@@ -152,7 +152,7 @@ logs/
   <logger name="org.hibernate" level="INFO"/>
 
   <!-- 애플리케이션 로그 설정 -->
-  <logger name="com.okestro" level="DEBUG"/>
+  <logger name="com.example" level="DEBUG"/>
 
   <!-- 루트 로그 레벨 설정 -->
   <root level="INFO">
@@ -181,7 +181,7 @@ logs/
 5. **요청 처리 완료 후 MDC 정리**
 
 ```java
-package  com.okestro.common.logging;
+package  com.example.common.logging;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
