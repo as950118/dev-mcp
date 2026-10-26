@@ -43,6 +43,10 @@ def setup_tools(mcp):
     # OpenSearch 도구들 등록
     setup_opensearch_tools(mcp)
     
+    # 스펙 워크플로우 (PRD 양식·저장·승인)
+    from tools.spec_workflow_tools import setup_spec_workflow_tools
+    setup_spec_workflow_tools(mcp)
+
     # Okestro CMP App 전용 Figma 도구들 등록
     from tools.okestro_cmp_figma_tools import setup_okestro_cmp_figma_tools
     setup_okestro_cmp_figma_tools(mcp)
