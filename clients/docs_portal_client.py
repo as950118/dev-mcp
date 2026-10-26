@@ -1,0 +1,114 @@
+"""
+docs-portal 스펙 워크플로우 API 클라이언트 (ARCH-0004)
+
+MCP 도구와 CLI가 공유하는 얇은 클라이언트다. 상태 전이 판단은 서버가 하므로 여기에는 없다.
+"""
+import os
+from typing import Any, Dict, Optional
+
+import requests
+
+DEFAULT_URL = "http://localhost:8080"
+TIMEOUT = 30
+
+_ERROR_PREFIX = {
+    400: "요청이 올바르지 않습니다",
+    401: "로그인에 실패했거나 세션이 만료되었습니다",
+    403: "이 작업을 수행할 권한(역할)이 없습니다. 기획자(PLANNER) 계정이 필요합니다",
+    404: "문서를 찾을 수 없습니다",
+    409: "현재 문서 상태에서는 수행할 수 없습니다",
+}
+
+
+class PortalError(Exception):
+    """사용자에게 그대로 보여줄 수 있는 한국어 메시지를 담는다."""
+
+    def __init__(self, message: str, status: Optional[int] = None):
+        super().__init__(message)
+        self.status = status
+
+
+class DocsPortalClient:
+    def __init__(
+        self,
+        base_url: Optional[str] = None,
+        username: Optional[str] = None,
+        password: Optional[str] = None,
+        session: Optional[requests.Session] = None,
+    ):
+        self.base_url = (base_url or os.getenv("DOCS_PORTAL_URL") or DEFAULT_URL).rstrip("/")
+        self.username = username or os.getenv("DOCS_PORTAL_USER")
+        self.password = password or os.getenv("DOCS_PORTAL_PASSWORD")
+        self._http = session or requests.Session()
+        self._token: Optional[str] = None
+
+    def get_template(self) -> Dict[str, Any]:
+        return self._call("GET", "/api/v1/specs/templates/prd")
+
+    def create(self, title: str, body: str) -> Dict[str, Any]:
+        return self._call("POST", "/api/v1/specs", json={"title": title, "body": body})
+
+    def update(self, spec_id: str, body: str, title: Optional[str] = None) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {"body": body}
+        if title is not None:
+            payload["title"] = title
+        return self._call("PUT", f"/api/v1/specs/{spec_id}", json=payload)
+
+    def approve(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/approve", json={"comment": comment})
+
+    def list(self, kind: Optional[str] = None, status: Optional[str] = None) -> Any:
+        params = {k: v for k, v in {"kind": kind, "status": status}.items() if v}
+        return self._call("GET", "/api/v1/specs", params=params)
+
+    def get(self, spec_id: str) -> Dict[str, Any]:
+        return self._call("GET", f"/api/v1/specs/{spec_id}")
+
+    def _login(self) -> str:
+        if not self.username or not self.password:
+            raise PortalError("DOCS_PORTAL_USER, DOCS_PORTAL_PASSWORD 환경변수를 설정하세요.", 401)
+        body = self._send(
+            "POST",
+            "/api/v1/auth/login",
+            json={"username": self.username, "password": self.password, "rememberMe": False},
+        )
+        token = (body or {}).get("token")
+        if not token:
+            raise PortalError("로그인 응답에 토큰이 없습니다.")
+        self._token = token
+        return token
+
+    def _call(self, method: str, path: str, **kwargs) -> Any:
+        token = self._token or self._login()
+        try:
+            return self._send(method, path, token=token, **kwargs)
+        except PortalError as e:
+            if e.status != 401:
+                raise
+        # 캐시한 토큰이 만료됐을 수 있으니 한 번만 다시 로그인한다
+        return self._send(method, path, token=self._login(), **kwargs)
+
+    def _send(self, method: str, path: str, token: Optional[str] = None, **kwargs) -> Any:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        try:
+            r = self._http.request(
+                method, self.base_url + path, headers=headers, timeout=TIMEOUT, **kwargs
+            )
+        except requests.RequestException as e:
+            raise PortalError(f"docs-portal({self.base_url})에 연결할 수 없습니다: {e}")
+        try:
+            envelope = r.json()
+        except ValueError:
+            envelope = {}
+        # 로그인 API는 실패해도 HTTP 200에 본문 status만 401로 준다
+        body_status = envelope.get("status") if isinstance(envelope, dict) else None
+        status = body_status if isinstance(body_status, int) and body_status >= 400 else r.status_code
+        if status >= 400:
+            raise PortalError(self._message(status, envelope), status)
+        return envelope.get("data")
+
+    @staticmethod
+    def _message(status: int, envelope: Any) -> str:
+        detail = envelope.get("errorMessage") if isinstance(envelope, dict) else None
+        prefix = _ERROR_PREFIX.get(status, f"docs-portal 오류(HTTP {status})")
+        return f"{prefix}: {detail}" if detail else prefix
