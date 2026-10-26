@@ -52,6 +52,7 @@ dev = [
 
 [project.scripts]
 satc-mcp-server = "main:main"
+satc-specs = "cli.specs:main"
 
 [project.urls]
 Homepage = "https://bitbucket.org/okestrolab/satc-mcp-server"
@@ -66,6 +67,8 @@ packages = ["."]
 include = [
     "*.py",
     "/clients",
+    "/cli",
+    "/tools",
     "/primitives",
     "/docs",
     "/README.md",
