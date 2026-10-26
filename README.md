@@ -673,6 +673,27 @@ notepad settings.json
 }
 ```
 
+## 📝 스펙 워크플로우 (PRD 작성·승인)
+
+docs-portal의 스펙 API(ARCH-0004)를 MCP 도구와 CLI로 부른다. 둘 다 `clients/docs_portal_client.py`를 공유한다.
+
+환경변수: `DOCS_PORTAL_URL`(기본 `http://localhost:8080`), `DOCS_PORTAL_USER`, `DOCS_PORTAL_PASSWORD`. PRD 생성·수정·승인은 `PLANNER` 역할 계정이 필요하다.
+
+MCP 도구: `get_prd_template` → (기획자와 대화로 전 섹션 채움) → `create_prd` → `update_prd` 반복 → 기획자가 명시 승인하면 `approve_prd`. 조회는 `list_specs`, `get_spec`.
+
+CLI:
+
+```bash
+python -m cli.specs template
+python -m cli.specs create --title "제목" --body-file prd.md   # 파일 대신 stdin도 가능
+python -m cli.specs update <id> --body-file prd.md
+python -m cli.specs approve <id> --comment "확인"
+python -m cli.specs list --status DRAFT
+python -m cli.specs get <id>
+```
+
+설치하면 `satc-specs`로도 실행된다. 승인된 문서를 수정하면 409 메시지를 출력하고 종료 코드 1을 돌려준다.
+
 ## 🚀 연결 확인 및 테스트 (두 방법 공통)
 
 #### Step 1: Cursor 재시작
