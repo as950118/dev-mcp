@@ -673,26 +673,45 @@ notepad settings.json
 }
 ```
 
-## 📝 스펙 워크플로우 (PRD 작성·승인)
+## 📝 스펙 워크플로우 (PRD → 기술문서 → SPEC_APPROVED)
 
-docs-portal의 스펙 API(ARCH-0004)를 MCP 도구와 CLI로 부른다. 둘 다 `clients/docs_portal_client.py`를 공유한다.
+docs-portal의 스펙 API(ARCH-0004)를 MCP 도구와 CLI로 부른다. 둘 다 `clients/docs_portal_client.py`를 공유하고, 상태 전이 판단은 서버가 한다.
 
-환경변수: `DOCS_PORTAL_URL`(기본 `http://localhost:8080`), `DOCS_PORTAL_USER`, `DOCS_PORTAL_PASSWORD`. PRD 생성·수정·승인은 `PLANNER` 역할 계정이 필요하다.
+환경변수: `DOCS_PORTAL_URL`(기본 `http://localhost:8080`), `DOCS_PORTAL_USER`, `DOCS_PORTAL_PASSWORD`.
+AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(`planner`)은 PRD 작성·승인과 영역 선언, 영역 계정(`backend`=BE, `frontend`=FE, `data`=DATA)은 해당 영역 기술문서의 작성·제출·검토를 한다. 역할이 없으면 403 메시지가 나온다. 사람마다 자기 계정 환경변수로 MCP 서버나 CLI를 띄운다.
 
-MCP 도구: `get_prd_template` → (기획자와 대화로 전 섹션 채움) → `create_prd` → `update_prd` 반복 → 기획자가 명시 승인하면 `approve_prd`. 조회는 `list_specs`, `get_spec`.
+### MCP 도구 흐름
 
-CLI:
+1. PRD: `get_prd_template` → (기획자와 대화로 전 섹션 채움) → `create_prd` → `update_prd` 반복 → 기획자가 명시 승인하면 `approve_prd`.
+2. PRD 승인 후 기획자에게 필요한 영역(BE/FE/DATA)을 묻고 `set_tech_areas`로 선언한다.
+3. 영역마다 `get_tech_template` → `get_spec`(PRD 본문) → PRD에서 도출해 작성 → `create_tech_doc` → `update_spec`(또는 `update_prd`) 반복 → 작성자 확인 후 `submit_tech_doc`.
+4. 검토는 영역 담당자만 한다. 담당자가 명시적으로 결정한 뒤에만 `approve_tech_doc` 또는 `request_tech_doc_changes`(코멘트 필수). 변경 요청이면 `get_spec` 이력을 읽고 `update_spec`으로 고쳐 다시 제출한다.
+5. 선언된 영역이 모두 승인되면 PRD가 자동으로 SPEC_APPROVED가 된다. PRD id로 `get_spec`을 불러 확인한다.
+
+조회: `list_specs`(kind, status, prd_id 필터), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas가 있다.
+
+### CLI
 
 ```bash
+export DOCS_PORTAL_USER=planner DOCS_PORTAL_PASSWORD=planner123
 python -m cli.specs template
 python -m cli.specs create --title "제목" --body-file prd.md   # 파일 대신 stdin도 가능
-python -m cli.specs update <id> --body-file prd.md
-python -m cli.specs approve <id> --comment "확인"
-python -m cli.specs list --status DRAFT
+python -m cli.specs approve <prdId> --comment "확인"
+python -m cli.specs tech-areas <prdId> BE,FE                   # PLANNER, PRD_APPROVED일 때
+
+export DOCS_PORTAL_USER=backend DOCS_PORTAL_PASSWORD=backend123
+python -m cli.specs tech-template BE
+python -m cli.specs tech-create <prdId> BE --title "제목" --body-file be.md
+python -m cli.specs submit <techDocId>
+python -m cli.specs request-changes <techDocId> --comment "사유"  # 영역 담당자
+python -m cli.specs update <techDocId> --body-file be.md        # DRAFT, CHANGES_REQUESTED일 때
+python -m cli.specs approve <techDocId>                         # 영역 담당자
+python -m cli.specs tech-list <prdId>
+python -m cli.specs list --prd-id <prdId> --kind TECH_BE --status APPROVED
 python -m cli.specs get <id>
 ```
 
-설치하면 `satc-specs`로도 실행된다. 승인된 문서를 수정하면 409 메시지를 출력하고 종료 코드 1을 돌려준다.
+설치하면 `satc-specs`로도 실행된다. 서버의 409 사유(상태 위반, 미선언 영역, 중복 영역 등)와 403 사유는 메시지에 그대로 나오고 종료 코드는 1이다.
 
 ## 🚀 연결 확인 및 테스트 (두 방법 공통)
 

@@ -1,7 +1,9 @@
 """
 스펙 워크플로우 CLI — MCP 도구와 같은 clients.docs_portal_client를 쓴다
 
-사용: python -m cli.specs template|create|update|approve|list|get  (환경변수: DOCS_PORTAL_URL/USER/PASSWORD)
+사용: python -m cli.specs template|create|update|approve|list|get
+      tech-areas|tech-template|tech-create|tech-list|submit|request-changes
+환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data 계정).
 """
 import argparse
 import json
@@ -38,8 +40,33 @@ def _parser() -> argparse.ArgumentParser:
     a.add_argument("--comment")
 
     ls = sub.add_parser("list", help="문서 목록")
-    ls.add_argument("--kind")
+    ls.add_argument("--kind", help="PRD | TECH_BE | TECH_FE | TECH_DATA")
     ls.add_argument("--status")
+    ls.add_argument("--prd-id")
+
+    ta = sub.add_parser("tech-areas", help="PRD의 필요 기술문서 영역 선언 (PLANNER)")
+    ta.add_argument("prd_id")
+    ta.add_argument("areas", help="쉼표 구분, 예: BE,FE,DATA")
+
+    tt = sub.add_parser("tech-template", help="영역별 기술문서 양식(markdown) 출력")
+    tt.add_argument("area", help="BE | FE | DATA")
+
+    tc = sub.add_parser("tech-create", help="기술문서 생성 (DRAFT)")
+    tc.add_argument("prd_id")
+    tc.add_argument("area", help="BE | FE | DATA")
+    tc.add_argument("--title", required=True)
+    tc.add_argument("--body-file", help="본문 파일. 생략하거나 -이면 stdin")
+
+    tl = sub.add_parser("tech-list", help="PRD의 기술문서 목록")
+    tl.add_argument("prd_id")
+
+    sm = sub.add_parser("submit", help="기술문서 검토 제출 (DRAFT → IN_REVIEW)")
+    sm.add_argument("id")
+    sm.add_argument("--comment")
+
+    rc = sub.add_parser("request-changes", help="기술문서 변경 요청 (영역 담당 역할)")
+    rc.add_argument("id")
+    rc.add_argument("--comment", required=True)
 
     g = sub.add_parser("get", help="문서 상세")
     g.add_argument("id")
@@ -49,6 +76,8 @@ def _parser() -> argparse.ArgumentParser:
 def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
     if args.command == "template":
         return client.get_template()["markdown"]
+    if args.command == "tech-template":
+        return client.get_tech_template(args.area)["markdown"]
     if args.command == "create":
         data = client.create(args.title, _read_body(args.body_file))
     elif args.command == "update":
@@ -56,7 +85,17 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
     elif args.command == "approve":
         data = client.approve(args.id, args.comment)
     elif args.command == "list":
-        data = client.list(args.kind, args.status)
+        data = client.list(args.kind, args.status, args.prd_id)
+    elif args.command == "tech-areas":
+        data = client.set_tech_areas(args.prd_id, [a.strip() for a in args.areas.split(",") if a.strip()])
+    elif args.command == "tech-create":
+        data = client.create_tech_doc(args.prd_id, args.area, args.title, _read_body(args.body_file))
+    elif args.command == "tech-list":
+        data = client.list_tech_docs(args.prd_id)
+    elif args.command == "submit":
+        data = client.submit(args.id, args.comment)
+    elif args.command == "request-changes":
+        data = client.request_changes(args.id, args.comment)
     else:
         data = client.get(args.id)
     return json.dumps(data, ensure_ascii=False, indent=2)

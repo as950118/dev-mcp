@@ -156,3 +156,99 @@ def test_mcp_tools_wrap_success_and_error():
     assert ok == {"status": "success", "data": {"markdown": "# 양식"}}
     err = tools["create_prd"].fn("T", "B")
     assert err["status"] == "error" and err["http_status"] == 403 and "역할 부족" in err["message"]
+
+
+def _req(call):
+    return call[0], call[1].split("8080")[1], {k: v for k, v in call[3].items() if k != "timeout"}
+
+
+def test_tech_operations_send_expected_requests():
+    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(7)])
+    client.set_tech_areas("P1", ["BE", "FE"])
+    client.get_tech_template("BE")
+    client.create_tech_doc("P1", "BE", "T", "B")
+    client.list_tech_docs("P1")
+    client.submit("D1")
+    client.request_changes("D1", "보완")
+    client.list(kind="TECH_BE", prd_id="P1")
+    got = [_req(c) for c in s.calls[1:]]
+    assert got == [
+        ("PUT", "/api/v1/specs/P1/tech-areas", {"json": {"areas": ["BE", "FE"]}}),
+        ("GET", "/api/v1/specs/templates/tech/BE", {}),
+        ("POST", "/api/v1/specs/P1/tech-docs", {"json": {"area": "BE", "title": "T", "body": "B"}}),
+        ("GET", "/api/v1/specs/P1/tech-docs", {}),
+        ("POST", "/api/v1/specs/D1/submit", {"json": {"comment": None}}),
+        ("POST", "/api/v1/specs/D1/request-changes", {"json": {"comment": "보완"}}),
+        ("GET", "/api/v1/specs", {"params": {"kind": "TECH_BE", "prdId": "P1"}}),
+    ]
+
+
+@pytest.mark.parametrize("call", [
+    lambda c: c.set_tech_areas("P1", ["BE"]),
+    lambda c: c.create_tech_doc("P1", "BE", "T", "B"),
+    lambda c: c.submit("D1"),
+    lambda c: c.request_changes("D1", "x"),
+    lambda c: c.approve("D1"),
+])
+def test_tech_409_guard_message_shows_through(call):
+    client, _ = make(LOGIN, FakeResponse(409, error="선언되지 않은 영역입니다: DATA"))
+    with pytest.raises(PortalError) as e:
+        call(client)
+    assert e.value.status == 409 and "선언되지 않은 영역입니다: DATA" in str(e.value)
+
+
+def test_tech_403_mentions_area_roles():
+    client, _ = make(LOGIN, FakeResponse(403, error="FRONTEND 역할이 필요합니다"))
+    with pytest.raises(PortalError) as e:
+        client.approve("D1")
+    assert "FRONTEND 역할이 필요합니다" in str(e.value) and "BACKEND/FRONTEND/DATA" in str(e.value)
+
+
+def test_cli_tech_commands(tmp_path, capsys):
+    body = tmp_path / "be.md"
+    body.write_text("## API", encoding="utf-8")
+    client, s = make(
+        LOGIN, FakeResponse(200, {"status": "PRD_APPROVED", "techAreas": ["BE", "FE"]}),
+        FakeResponse(200, {"kind": "TECH_BE", "markdown": "# BE 양식"}),
+        FakeResponse(200, {"id": "D1", "kind": "TECH_BE", "prdId": "P1", "status": "DRAFT"}),
+        FakeResponse(200, [{"id": "D1"}]), FakeResponse(200, {"status": "IN_REVIEW"}),
+        FakeResponse(200, {"status": "CHANGES_REQUESTED"}),
+    )
+    assert cli.main(["tech-areas", "P1", "BE, fe"], client) == 0
+    assert '"techAreas"' in capsys.readouterr().out
+    assert s.calls[-1][3]["json"] == {"areas": ["BE", "fe"]}
+    assert cli.main(["tech-template", "BE"], client) == 0
+    assert capsys.readouterr().out.strip() == "# BE 양식"
+    assert cli.main(["tech-create", "P1", "BE", "--title", "T", "--body-file", str(body)], client) == 0
+    assert '"prdId": "P1"' in capsys.readouterr().out
+    assert s.calls[-1][3]["json"] == {"area": "BE", "title": "T", "body": "## API"}
+    assert cli.main(["tech-list", "P1"], client) == 0
+    assert cli.main(["submit", "D1"], client) == 0
+    assert cli.main(["request-changes", "D1", "--comment", "보완"], client) == 0
+    assert '"CHANGES_REQUESTED"' in capsys.readouterr().out
+
+
+def test_cli_tech_create_reads_stdin_and_409(monkeypatch, capsys):
+    import io
+    monkeypatch.setattr("sys.stdin", io.StringIO("stdin 본문"))
+    client, s = make(LOGIN, FakeResponse(409, error="PRD가 승인되지 않았습니다"))
+    assert cli.main(["tech-create", "P1", "FE", "--title", "T"], client) == 1
+    assert s.calls[-1][3]["json"]["body"] == "stdin 본문"
+    assert "PRD가 승인되지 않았습니다" in capsys.readouterr().err
+
+
+def test_mcp_tech_tools_registered_and_map_errors():
+    from fastmcp import FastMCP
+    import asyncio
+    from tools import spec_workflow_tools as mod
+
+    client, s = make(LOGIN, FakeResponse(200, {"techAreas": ["BE"]}), FakeResponse(409, error="이미 존재하는 영역입니다"))
+    mod.DocsPortalClient = lambda: client
+    mcp = FastMCP("t")
+    mod.setup_spec_workflow_tools(mcp)
+    tools = asyncio.run(mcp.get_tools())
+    assert {"update_spec", "set_tech_areas", "get_tech_template", "create_tech_doc", "list_tech_docs",
+            "submit_tech_doc", "approve_tech_doc", "request_tech_doc_changes"} <= set(tools)
+    assert tools["set_tech_areas"].fn("P1", ["BE"])["status"] == "success"
+    err = tools["create_tech_doc"].fn("P1", "BE", "T", "B")
+    assert err["http_status"] == 409 and "이미 존재하는 영역입니다" in err["message"]

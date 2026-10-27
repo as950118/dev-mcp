@@ -4,7 +4,7 @@ docs-portal 스펙 워크플로우 API 클라이언트 (ARCH-0004)
 MCP 도구와 CLI가 공유하는 얇은 클라이언트다. 상태 전이 판단은 서버가 하므로 여기에는 없다.
 """
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import requests
 
@@ -14,7 +14,7 @@ TIMEOUT = 30
 _ERROR_PREFIX = {
     400: "요청이 올바르지 않습니다",
     401: "로그인에 실패했거나 세션이 만료되었습니다",
-    403: "이 작업을 수행할 권한(역할)이 없습니다. 기획자(PLANNER) 계정이 필요합니다",
+    403: "이 작업을 수행할 권한(역할)이 없습니다. 작업에 맞는 계정(PLANNER 또는 해당 영역의 BACKEND/FRONTEND/DATA)으로 로그인해야 합니다",
     404: "문서를 찾을 수 없습니다",
     409: "현재 문서 상태에서는 수행할 수 없습니다",
 }
@@ -57,9 +57,31 @@ class DocsPortalClient:
     def approve(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/approve", json={"comment": comment})
 
-    def list(self, kind: Optional[str] = None, status: Optional[str] = None) -> Any:
-        params = {k: v for k, v in {"kind": kind, "status": status}.items() if v}
+    def list(
+        self, kind: Optional[str] = None, status: Optional[str] = None, prd_id: Optional[str] = None
+    ) -> Any:
+        params = {k: v for k, v in {"kind": kind, "status": status, "prdId": prd_id}.items() if v}
         return self._call("GET", "/api/v1/specs", params=params)
+
+    def set_tech_areas(self, prd_id: str, areas: List[str]) -> Dict[str, Any]:
+        return self._call("PUT", f"/api/v1/specs/{prd_id}/tech-areas", json={"areas": areas})
+
+    def get_tech_template(self, area: str) -> Dict[str, Any]:
+        return self._call("GET", f"/api/v1/specs/templates/tech/{area}")
+
+    def create_tech_doc(self, prd_id: str, area: str, title: str, body: str) -> Dict[str, Any]:
+        return self._call(
+            "POST", f"/api/v1/specs/{prd_id}/tech-docs", json={"area": area, "title": title, "body": body}
+        )
+
+    def list_tech_docs(self, prd_id: str) -> Any:
+        return self._call("GET", f"/api/v1/specs/{prd_id}/tech-docs")
+
+    def submit(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/submit", json={"comment": comment})
+
+    def request_changes(self, spec_id: str, comment: str) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/request-changes", json={"comment": comment})
 
     def get(self, spec_id: str) -> Dict[str, Any]:
         return self._call("GET", f"/api/v1/specs/{spec_id}")
