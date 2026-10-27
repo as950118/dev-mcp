@@ -252,3 +252,82 @@ def test_mcp_tech_tools_registered_and_map_errors():
     assert tools["set_tech_areas"].fn("P1", ["BE"])["status"] == "success"
     err = tools["create_tech_doc"].fn("P1", "BE", "T", "B")
     assert err["http_status"] == 409 and "이미 존재하는 영역입니다" in err["message"]
+
+
+def test_implementation_operations_send_expected_requests():
+    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(5)])
+    client.start_implementation("D1")
+    client.link_pr("D1", "https://github.com/o/r/pull/1")
+    client.submit_implementation("D1", "끝")
+    client.approve_implementation("D1", "ok")
+    client.request_implementation_changes("D1", "테스트 보강")
+    assert [_req(c) for c in s.calls[1:]] == [
+        ("POST", "/api/v1/specs/D1/start-implementation", {"json": {"comment": None}}),
+        ("POST", "/api/v1/specs/D1/pr-links", {"json": {"url": "https://github.com/o/r/pull/1"}}),
+        ("POST", "/api/v1/specs/D1/submit-implementation", {"json": {"comment": "끝"}}),
+        ("POST", "/api/v1/specs/D1/approve-implementation", {"json": {"comment": "ok"}}),
+        ("POST", "/api/v1/specs/D1/request-implementation-changes", {"json": {"comment": "테스트 보강"}}),
+    ]
+
+
+@pytest.mark.parametrize("call,status,msg", [
+    (lambda c: c.submit_implementation("D1"), 409, "연결된 PR 이 없습니다. 먼저 PR 링크를 추가하세요."),
+    (lambda c: c.link_pr("D1", "ftp://x"), 400, "PR URL 은 http 또는 https 여야 합니다"),
+    (lambda c: c.start_implementation("D1"), 409, "부모 PRD 가 SPEC_APPROVED 상태가 아닙니다"),
+    (lambda c: c.approve_implementation("D1"), 403, "REVIEWER 역할이 필요합니다"),
+    (lambda c: c.request_implementation_changes("D1", ""), 400, "코멘트는 필수입니다"),
+])
+def test_implementation_errors_show_server_message(call, status, msg):
+    client, _ = make(LOGIN, FakeResponse(status, error=msg))
+    with pytest.raises(PortalError) as e:
+        call(client)
+    assert e.value.status == status and msg in str(e.value)
+
+
+def test_403_message_mentions_reviewer():
+    client, _ = make(LOGIN, FakeResponse(403))
+    with pytest.raises(PortalError, match="REVIEWER"):
+        client.approve_implementation("D1")
+
+
+def test_cli_implementation_commands_and_get_shows_pr_links(capsys):
+    links = [{"url": "https://github.com/o/r/pull/1", "linkedBy": "backend", "linkedAt": "2026-10-27T00:00:00"}]
+    client, s = make(
+        LOGIN, FakeResponse(200, {"status": "IN_IMPLEMENTATION"}), FakeResponse(200, {"prLinks": links}),
+        FakeResponse(200, {"status": "IMPL_IN_REVIEW"}), FakeResponse(200, {"status": "IMPLEMENTED"}),
+        FakeResponse(200, {"status": "IN_IMPLEMENTATION"}), FakeResponse(200, {"prLinks": links}),
+    )
+    assert cli.main(["start-impl", "D1", "--comment", "시작"], client) == 0
+    assert s.calls[-1][3]["json"] == {"comment": "시작"}
+    assert cli.main(["link-pr", "D1", "https://github.com/o/r/pull/1"], client) == 0
+    assert s.calls[-1][3]["json"] == {"url": "https://github.com/o/r/pull/1"}
+    assert cli.main(["submit-impl", "D1"], client) == 0
+    assert cli.main(["approve-impl", "D1"], client) == 0
+    assert cli.main(["request-impl-changes", "D1", "--comment", "보강"], client) == 0
+    capsys.readouterr()
+    assert cli.main(["get", "D1"], client) == 0
+    out = capsys.readouterr().out
+    assert "prLinks" in out and "https://github.com/o/r/pull/1" in out and "backend" in out
+
+
+def test_cli_submit_impl_without_pr_prints_409(capsys):
+    client, _ = make(LOGIN, FakeResponse(409, error="연결된 PR 이 없습니다. 먼저 PR 링크를 추가하세요."))
+    assert cli.main(["submit-impl", "D1"], client) == 1
+    assert "연결된 PR 이 없습니다. 먼저 PR 링크를 추가하세요." in capsys.readouterr().err
+
+
+def test_mcp_implementation_tools_registered_and_map_errors():
+    from fastmcp import FastMCP
+    import asyncio
+    from tools import spec_workflow_tools as mod
+
+    client, _ = make(LOGIN, FakeResponse(200, {"status": "IN_IMPLEMENTATION"}), FakeResponse(403, error="REVIEWER 역할이 필요합니다"))
+    mod.DocsPortalClient = lambda: client
+    mcp = FastMCP("t")
+    mod.setup_spec_workflow_tools(mcp)
+    tools = asyncio.run(mcp.get_tools())
+    assert {"start_implementation", "link_pr", "submit_implementation", "approve_implementation",
+            "request_implementation_changes"} <= set(tools)
+    assert tools["start_implementation"].fn("D1")["data"]["status"] == "IN_IMPLEMENTATION"
+    err = tools["approve_implementation"].fn("D1")
+    assert err["http_status"] == 403 and "REVIEWER" in err["message"]
