@@ -3,7 +3,8 @@
 
 사용: python -m cli.specs template|create|update|approve|list|get
       tech-areas|tech-template|tech-create|tech-list|submit|request-changes
-환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data 계정).
+      start-impl|link-pr|submit-impl|approve-impl|request-impl-changes
+환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data, reviewer 계정).
 """
 import argparse
 import json
@@ -68,6 +69,26 @@ def _parser() -> argparse.ArgumentParser:
     rc.add_argument("id")
     rc.add_argument("--comment", required=True)
 
+    si = sub.add_parser("start-impl", help="구현 시작 (APPROVED → IN_IMPLEMENTATION, 영역 담당 역할)")
+    si.add_argument("id")
+    si.add_argument("--comment")
+
+    lp = sub.add_parser("link-pr", help="구현 PR URL 연결 (IN_IMPLEMENTATION)")
+    lp.add_argument("id")
+    lp.add_argument("url")
+
+    su = sub.add_parser("submit-impl", help="구현 검토 제출 (IN_IMPLEMENTATION → IMPL_IN_REVIEW)")
+    su.add_argument("id")
+    su.add_argument("--comment")
+
+    ai = sub.add_parser("approve-impl", help="구현 승인 (REVIEWER)")
+    ai.add_argument("id")
+    ai.add_argument("--comment")
+
+    ri = sub.add_parser("request-impl-changes", help="구현 변경 요청 (REVIEWER)")
+    ri.add_argument("id")
+    ri.add_argument("--comment", required=True)
+
     g = sub.add_parser("get", help="문서 상세")
     g.add_argument("id")
     return p
@@ -96,6 +117,16 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         data = client.submit(args.id, args.comment)
     elif args.command == "request-changes":
         data = client.request_changes(args.id, args.comment)
+    elif args.command == "start-impl":
+        data = client.start_implementation(args.id, args.comment)
+    elif args.command == "link-pr":
+        data = client.link_pr(args.id, args.url)
+    elif args.command == "submit-impl":
+        data = client.submit_implementation(args.id, args.comment)
+    elif args.command == "approve-impl":
+        data = client.approve_implementation(args.id, args.comment)
+    elif args.command == "request-impl-changes":
+        data = client.request_implementation_changes(args.id, args.comment)
     else:
         data = client.get(args.id)
     return json.dumps(data, ensure_ascii=False, indent=2)

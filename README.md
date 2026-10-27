@@ -673,12 +673,12 @@ notepad settings.json
 }
 ```
 
-## 📝 스펙 워크플로우 (PRD → 기술문서 → SPEC_APPROVED)
+## 📝 스펙 워크플로우 (PRD → 기술문서 → SPEC_APPROVED → 구현 → IMPLEMENTED)
 
 docs-portal의 스펙 API(ARCH-0004)를 MCP 도구와 CLI로 부른다. 둘 다 `clients/docs_portal_client.py`를 공유하고, 상태 전이 판단은 서버가 한다.
 
 환경변수: `DOCS_PORTAL_URL`(기본 `http://localhost:8080`), `DOCS_PORTAL_USER`, `DOCS_PORTAL_PASSWORD`.
-AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(`planner`)은 PRD 작성·승인과 영역 선언, 영역 계정(`backend`=BE, `frontend`=FE, `data`=DATA)은 해당 영역 기술문서의 작성·제출·검토를 한다. 역할이 없으면 403 메시지가 나온다. 사람마다 자기 계정 환경변수로 MCP 서버나 CLI를 띄운다.
+AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(`planner`)은 PRD 작성·승인과 영역 선언, 영역 계정(`backend`=BE, `frontend`=FE, `data`=DATA)은 해당 영역 기술문서의 작성·제출·검토를 한다. 구현 승인은 검토자 계정(`reviewer`/`reviewer123`, REVIEWER 역할)만 한다. 역할이 없으면 403 메시지가 나온다. 사람마다 자기 계정 환경변수로 MCP 서버나 CLI를 띄운다.
 
 ### MCP 도구 흐름
 
@@ -687,6 +687,11 @@ AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(
 3. 영역마다 `get_tech_template` → `get_spec`(PRD 본문) → PRD에서 도출해 작성 → `create_tech_doc` → `update_spec`(또는 `update_prd`) 반복 → 작성자 확인 후 `submit_tech_doc`.
 4. 검토는 영역 담당자만 한다. 담당자가 명시적으로 결정한 뒤에만 `approve_tech_doc` 또는 `request_tech_doc_changes`(코멘트 필수). 변경 요청이면 `get_spec` 이력을 읽고 `update_spec`으로 고쳐 다시 제출한다.
 5. 선언된 영역이 모두 승인되면 PRD가 자동으로 SPEC_APPROVED가 된다. PRD id로 `get_spec`을 불러 확인한다.
+6. 구현은 PRD가 SPEC_APPROVED가 된 뒤에만 시작한다. 영역 담당자가 `start_implementation`(기술문서 id) → 기술문서대로 구현하고 PR 생성 → `link_pr`로 PR URL 연결 → `submit_implementation`. PR이 없으면 409다.
+7. 구현 검토와 승인은 REVIEWER가 명시적으로 결정한다. AI가 스스로 승인하지 않는다. `approve_implementation`(기술문서 IMPLEMENTED) 또는 `request_implementation_changes`(코멘트 필수, IN_IMPLEMENTATION으로 복귀). 변경 요청이면 `get_spec` 이력을 읽고 고쳐 다시 제출한다.
+8. 선언된 영역이 모두 IMPLEMENTED가 되면 PRD가 자동으로 IMPLEMENTED가 된다. PRD id로 `get_spec`을 불러 확인한다.
+
+PR 링크는 사람이 가리킨 근거일 뿐이며 서버가 GitHub에서 존재나 머지 여부를 검증하지 않는다. 연결된 링크는 `get_spec`의 `prLinks`(url, linkedBy, linkedAt)에 나온다.
 
 조회: `list_specs`(kind, status, prd_id 필터), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas가 있다.
 
@@ -708,7 +713,16 @@ python -m cli.specs update <techDocId> --body-file be.md        # DRAFT, CHANGES
 python -m cli.specs approve <techDocId>                         # 영역 담당자
 python -m cli.specs tech-list <prdId>
 python -m cli.specs list --prd-id <prdId> --kind TECH_BE --status APPROVED
-python -m cli.specs get <id>
+python -m cli.specs get <id>                                     # prLinks 포함
+
+# 구현 (PRD가 SPEC_APPROVED일 때, 영역 담당 계정)
+python -m cli.specs start-impl <techDocId>
+python -m cli.specs link-pr <techDocId> https://github.com/org/repo/pull/12
+python -m cli.specs submit-impl <techDocId>                     # PR이 없으면 409
+
+export DOCS_PORTAL_USER=reviewer DOCS_PORTAL_PASSWORD=reviewer123
+python -m cli.specs request-impl-changes <techDocId> --comment "사유"
+python -m cli.specs approve-impl <techDocId>                    # 모든 영역 완료 시 PRD가 IMPLEMENTED
 ```
 
 설치하면 `satc-specs`로도 실행된다. 서버의 409 사유(상태 위반, 미선언 영역, 중복 영역 등)와 403 사유는 메시지에 그대로 나오고 종료 코드는 1이다.
