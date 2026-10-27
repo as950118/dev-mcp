@@ -3,7 +3,7 @@
 
 사용: python -m cli.specs template|create|update|approve|list|get
       tech-areas|tech-template|tech-create|tech-list|submit|request-changes
-      start-impl|link-pr|submit-impl|approve-impl|request-impl-changes
+      start-impl|link-pr|unlink-pr|submit-impl|approve-impl|request-impl-changes
 환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data, reviewer 계정).
 """
 import argparse
@@ -77,6 +77,10 @@ def _parser() -> argparse.ArgumentParser:
     lp.add_argument("id")
     lp.add_argument("url")
 
+    up = sub.add_parser("unlink-pr", help="구현 PR URL 연결 해제 (IN_IMPLEMENTATION, 영역 담당 역할)")
+    up.add_argument("id")
+    up.add_argument("url")
+
     su = sub.add_parser("submit-impl", help="구현 검토 제출 (IN_IMPLEMENTATION → IMPL_IN_REVIEW)")
     su.add_argument("id")
     su.add_argument("--comment")
@@ -121,6 +125,8 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         data = client.start_implementation(args.id, args.comment)
     elif args.command == "link-pr":
         data = client.link_pr(args.id, args.url)
+    elif args.command == "unlink-pr":
+        data = client.unlink_pr(args.id, args.url)
     elif args.command == "submit-impl":
         data = client.submit_implementation(args.id, args.comment)
     elif args.command == "approve-impl":

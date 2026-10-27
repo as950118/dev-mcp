@@ -14,7 +14,7 @@ MCP_INSTRUCTIONS = """
         1) PRD 작성: get_prd_template → create_prd → update_prd 반복 → approve_prd. 비어 있는 섹션은 추측하지 말고 기획자에게 물어라.
         2) 기술문서 전에 반드시 set_tech_areas로 필요한 영역(BE, FE, DATA)을 먼저 선언해라(PRD_APPROVED 이후, 기획자에게 물어서). 선언하지 않은 영역은 create_tech_doc이 거부된다.
         3) 영역마다: get_tech_template → get_spec(PRD) → create_tech_doc → update_spec 반복 → submit_tech_doc. 영역 담당자가 approve_tech_doc 또는 request_tech_doc_changes로 결정하고, 모든 영역이 승인되면 PRD가 SPEC_APPROVED가 된다.
-        4) 구현: start_implementation → link_pr → submit_implementation → REVIEWER가 approve_implementation 또는 request_implementation_changes. 모든 영역이 승인되면 PRD가 IMPLEMENTED가 된다.
+        4) 구현: start_implementation → link_pr(잘못 붙인 링크는 구현 중에만 unlink_pr) → submit_implementation → REVIEWER가 approve_implementation 또는 request_implementation_changes. 모든 영역이 승인되면 PRD가 IMPLEMENTED가 된다.
         문서 id와 상태는 list_specs, list_tech_docs, get_spec으로 확인해라.
 
     """

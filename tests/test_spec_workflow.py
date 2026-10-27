@@ -372,3 +372,34 @@ def test_server_instructions_cover_spec_workflow_without_dead_tool():
 
     assert "project_meta" not in MCP_INSTRUCTIONS
     assert "set_tech_areas" in MCP_INSTRUCTIONS and "SPEC_APPROVED" in MCP_INSTRUCTIONS
+
+
+def test_unlink_pr_sends_delete_with_url_query():
+    client, s = make(LOGIN, FakeResponse(200, {"prLinks": []}))
+    assert client.unlink_pr("D1", "https://github.com/o/r/pull/1") == {"prLinks": []}
+    assert _req(s.calls[-1]) == ("DELETE", "/api/v1/specs/D1/pr-links", {"params": {"url": "https://github.com/o/r/pull/1"}})
+
+
+def test_cli_unlink_pr_and_409_after_submit(capsys):
+    client, s = make(LOGIN, FakeResponse(200, {"status": "IN_IMPLEMENTATION", "prLinks": []}),
+                     FakeResponse(409, error="현재 상태(IMPL_IN_REVIEW)에서는 UNLINK_PR 할 수 없습니다."))
+    assert cli.main(["unlink-pr", "D1", "https://github.com/o/r/pull/1"], client) == 0
+    assert '"prLinks": []' in capsys.readouterr().out
+    assert s.calls[-1][0] == "DELETE" and s.calls[-1][3]["params"] == {"url": "https://github.com/o/r/pull/1"}
+    assert cli.main(["unlink-pr", "D1", "https://github.com/o/r/pull/1"], client) == 1
+    assert "IMPL_IN_REVIEW" in capsys.readouterr().err
+
+
+def test_mcp_unlink_pr_tool_maps_success_and_403():
+    from fastmcp import FastMCP
+    import asyncio
+    from tools import spec_workflow_tools as mod
+
+    client, _ = make(LOGIN, FakeResponse(200, {"prLinks": []}), FakeResponse(403, error="이 작업을 수행할 역할이 없습니다: UNLINK_PR"))
+    mod.DocsPortalClient = lambda: client
+    mcp = FastMCP("t")
+    mod.setup_spec_workflow_tools(mcp)
+    tools = asyncio.run(mcp.get_tools())
+    assert tools["unlink_pr"].fn("D1", "https://github.com/o/r/pull/1") == {"status": "success", "data": {"prLinks": []}}
+    err = tools["unlink_pr"].fn("D1", "https://github.com/o/r/pull/1")
+    assert err["status"] == "error" and err["http_status"] == 403 and "UNLINK_PR" in err["message"]
