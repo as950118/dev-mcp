@@ -22,7 +22,7 @@ def _read_body(path: Optional[str]) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="specs", description="docs-portal PRD 스펙 워크플로우")
+    p = argparse.ArgumentParser(prog="satc-specs", description="docs-portal PRD 스펙 워크플로우")
     sub = p.add_subparsers(dest="command", required=True)
 
     sub.add_parser("template", help="PRD 양식(markdown) 출력")

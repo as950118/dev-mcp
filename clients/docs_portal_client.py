@@ -150,4 +150,6 @@ class DocsPortalClient:
     def _message(status: int, envelope: Any) -> str:
         detail = envelope.get("errorMessage") if isinstance(envelope, dict) else None
         prefix = _ERROR_PREFIX.get(status, f"docs-portal 오류(HTTP {status})")
-        return f"{prefix}: {detail}" if detail else prefix
+        if not detail:
+            return prefix
+        return detail if prefix in detail else f"{prefix}: {detail}"

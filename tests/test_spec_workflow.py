@@ -331,3 +331,44 @@ def test_mcp_implementation_tools_registered_and_map_errors():
     assert tools["start_implementation"].fn("D1")["data"]["status"] == "IN_IMPLEMENTATION"
     err = tools["approve_implementation"].fn("D1")
     assert err["http_status"] == 403 and "REVIEWER" in err["message"]
+
+
+def test_404_does_not_double_prefix_when_server_message_already_says_it():
+    client, _ = make(LOGIN, FakeResponse(404, error="스펙 문서를 찾을 수 없습니다: nope"))
+    with pytest.raises(PortalError) as e:
+        client.get("nope")
+    assert str(e.value) == "스펙 문서를 찾을 수 없습니다: nope"
+
+
+def test_cli_usage_uses_installed_command_name(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--help"], None)
+    assert "usage: satc-specs" in capsys.readouterr().out
+
+
+def _spec_tools():
+    from fastmcp import FastMCP
+    import asyncio
+    from tools import spec_workflow_tools as mod
+
+    mod.DocsPortalClient = lambda: None
+    mcp = FastMCP("t")
+    mod.setup_spec_workflow_tools(mcp)
+    return asyncio.run(mcp.get_tools())
+
+
+def test_spec_tool_schemas_describe_every_argument_and_constrain_area():
+    tools = _spec_tools()
+    for name, tool in tools.items():
+        for arg, prop in tool.parameters["properties"].items():
+            assert prop.get("description"), f"{name}.{arg}"
+    assert tools["create_tech_doc"].parameters["properties"]["area"]["enum"] == ["BE", "FE", "DATA"]
+    assert tools["get_tech_template"].parameters["properties"]["area"]["enum"] == ["BE", "FE", "DATA"]
+    assert tools["set_tech_areas"].parameters["properties"]["areas"]["items"]["enum"] == ["BE", "FE", "DATA"]
+
+
+def test_server_instructions_cover_spec_workflow_without_dead_tool():
+    from primitives.prompts import MCP_INSTRUCTIONS
+
+    assert "project_meta" not in MCP_INSTRUCTIONS
+    assert "set_tech_areas" in MCP_INSTRUCTIONS and "SPEC_APPROVED" in MCP_INSTRUCTIONS

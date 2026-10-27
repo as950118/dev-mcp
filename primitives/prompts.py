@@ -8,11 +8,15 @@ from typing import Dict, Any, Tuple, Optional
 
 # MCP 서버 지침
 MCP_INSTRUCTIONS = """
-    
-     RULES:
-        1) 모든 작업 시작 전에 반드시 project_meta()를 호출하여 프로젝트 메타 정보를 가져와라.
-        2) 이후 다른 tool 호출 시 project_meta에서 받은 데이터를 파라미터로 넘겨라.
-     
+
+     SPEC WORKFLOW (PRD → 기술문서 → 구현 승인):
+        PRD 상태는 DRAFT → PRD_APPROVED → SPEC_APPROVED → IMPLEMENTED 순서로만 진행된다. 승인과 상태 전이는 서버가 판단하고, 승인 도구는 사람이 명시적으로 승인하겠다고 말한 뒤에만 호출한다.
+        1) PRD 작성: get_prd_template → create_prd → update_prd 반복 → approve_prd. 비어 있는 섹션은 추측하지 말고 기획자에게 물어라.
+        2) 기술문서 전에 반드시 set_tech_areas로 필요한 영역(BE, FE, DATA)을 먼저 선언해라(PRD_APPROVED 이후, 기획자에게 물어서). 선언하지 않은 영역은 create_tech_doc이 거부된다.
+        3) 영역마다: get_tech_template → get_spec(PRD) → create_tech_doc → update_spec 반복 → submit_tech_doc. 영역 담당자가 approve_tech_doc 또는 request_tech_doc_changes로 결정하고, 모든 영역이 승인되면 PRD가 SPEC_APPROVED가 된다.
+        4) 구현: start_implementation → link_pr → submit_implementation → REVIEWER가 approve_implementation 또는 request_implementation_changes. 모든 영역이 승인되면 PRD가 IMPLEMENTED가 된다.
+        문서 id와 상태는 list_specs, list_tech_docs, get_spec으로 확인해라.
+
     """
 
 
