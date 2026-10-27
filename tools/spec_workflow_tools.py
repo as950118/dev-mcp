@@ -6,6 +6,8 @@ PRD 흐름: get_prd_template → 기획자와 대화로 모든 섹션 채움 →
 → 영역 담당자가 명시 결정한 뒤 approve_tech_doc 또는 request_tech_doc_changes → 모든 영역 승인 시 PRD가 SPEC_APPROVED
 구현 흐름: PRD SPEC_APPROVED 후 start_implementation → 구현, PR 생성 → link_pr(잘못 붙이면 unlink_pr) → submit_implementation
 → REVIEWER가 명시 결정한 뒤 approve_implementation 또는 request_implementation_changes → 모든 영역 구현 완료 시 PRD가 IMPLEMENTED
+승인 후 변경: create_prd_version → update_prd 반복 → 기획자 명시 승인 후 approve_prd(새 버전) → 구현 전 기술문서는 재검토,
+구현 단계 기술문서는 prdChanged 표시 → 영역 담당자가 영향 확인 뒤 acknowledge_prd_change
 """
 import logging
 from typing import Annotated, Any, Dict, List, Literal, Optional
@@ -71,19 +73,23 @@ def setup_spec_workflow_tools(mcp):
         PRD를 승인(DRAFT → PRD_APPROVED)하고 본문을 잠근다. 되돌릴 수 없다.
         기획자가 최종본을 확인하고 승인하겠다고 명시적으로 말한 뒤에만 호출한다. 기획자 확인 없이 스스로 호출하지 않는다.
         이미 승인된 문서에 다시 호출해도 성공으로 응답한다.
+        create_prd_version으로 만든 새 버전을 승인하면 직전 버전은 SUPERSEDED(읽기 전용)가 되고 기술문서가 새 버전으로 옮겨진다.
+        이때 APPROVED 기술문서는 IN_REVIEW로 돌아가 재승인이 필요하고, 구현 단계 기술문서는 상태 그대로 prdChanged 표시만 받는다.
         """
         return run(client.approve, spec_id, comment)
 
     @mcp.tool()
     def list_specs(
         kind: Annotated[Optional[str], Field(description="PRD | TECH_BE | TECH_FE | TECH_DATA (선택)")] = None,
-        status: Annotated[Optional[str], Field(description="PRD는 DRAFT | PRD_APPROVED | SPEC_APPROVED | IMPLEMENTED, 기술문서는 DRAFT | IN_REVIEW | CHANGES_REQUESTED | APPROVED | IN_IMPLEMENTATION | IMPL_IN_REVIEW | IMPLEMENTED (선택)")] = None,
+        status: Annotated[Optional[str], Field(description="PRD는 DRAFT | PRD_APPROVED | SPEC_APPROVED | IMPLEMENTED | SUPERSEDED, 기술문서는 DRAFT | IN_REVIEW | CHANGES_REQUESTED | APPROVED | IN_IMPLEMENTATION | IMPL_IN_REVIEW | IMPLEMENTED (선택)")] = None,
         prd_id: Annotated[Optional[str], Field(description="이 PRD에 딸린 문서만 (선택)")] = None,
+        all_versions: Annotated[bool, Field(description="true면 다음 버전으로 대체된 이전 PRD 버전도 포함. 기본은 최신 버전만")] = False,
     ) -> Dict[str, Any]:
         """
         스펙 문서 목록을 조회한다. 기존 PRD와 중복되는지 확인하거나 id를 찾을 때 사용한다.
+        기본은 최신 버전만 나온다(revision이 버전 번호). 기술문서의 prdChanged가 true면 부모 PRD가 새 버전으로 바뀐 뒤 아직 재승인이나 영향 확인을 하지 않은 것이다.
         """
-        return run(client.list, kind, status, prd_id)
+        return run(client.list, kind, status, prd_id, all_versions)
 
     @mcp.tool()
     def get_spec(
@@ -107,6 +113,18 @@ def setup_spec_workflow_tools(mcp):
         검토자가 변경을 요청했으면 get_spec으로 이력의 코멘트를 읽고 반영한 전체 본문을 넘긴 뒤 다시 submit_tech_doc을 호출한다.
         """
         return run(client.update, spec_id, body, title)
+
+    @mcp.tool()
+    def create_prd_version(
+        prd_id: Annotated[str, Field(description="승인된(PRD_APPROVED, SPEC_APPROVED, IMPLEMENTED) PRD의 id")],
+    ) -> Dict[str, Any]:
+        """
+        승인된 PRD를 고쳐야 할 때 현재 본문으로 새 버전(revision + 1)을 DRAFT로 만든다. 기획자(PLANNER) 계정만 가능하다.
+        기획자가 승인된 PRD를 바꾸겠다고 명시한 뒤에만 호출한다. 이미 작성 중인 새 버전이 있으면 새로 만들지 않고 그 초안을 돌려준다.
+        새 버전이 승인되기 전까지는 기존 버전이 유효하고 구현도 그대로 진행된다. 반환된 id로 update_prd를 반복한 뒤,
+        기획자가 승인하면 approve_prd(새 버전 id)를 호출한다. DRAFT나 이미 대체된(SUPERSEDED) 버전에서는 409다.
+        """
+        return run(client.create_prd_version, prd_id)
 
     @mcp.tool()
     def set_tech_areas(
@@ -258,6 +276,19 @@ def setup_spec_workflow_tools(mcp):
         get_spec(PRD id)의 status로 확인한다. 이미 IMPLEMENTED이면 다시 호출해도 성공이다.
         """
         return run(client.approve_implementation, spec_id, comment)
+
+    @mcp.tool()
+    def acknowledge_prd_change(
+        spec_id: Annotated[str, Field(description="prdChanged가 true인 구현 단계 기술문서 id")],
+        comment: Annotated[Optional[str], Field(description="영향 검토 결과 (선택)")] = None,
+    ) -> Dict[str, Any]:
+        """
+        부모 PRD가 새 버전으로 바뀐 뒤, 구현 단계(IN_IMPLEMENTATION, IMPL_IN_REVIEW, IMPLEMENTED) 기술문서의 영향을 확인했다고 기록해
+        prdChanged 표시를 지운다. 상태는 바뀌지 않는다. 해당 영역 역할 계정만 가능하다.
+        담당자가 get_spec으로 새 PRD 본문을 읽고 영향을 확인했다고 말한 뒤에만 호출한다. 구현 전 문서(IN_REVIEW 등)는 409이며 재승인으로 표시가 지워진다.
+        표시가 없으면 아무것도 바꾸지 않고 성공한다.
+        """
+        return run(client.acknowledge_prd_change, spec_id, comment)
 
     @mcp.tool()
     def request_implementation_changes(

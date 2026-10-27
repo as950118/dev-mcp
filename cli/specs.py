@@ -4,6 +4,7 @@
 사용: python -m cli.specs template|create|update|approve|list|get
       tech-areas|tech-template|tech-create|tech-list|submit|request-changes
       start-impl|link-pr|unlink-pr|submit-impl|approve-impl|request-impl-changes
+      new-version|ack-prd-change
 환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data, reviewer 계정).
 """
 import argparse
@@ -44,6 +45,7 @@ def _parser() -> argparse.ArgumentParser:
     ls.add_argument("--kind", help="PRD | TECH_BE | TECH_FE | TECH_DATA")
     ls.add_argument("--status")
     ls.add_argument("--prd-id")
+    ls.add_argument("--all-versions", action="store_true", help="이전(대체된) PRD 버전도 포함")
 
     ta = sub.add_parser("tech-areas", help="PRD의 필요 기술문서 영역 선언 (PLANNER)")
     ta.add_argument("prd_id")
@@ -93,6 +95,13 @@ def _parser() -> argparse.ArgumentParser:
     ri.add_argument("id")
     ri.add_argument("--comment", required=True)
 
+    nv = sub.add_parser("new-version", help="승인된 PRD의 새 버전 초안 생성 (PLANNER). 이미 초안이 있으면 그 초안")
+    nv.add_argument("prd_id")
+
+    ak = sub.add_parser("ack-prd-change", help="PRD 변경의 구현 영향 확인 기록 (구현 단계, 영역 담당 역할)")
+    ak.add_argument("id")
+    ak.add_argument("--comment")
+
     g = sub.add_parser("get", help="문서 상세")
     g.add_argument("id")
     return p
@@ -110,7 +119,7 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
     elif args.command == "approve":
         data = client.approve(args.id, args.comment)
     elif args.command == "list":
-        data = client.list(args.kind, args.status, args.prd_id)
+        data = client.list(args.kind, args.status, args.prd_id, args.all_versions)
     elif args.command == "tech-areas":
         data = client.set_tech_areas(args.prd_id, [a.strip() for a in args.areas.split(",") if a.strip()])
     elif args.command == "tech-create":
@@ -133,6 +142,10 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         data = client.approve_implementation(args.id, args.comment)
     elif args.command == "request-impl-changes":
         data = client.request_implementation_changes(args.id, args.comment)
+    elif args.command == "new-version":
+        data = client.create_prd_version(args.prd_id)
+    elif args.command == "ack-prd-change":
+        data = client.acknowledge_prd_change(args.id, args.comment)
     else:
         data = client.get(args.id)
     return json.dumps(data, ensure_ascii=False, indent=2)
