@@ -14,7 +14,7 @@ TIMEOUT = 30
 _ERROR_PREFIX = {
     400: "요청이 올바르지 않습니다",
     401: "로그인에 실패했거나 세션이 만료되었습니다",
-    403: "이 작업을 수행할 권한(역할)이 없습니다. 작업에 맞는 계정(PLANNER 또는 해당 영역의 BACKEND/FRONTEND/DATA)으로 로그인해야 합니다",
+    403: "이 작업을 수행할 권한(역할)이 없습니다. 작업에 맞는 계정(PLANNER, 해당 영역의 BACKEND/FRONTEND/DATA, 구현 승인은 REVIEWER)으로 로그인해야 합니다",
     404: "문서를 찾을 수 없습니다",
     409: "현재 문서 상태에서는 수행할 수 없습니다",
 }
@@ -82,6 +82,23 @@ class DocsPortalClient:
 
     def request_changes(self, spec_id: str, comment: str) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/request-changes", json={"comment": comment})
+
+    def start_implementation(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/start-implementation", json={"comment": comment})
+
+    def link_pr(self, spec_id: str, url: str) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/pr-links", json={"url": url})
+
+    def submit_implementation(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/submit-implementation", json={"comment": comment})
+
+    def approve_implementation(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/approve-implementation", json={"comment": comment})
+
+    def request_implementation_changes(self, spec_id: str, comment: str) -> Dict[str, Any]:
+        return self._call(
+            "POST", f"/api/v1/specs/{spec_id}/request-implementation-changes", json={"comment": comment}
+        )
 
     def get(self, spec_id: str) -> Dict[str, Any]:
         return self._call("GET", f"/api/v1/specs/{spec_id}")
