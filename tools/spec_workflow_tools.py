@@ -4,6 +4,8 @@
 PRD 흐름: get_prd_template → 기획자와 대화로 모든 섹션 채움 → create_prd → update_prd 반복 → 기획자 명시 승인 후 approve_prd
 기술문서 흐름: set_tech_areas → (영역마다) get_tech_template, get_spec(PRD) → create_tech_doc → update_spec 반복 → submit_tech_doc
 → 영역 담당자가 명시 결정한 뒤 approve_tech_doc 또는 request_tech_doc_changes → 모든 영역 승인 시 PRD가 SPEC_APPROVED
+구현 흐름: PRD SPEC_APPROVED 후 start_implementation → 구현, PR 생성 → link_pr → submit_implementation
+→ REVIEWER가 명시 결정한 뒤 approve_implementation 또는 request_implementation_changes → 모든 영역 구현 완료 시 PRD가 IMPLEMENTED
 """
 import logging
 from typing import Any, Dict, List, Optional
@@ -80,7 +82,7 @@ def setup_spec_workflow_tools(mcp):
 
         Args:
             kind: PRD | TECH_BE | TECH_FE | TECH_DATA (선택)
-            status: PRD는 DRAFT | PRD_APPROVED | SPEC_APPROVED, 기술문서는 DRAFT | IN_REVIEW | CHANGES_REQUESTED | APPROVED (선택)
+            status: PRD는 DRAFT | PRD_APPROVED | SPEC_APPROVED | IMPLEMENTED, 기술문서는 DRAFT | IN_REVIEW | CHANGES_REQUESTED | APPROVED | IN_IMPLEMENTATION | IMPL_IN_REVIEW | IMPLEMENTED (선택)
             prd_id: 이 PRD에 딸린 문서만 (선택)
         """
         return run(client.list, kind, status, prd_id)
@@ -88,8 +90,8 @@ def setup_spec_workflow_tools(mcp):
     @mcp.tool()
     def get_spec(spec_id: str) -> Dict[str, Any]:
         """
-        스펙 문서 한 건의 kind, status, prdId, techAreas, 본문, 버전, 변경 이력을 조회한다. 수정 전에 최신 본문을 읽을 때 사용한다.
-        기술문서를 쓰기 전에 승인된 PRD 본문을 읽을 때, 그리고 모든 영역 승인 후 PRD가 SPEC_APPROVED가 됐는지 확인할 때도 쓴다.
+        스펙 문서 한 건의 kind, status, prdId, techAreas, prLinks(연결된 PR URL, 연결자, 시각), 본문, 버전, 변경 이력을 조회한다. 수정 전에 최신 본문을 읽을 때 사용한다.
+        기술문서를 쓰기 전에 승인된 PRD 본문을 읽을 때, 그리고 모든 영역 승인 후 PRD가 SPEC_APPROVED가, 모든 영역 구현 승인 후 IMPLEMENTED가 됐는지 확인할 때도 쓴다.
 
         Args:
             spec_id: 문서 id (PRD 또는 기술문서)
@@ -203,3 +205,71 @@ def setup_spec_workflow_tools(mcp):
             comment: 변경이 필요한 구체적 사유 (필수)
         """
         return run(client.request_changes, spec_id, comment)
+
+    @mcp.tool()
+    def start_implementation(spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        """
+        구현 단계의 시작(APPROVED → IN_IMPLEMENTATION). 부모 PRD가 SPEC_APPROVED일 때만 가능하고, 아니면 409다.
+        해당 영역 담당 역할 계정(BE=BACKEND, FE=FRONTEND, DATA=DATA)만 호출한다.
+        시작한 뒤에는 승인된 기술문서(get_spec)대로 구현하고, PR을 연 다음 link_pr로 그 URL을 연결하고 submit_implementation으로 제출한다.
+        이미 IN_IMPLEMENTATION이면 다시 호출해도 성공이다.
+
+        Args:
+            spec_id: 승인된 기술문서 id
+            comment: 시작 코멘트 (선택)
+        """
+        return run(client.start_implementation, spec_id, comment)
+
+    @mcp.tool()
+    def link_pr(spec_id: str, url: str) -> Dict[str, Any]:
+        """
+        IN_IMPLEMENTATION 상태 기술문서에 구현 PR의 URL을 연결한다. 영역 담당 역할 계정만 가능하다.
+        http/https URL만 허용하고 형식이 틀리면 400이다. 같은 URL을 다시 연결해도 성공이다(중복 추가 없음).
+        PR 링크는 사람이 가리킨 근거일 뿐이며 GitHub에서 PR의 존재나 머지 여부를 서버가 검증하지 않는다.
+        연결된 링크는 get_spec 응답의 prLinks에서 확인한다. submit_implementation 전에 PR이 1개 이상 있어야 한다.
+
+        Args:
+            spec_id: 기술문서 id
+            url: PR URL (예: https://github.com/org/repo/pull/12)
+        """
+        return run(client.link_pr, spec_id, url)
+
+    @mcp.tool()
+    def submit_implementation(spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        """
+        구현을 REVIEWER 검토에 제출한다(IN_IMPLEMENTATION → IMPL_IN_REVIEW). 영역 담당 역할 계정만 가능하다.
+        연결된 PR이 없으면 409(먼저 link_pr)다. 구현이 끝났다고 담당자가 확인한 뒤에만 호출한다.
+        이미 IMPL_IN_REVIEW이면 다시 호출해도 성공이다. 변경 요청을 받았다면 get_spec 이력의 코멘트를 반영해 고친 뒤 다시 제출한다.
+
+        Args:
+            spec_id: 기술문서 id
+            comment: 제출 코멘트 (선택)
+        """
+        return run(client.submit_implementation, spec_id, comment)
+
+    @mcp.tool()
+    def approve_implementation(spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        """
+        구현을 승인한다(IMPL_IN_REVIEW → IMPLEMENTED). REVIEWER 역할 계정만 가능하다(다른 역할은 403).
+        REVIEWER가 PR과 구현을 검토하고 승인하겠다고 명시적으로 말한 뒤에만 호출한다. AI가 스스로 승인을 결정하거나
+        구현을 제출한 계정으로 우회하지 않는다. 선언된 모든 영역이 IMPLEMENTED가 되면 PRD가 자동으로 IMPLEMENTED가 되며
+        get_spec(PRD id)의 status로 확인한다. 이미 IMPLEMENTED이면 다시 호출해도 성공이다.
+
+        Args:
+            spec_id: 기술문서 id
+            comment: 승인 코멘트 (선택)
+        """
+        return run(client.approve_implementation, spec_id, comment)
+
+    @mcp.tool()
+    def request_implementation_changes(spec_id: str, comment: str) -> Dict[str, Any]:
+        """
+        검토 중인 구현에 변경을 요청한다(IMPL_IN_REVIEW → IN_IMPLEMENTATION). REVIEWER 역할 계정만 가능하다.
+        REVIEWER가 변경이 필요하다고 명시적으로 결정하고 사유를 말한 뒤에만 호출한다. 코멘트는 필수이며 비면 400이다.
+        담당자는 get_spec 이력에서 이 코멘트를 읽고 구현을 고친 뒤 submit_implementation으로 다시 제출한다.
+
+        Args:
+            spec_id: 기술문서 id
+            comment: 변경이 필요한 구체적 사유 (필수)
+        """
+        return run(client.request_implementation_changes, spec_id, comment)
