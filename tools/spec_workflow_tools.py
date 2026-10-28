@@ -4,7 +4,7 @@
 PRD 흐름: get_prd_template → 기획자와 대화로 모든 섹션 채움 → create_prd → update_prd 반복 → 기획자 명시 승인 후 approve_prd
 기술문서 흐름: set_tech_areas → (영역마다) get_tech_template, get_spec(PRD) → create_tech_doc → update_spec 반복 → submit_tech_doc
 → 영역 담당자가 명시 결정한 뒤 approve_tech_doc 또는 request_tech_doc_changes → 모든 영역 승인 시 PRD가 SPEC_APPROVED
-구현 흐름: PRD SPEC_APPROVED 후 start_implementation → 구현, PR 생성 → link_pr → submit_implementation
+구현 흐름: PRD SPEC_APPROVED 후 start_implementation → 구현, PR 생성 → link_pr(잘못 붙이면 unlink_pr) → submit_implementation
 → REVIEWER가 명시 결정한 뒤 approve_implementation 또는 request_implementation_changes → 모든 영역 구현 완료 시 PRD가 IMPLEMENTED
 """
 import logging
@@ -220,6 +220,19 @@ def setup_spec_workflow_tools(mcp):
         연결된 링크는 get_spec 응답의 prLinks에서 확인한다. submit_implementation 전에 PR이 1개 이상 있어야 한다.
         """
         return run(client.link_pr, spec_id, url)
+
+    @mcp.tool()
+    def unlink_pr(
+        spec_id: Annotated[str, Field(description="기술문서 id")],
+        url: Annotated[str, Field(description="연결 해제할 PR URL (get_spec의 prLinks[].url 그대로)")],
+    ) -> Dict[str, Any]:
+        """
+        IN_IMPLEMENTATION 상태 기술문서에서 잘못 연결한 PR URL 하나를 뗀다. 영역 담당 역할 계정만 가능하다(다른 역할은 403).
+        구현 검토에 제출한 뒤(IMPL_IN_REVIEW, IMPLEMENTED)의 링크는 검토 근거라 뗄 수 없고 409다.
+        담당자가 어떤 링크를 지울지 명시한 뒤에만 호출한다. 연결돼 있지 않은 URL이면 아무것도 바꾸지 않고 성공한다.
+        해제는 이력(UNLINK_PR)에 남는다. 마지막 링크를 떼면 다시 link_pr 하기 전까지 submit_implementation이 409다.
+        """
+        return run(client.unlink_pr, spec_id, url)
 
     @mcp.tool()
     def submit_implementation(

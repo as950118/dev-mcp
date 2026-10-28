@@ -89,6 +89,9 @@ class DocsPortalClient:
     def link_pr(self, spec_id: str, url: str) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/pr-links", json={"url": url})
 
+    def unlink_pr(self, spec_id: str, url: str) -> Dict[str, Any]:
+        return self._call("DELETE", f"/api/v1/specs/{spec_id}/pr-links", params={"url": url})
+
     def submit_implementation(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/submit-implementation", json={"comment": comment})
 
