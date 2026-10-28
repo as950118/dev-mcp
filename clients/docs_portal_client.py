@@ -35,12 +35,14 @@ class DocsPortalClient:
         username: Optional[str] = None,
         password: Optional[str] = None,
         session: Optional[requests.Session] = None,
+        token: Optional[str] = None,
     ):
         self.base_url = (base_url or os.getenv("DOCS_PORTAL_URL") or DEFAULT_URL).rstrip("/")
         self.username = username or os.getenv("DOCS_PORTAL_USER")
         self.password = password or os.getenv("DOCS_PORTAL_PASSWORD")
         self._http = session or requests.Session()
         self._token: Optional[str] = None
+        self._request_token = token
 
     def get_template(self) -> Dict[str, Any]:
         return self._call("GET", "/api/v1/specs/templates/prd")
@@ -120,7 +122,11 @@ class DocsPortalClient:
 
     def _login(self) -> str:
         if not self.username or not self.password:
-            raise PortalError("DOCS_PORTAL_USER, DOCS_PORTAL_PASSWORD 환경변수를 설정하세요.", 401)
+            raise PortalError(
+                "docs-portal 인증 정보가 없습니다. MCP 클라이언트 설정에 'Authorization: Bearer <포털 토큰>' 헤더를 넣거나 "
+                "DOCS_PORTAL_USER, DOCS_PORTAL_PASSWORD 환경변수를 설정하세요.",
+                401,
+            )
         body = self._send(
             "POST",
             "/api/v1/auth/login",
@@ -133,6 +139,9 @@ class DocsPortalClient:
         return token
 
     def _call(self, method: str, path: str, **kwargs) -> Any:
+        # 요청자가 준 토큰이 거부되면 환경변수 계정으로 바꿔 시도하지 않는다. 다른 사람으로 행동하게 되기 때문이다
+        if self._request_token:
+            return self._send(method, path, token=self._request_token, **kwargs)
         token = self._token or self._login()
         try:
             return self._send(method, path, token=token, **kwargs)

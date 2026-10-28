@@ -678,7 +678,37 @@ notepad settings.json
 docs-portal의 스펙 API(ARCH-0004)를 MCP 도구와 CLI로 부른다. 둘 다 `clients/docs_portal_client.py`를 공유하고, 상태 전이 판단은 서버가 한다.
 
 환경변수: `DOCS_PORTAL_URL`(기본 `http://localhost:8080`), `DOCS_PORTAL_USER`, `DOCS_PORTAL_PASSWORD`.
-AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(`planner`)은 PRD 작성·승인과 영역 선언, 영역 계정(`backend`=BE, `frontend`=FE, `data`=DATA)은 해당 영역 기술문서의 작성·제출·검토를 한다. 구현 승인은 검토자 계정(`reviewer`/`reviewer123`, REVIEWER 역할)만 한다. 역할이 없으면 403 메시지가 나온다. 사람마다 자기 계정 환경변수로 MCP 서버나 CLI를 띄운다.
+AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(`planner`)은 PRD 작성·승인과 영역 선언, 영역 계정(`backend`=BE, `frontend`=FE, `data`=DATA)은 해당 영역 기술문서의 작성·제출·검토를 한다. 구현 승인은 검토자 계정(`reviewer`/`reviewer123`, REVIEWER 역할)만 한다. 역할이 없으면 403 메시지가 나온다. 공유 MCP 서버(HTTP)는 요청마다 사용자 토큰으로 포털을 부르고, CLI와 stdio MCP는 계정 환경변수로 로그인한다.
+
+### 사용자별 인증 (HTTP MCP)
+
+HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <포털 토큰>` 헤더를 그대로 포털에 넘긴다. 포털은 그 토큰의 사용자와 역할로 판단하므로, 서버 하나를 여러 사람이 써도 각자 자기 계정으로 동작하고 이력(`get_spec`의 `events.actor`)에도 본인이 남는다.
+
+1. 포털 API로 로그인해 토큰을 받는다.
+
+   ```bash
+   curl -s -X POST http://localhost:8080/api/v1/auth/login \
+     -H 'Content-Type: application/json' \
+     -d '{"username":"planner","password":"planner123"}' | jq -r .data.token
+   ```
+
+2. MCP 클라이언트 설정에 헤더로 넣는다. Claude Code:
+
+   ```bash
+   claude mcp add --transport http satc http://localhost:5555/mcp --header "Authorization: Bearer <토큰>"
+   ```
+
+3. 토큰 유효기간은 12시간(포털 `DOCS_AUTH_TOKEN_TTL`)이다. 만료되면 401(`로그인에 실패했거나 세션이 만료되었습니다`)이 나오니 1~2를 다시 한다.
+
+헤더 처리 규칙:
+
+| 요청 | 동작 |
+| --- | --- |
+| `Authorization: Bearer <토큰>` 있음 | 그 토큰으로만 호출한다. 토큰이 만료·위조면 401이고, 환경변수 계정으로 대신 시도하지 않는다. |
+| `Authorization` 헤더가 Bearer 형식이 아님 | 401 |
+| 헤더 없음(stdio 포함) | `DOCS_PORTAL_USER`/`DOCS_PORTAL_PASSWORD`로 로그인한다. 둘 다 없으면 401 |
+
+주의: 토큰은 MCP 클라이언트 설정 파일(예: `~/.claude.json`)에 평문으로 저장된다. 이 방식은 로컬·신뢰 네트워크 전용이며, MCP 엔드포인트(5555)를 신뢰할 수 없는 네트워크에 노출하지 않는다. 서버는 토큰과 `Authorization` 헤더를 로그에 남기지 않는다.
 
 ### MCP 도구 흐름
 

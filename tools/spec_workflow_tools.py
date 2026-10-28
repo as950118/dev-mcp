@@ -10,8 +10,9 @@ PRD 흐름: get_prd_template → 기획자와 대화로 모든 섹션 채움 →
 구현 단계 기술문서는 prdChanged 표시 → 영역 담당자가 영향 확인 뒤 acknowledge_prd_change
 """
 import logging
-from typing import Annotated, Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Callable, Dict, List, Literal, Optional
 
+from fastmcp.server.dependencies import get_http_headers
 from pydantic import Field
 
 from clients.docs_portal_client import DocsPortalClient, PortalError
@@ -21,12 +22,24 @@ logger = logging.getLogger(__name__)
 Area = Literal["BE", "FE", "DATA"]
 
 
-def setup_spec_workflow_tools(mcp):
-    client = DocsPortalClient()
+def request_token() -> Optional[str]:
+    """HTTP 요청의 Authorization 헤더에서 포털 토큰을 꺼낸다. stdio처럼 헤더가 없으면 None."""
+    header = get_http_headers().get("authorization")
+    if header is None:
+        return None
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        raise PortalError("Authorization 헤더는 'Bearer <docs-portal 토큰>' 형식이어야 합니다.", 401)
+    return token.strip()
 
-    def run(fn, *args, **kwargs) -> Dict[str, Any]:
+
+def setup_spec_workflow_tools(mcp):
+    env_client = DocsPortalClient()
+
+    def run(call: Callable[[DocsPortalClient], Any]) -> Dict[str, Any]:
         try:
-            return {"status": "success", "data": fn(*args, **kwargs)}
+            token = request_token()
+            return {"status": "success", "data": call(DocsPortalClient(token=token) if token else env_client)}
         except PortalError as e:
             logger.error(f"스펙 API 실패: {e}")
             return {"status": "error", "http_status": e.status, "message": str(e)}
@@ -37,7 +50,7 @@ def setup_spec_workflow_tools(mcp):
         PRD(제품 요구사항 문서) 양식(markdown)을 가져온다. PRD 작성의 첫 단계로 항상 먼저 호출한다.
         양식의 모든 섹션을 기획자와의 대화로 채운 뒤 create_prd로 저장한다. 빈 섹션을 추측으로 채우지 말고 기획자에게 물어본다.
         """
-        return run(client.get_template)
+        return run(lambda c: c.get_template())
 
     @mcp.tool()
     def create_prd(
@@ -49,7 +62,7 @@ def setup_spec_workflow_tools(mcp):
         get_prd_template의 양식을 따라 모든 섹션을 기획자와 합의한 내용으로 채운 body(markdown)를 넘긴다.
         반환된 id로 이후 update_prd, approve_prd를 호출한다. 이 도구는 승인하지 않는다.
         """
-        return run(client.create, title, body)
+        return run(lambda c: c.create(title, body))
 
     @mcp.tool()
     def update_prd(
@@ -62,7 +75,7 @@ def setup_spec_workflow_tools(mcp):
         body는 변경 부분만이 아니라 문서 전체여야 한다. 승인된 PRD는 수정할 수 없고 409 오류가 반환된다.
         기술문서(DRAFT 또는 CHANGES_REQUESTED)에도 같은 동작이다. update_spec과 동일하다.
         """
-        return run(client.update, spec_id, body, title)
+        return run(lambda c: c.update(spec_id, body, title))
 
     @mcp.tool()
     def approve_prd(
@@ -76,7 +89,7 @@ def setup_spec_workflow_tools(mcp):
         create_prd_version으로 만든 새 버전을 승인하면 직전 버전은 SUPERSEDED(읽기 전용)가 되고 기술문서가 새 버전으로 옮겨진다.
         이때 APPROVED 기술문서는 IN_REVIEW로 돌아가 재승인이 필요하고, 구현 단계 기술문서는 상태 그대로 prdChanged 표시만 받는다.
         """
-        return run(client.approve, spec_id, comment)
+        return run(lambda c: c.approve(spec_id, comment))
 
     @mcp.tool()
     def list_specs(
@@ -89,7 +102,7 @@ def setup_spec_workflow_tools(mcp):
         스펙 문서 목록을 조회한다. 기존 PRD와 중복되는지 확인하거나 id를 찾을 때 사용한다.
         기본은 최신 버전만 나온다(revision이 버전 번호). 기술문서의 prdChanged가 true면 부모 PRD가 새 버전으로 바뀐 뒤 아직 재승인이나 영향 확인을 하지 않은 것이다.
         """
-        return run(client.list, kind, status, prd_id, all_versions)
+        return run(lambda c: c.list(kind, status, prd_id, all_versions))
 
     @mcp.tool()
     def get_spec(
@@ -99,7 +112,7 @@ def setup_spec_workflow_tools(mcp):
         스펙 문서 한 건의 kind, status, prdId, techAreas, prLinks(연결된 PR URL, 연결자, 시각), 본문, 버전, 변경 이력을 조회한다. 수정 전에 최신 본문을 읽을 때 사용한다.
         기술문서를 쓰기 전에 승인된 PRD 본문을 읽을 때, 그리고 모든 영역 승인 후 PRD가 SPEC_APPROVED가, 모든 영역 구현 승인 후 IMPLEMENTED가 됐는지 확인할 때도 쓴다.
         """
-        return run(client.get, spec_id)
+        return run(lambda c: c.get(spec_id))
 
     @mcp.tool()
     def update_spec(
@@ -112,7 +125,7 @@ def setup_spec_workflow_tools(mcp):
         기술문서는 DRAFT 또는 CHANGES_REQUESTED에서만 수정할 수 있고 결과는 항상 DRAFT다. 검토 중(IN_REVIEW)이나 승인된 문서는 409다.
         검토자가 변경을 요청했으면 get_spec으로 이력의 코멘트를 읽고 반영한 전체 본문을 넘긴 뒤 다시 submit_tech_doc을 호출한다.
         """
-        return run(client.update, spec_id, body, title)
+        return run(lambda c: c.update(spec_id, body, title))
 
     @mcp.tool()
     def create_prd_version(
@@ -124,7 +137,7 @@ def setup_spec_workflow_tools(mcp):
         새 버전이 승인되기 전까지는 기존 버전이 유효하고 구현도 그대로 진행된다. 반환된 id로 update_prd를 반복한 뒤,
         기획자가 승인하면 approve_prd(새 버전 id)를 호출한다. DRAFT나 이미 대체된(SUPERSEDED) 버전에서는 409다.
         """
-        return run(client.create_prd_version, prd_id)
+        return run(lambda c: c.create_prd_version(prd_id))
 
     @mcp.tool()
     def set_tech_areas(
@@ -138,7 +151,7 @@ def setup_spec_workflow_tools(mcp):
         SPEC_APPROVED 전에는 다시 호출해 영역을 바꿀 수 있다. 기획자 계정만 가능하다.
         응답의 status가 SPEC_APPROVED이면 이미 집계가 끝난 것이다.
         """
-        return run(client.set_tech_areas, prd_id, areas)
+        return run(lambda c: c.set_tech_areas(prd_id, areas))
 
     @mcp.tool()
     def get_tech_template(
@@ -149,7 +162,7 @@ def setup_spec_workflow_tools(mcp):
         그다음 get_spec으로 승인된 PRD 본문을 읽고, PRD 내용에서 도출한 내용으로 양식의 모든 섹션을 채운다.
         PRD에 없는 요구사항은 지어내지 말고 담당자에게 묻는다.
         """
-        return run(client.get_tech_template, area)
+        return run(lambda c: c.get_tech_template(area))
 
     @mcp.tool()
     def create_tech_doc(
@@ -164,7 +177,7 @@ def setup_spec_workflow_tools(mcp):
         이 AI는 로그인한 사용자의 권한으로 동작한다. 영역 담당자 계정이 아니면 그 담당자의 검토를 대신할 수 없다.
         반환된 id로 update_spec(또는 update_prd)을 반복하고, 작성자와 합의가 끝나면 submit_tech_doc을 호출한다.
         """
-        return run(client.create_tech_doc, prd_id, area, title, body)
+        return run(lambda c: c.create_tech_doc(prd_id, area, title, body))
 
     @mcp.tool()
     def list_tech_docs(
@@ -174,7 +187,7 @@ def setup_spec_workflow_tools(mcp):
         PRD에 딸린 기술문서 목록(영역, 상태, id)을 생성 순서로 조회한다. 어떤 영역이 아직 안 쓰였거나 검토 대기 중인지 확인할 때 쓴다.
         PRD 자체가 SPEC_APPROVED인지는 get_spec(prd_id)의 status로 확인한다.
         """
-        return run(client.list_tech_docs, prd_id)
+        return run(lambda c: c.list_tech_docs(prd_id))
 
     @mcp.tool()
     def submit_tech_doc(
@@ -186,7 +199,7 @@ def setup_spec_workflow_tools(mcp):
         제출하면 본문이 잠기고 영역 담당자가 검토한다. 같은 상태에서 다시 호출해도 성공이다.
         CHANGES_REQUESTED 문서는 update_spec으로 고치면 DRAFT가 되므로 그 뒤에 다시 제출한다.
         """
-        return run(client.submit, spec_id, comment)
+        return run(lambda c: c.submit(spec_id, comment))
 
     @mcp.tool()
     def approve_tech_doc(
@@ -199,7 +212,7 @@ def setup_spec_workflow_tools(mcp):
         AI가 스스로 승인을 결정하지 않는다. 마지막 영역까지 승인되면 PRD가 자동으로 SPEC_APPROVED가 되며,
         get_spec(PRD id)의 status로 확인한다. 이미 승인된 문서에 다시 호출해도 성공이다. approve_prd와 같은 API다.
         """
-        return run(client.approve, spec_id, comment)
+        return run(lambda c: c.approve(spec_id, comment))
 
     @mcp.tool()
     def request_tech_doc_changes(
@@ -211,7 +224,7 @@ def setup_spec_workflow_tools(mcp):
         담당자가 변경이 필요하다고 명시적으로 결정하고 사유를 말한 뒤에만 호출한다. 코멘트는 필수이며 비면 400이다.
         작성자는 get_spec의 이력에서 이 코멘트를 읽고 update_spec으로 고친 뒤 submit_tech_doc으로 다시 제출한다.
         """
-        return run(client.request_changes, spec_id, comment)
+        return run(lambda c: c.request_changes(spec_id, comment))
 
     @mcp.tool()
     def start_implementation(
@@ -224,7 +237,7 @@ def setup_spec_workflow_tools(mcp):
         시작한 뒤에는 승인된 기술문서(get_spec)대로 구현하고, PR을 연 다음 link_pr로 그 URL을 연결하고 submit_implementation으로 제출한다.
         이미 IN_IMPLEMENTATION이면 다시 호출해도 성공이다.
         """
-        return run(client.start_implementation, spec_id, comment)
+        return run(lambda c: c.start_implementation(spec_id, comment))
 
     @mcp.tool()
     def link_pr(
@@ -237,7 +250,7 @@ def setup_spec_workflow_tools(mcp):
         PR 링크는 사람이 가리킨 근거일 뿐이며 GitHub에서 PR의 존재나 머지 여부를 서버가 검증하지 않는다.
         연결된 링크는 get_spec 응답의 prLinks에서 확인한다. submit_implementation 전에 PR이 1개 이상 있어야 한다.
         """
-        return run(client.link_pr, spec_id, url)
+        return run(lambda c: c.link_pr(spec_id, url))
 
     @mcp.tool()
     def unlink_pr(
@@ -250,7 +263,7 @@ def setup_spec_workflow_tools(mcp):
         담당자가 어떤 링크를 지울지 명시한 뒤에만 호출한다. 연결돼 있지 않은 URL이면 아무것도 바꾸지 않고 성공한다.
         해제는 이력(UNLINK_PR)에 남는다. 마지막 링크를 떼면 다시 link_pr 하기 전까지 submit_implementation이 409다.
         """
-        return run(client.unlink_pr, spec_id, url)
+        return run(lambda c: c.unlink_pr(spec_id, url))
 
     @mcp.tool()
     def submit_implementation(
@@ -262,7 +275,7 @@ def setup_spec_workflow_tools(mcp):
         연결된 PR이 없으면 409(먼저 link_pr)다. 구현이 끝났다고 담당자가 확인한 뒤에만 호출한다.
         이미 IMPL_IN_REVIEW이면 다시 호출해도 성공이다. 변경 요청을 받았다면 get_spec 이력의 코멘트를 반영해 고친 뒤 다시 제출한다.
         """
-        return run(client.submit_implementation, spec_id, comment)
+        return run(lambda c: c.submit_implementation(spec_id, comment))
 
     @mcp.tool()
     def approve_implementation(
@@ -275,7 +288,7 @@ def setup_spec_workflow_tools(mcp):
         구현을 제출한 계정으로 우회하지 않는다. 선언된 모든 영역이 IMPLEMENTED가 되면 PRD가 자동으로 IMPLEMENTED가 되며
         get_spec(PRD id)의 status로 확인한다. 이미 IMPLEMENTED이면 다시 호출해도 성공이다.
         """
-        return run(client.approve_implementation, spec_id, comment)
+        return run(lambda c: c.approve_implementation(spec_id, comment))
 
     @mcp.tool()
     def acknowledge_prd_change(
@@ -288,7 +301,7 @@ def setup_spec_workflow_tools(mcp):
         담당자가 get_spec으로 새 PRD 본문을 읽고 영향을 확인했다고 말한 뒤에만 호출한다. 구현 전 문서(IN_REVIEW 등)는 409이며 재승인으로 표시가 지워진다.
         표시가 없으면 아무것도 바꾸지 않고 성공한다.
         """
-        return run(client.acknowledge_prd_change, spec_id, comment)
+        return run(lambda c: c.acknowledge_prd_change(spec_id, comment))
 
     @mcp.tool()
     def request_implementation_changes(
@@ -300,4 +313,4 @@ def setup_spec_workflow_tools(mcp):
         REVIEWER가 변경이 필요하다고 명시적으로 결정하고 사유를 말한 뒤에만 호출한다. 코멘트는 필수이며 비면 400이다.
         담당자는 get_spec 이력에서 이 코멘트를 읽고 구현을 고친 뒤 submit_implementation으로 다시 제출한다.
         """
-        return run(client.request_implementation_changes, spec_id, comment)
+        return run(lambda c: c.request_implementation_changes(spec_id, comment))
