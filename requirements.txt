@@ -17,3 +17,5 @@ elastic-transport==8.17.1
 elasticsearch==8.11.0
 PyMySQL==1.1.0
 opensearch-py==2.4.0
+# Authlib/joserfc가 끌어오는 cryptography 50.x arm64 wheel이 Apple Silicon Docker VM(SVE2/SME)에서 SIGILL로 죽음. uv.lock과 같은 버전으로 고정
+cryptography==46.0.1
