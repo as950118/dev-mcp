@@ -11,6 +11,7 @@ from fastmcp import FastMCP
 
 # 분리된 모듈들 import
 from config import MCP_SERVER_CONFIG
+from primitives.portal_auth import build_auth
 from primitives.prompts import MCP_INSTRUCTIONS
 from primitives.resources import setup_resources
 from primitives.tools import setup_tools
@@ -32,6 +33,7 @@ logger = logging.getLogger("FastMCPServer")
 mcp = FastMCP(
     name=MCP_SERVER_CONFIG["name"],
     instructions=MCP_INSTRUCTIONS,
+    auth=build_auth(os.environ),
 )
 # 서버 시작 전 초기화
 logger.info("MCP 서버 초기화 시작...")
