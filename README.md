@@ -691,9 +691,11 @@ AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(
 7. 구현 검토와 승인은 REVIEWER가 명시적으로 결정한다. AI가 스스로 승인하지 않는다. `approve_implementation`(기술문서 IMPLEMENTED) 또는 `request_implementation_changes`(코멘트 필수, IN_IMPLEMENTATION으로 복귀). 변경 요청이면 `get_spec` 이력을 읽고 고쳐 다시 제출한다.
 8. 선언된 영역이 모두 IMPLEMENTED가 되면 PRD가 자동으로 IMPLEMENTED가 된다. PRD id로 `get_spec`을 불러 확인한다.
 
+9. 승인된 PRD를 바꿔야 하면 `create_prd_version`(PLANNER) → `update_prd` 반복 → 기획자가 명시 승인하면 `approve_prd`(새 버전 id). 직전 버전은 SUPERSEDED(읽기 전용)가 되고 기술문서는 새 버전으로 옮겨진다. APPROVED 기술문서는 IN_REVIEW로 돌아가 영역 담당자가 다시 승인하고, 구현 단계 기술문서는 상태 그대로 `prdChanged: true` 표시만 받는다. 담당자가 영향을 확인하면 `acknowledge_prd_change`. PRD 집계는 같은 규칙으로 다시 계산된다.
+
 PR 링크는 사람이 가리킨 근거일 뿐이며 서버가 GitHub에서 존재나 머지 여부를 검증하지 않는다. 연결된 링크는 `get_spec`의 `prLinks`(url, linkedBy, linkedAt)에 나온다.
 
-조회: `list_specs`(kind, status, prd_id 필터), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas가 있다.
+조회: `list_specs`(kind, status, prd_id 필터, `all_versions`로 이전 버전 포함), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas, revision(PRD 버전 번호), supersedesId, prdChanged가 있다.
 
 도구 실패(포털 4xx/5xx 포함)는 MCP 오류(`isError=true`)로 돌아오고, 본문은 `{"status": "error", "http_status": 409, "message": "..."}` JSON이다. 모든 도구에 공통이며 `primitives/tool_errors.py`가 `status`가 `error`/`*_error`/`*_failed`이거나 `success`가 `false`인 응답을 오류로 바꾼다. CLI 동작과 종료 코드는 그대로다.
 
@@ -726,6 +728,15 @@ python -m cli.specs submit-impl <techDocId>                     # PR이 없으�
 export DOCS_PORTAL_USER=reviewer DOCS_PORTAL_PASSWORD=reviewer123
 python -m cli.specs request-impl-changes <techDocId> --comment "사유"
 python -m cli.specs approve-impl <techDocId>                    # 모든 영역 완료 시 PRD가 IMPLEMENTED
+
+# 승인 후 PRD 변경 (새 버전)
+export DOCS_PORTAL_USER=planner DOCS_PORTAL_PASSWORD=planner123
+python -m cli.specs new-version <prdId>                         # 이미 초안이 있으면 그 초안
+python -m cli.specs update <newPrdId> --body-file prd-v2.md
+python -m cli.specs approve <newPrdId>                          # 이전 버전 SUPERSEDED, 기술문서 재검토/표시
+python -m cli.specs list --kind PRD --all-versions
+export DOCS_PORTAL_USER=backend DOCS_PORTAL_PASSWORD=backend123
+python -m cli.specs ack-prd-change <techDocId> --comment "영향 없음"  # 구현 단계 문서
 ```
 
 설치하면 `satc-specs`로도 실행된다. 서버의 409 사유(상태 위반, 미선언 영역, 중복 영역 등)와 403 사유는 메시지에 그대로 나오고 종료 코드는 1이다.

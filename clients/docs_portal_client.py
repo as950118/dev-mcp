@@ -58,10 +58,22 @@ class DocsPortalClient:
         return self._call("POST", f"/api/v1/specs/{spec_id}/approve", json={"comment": comment})
 
     def list(
-        self, kind: Optional[str] = None, status: Optional[str] = None, prd_id: Optional[str] = None
+        self,
+        kind: Optional[str] = None,
+        status: Optional[str] = None,
+        prd_id: Optional[str] = None,
+        all_versions: bool = False,
     ) -> Any:
         params = {k: v for k, v in {"kind": kind, "status": status, "prdId": prd_id}.items() if v}
+        if all_versions:
+            params["allVersions"] = "true"
         return self._call("GET", "/api/v1/specs", params=params)
+
+    def create_prd_version(self, prd_id: str) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{prd_id}/new-version", json={})
+
+    def acknowledge_prd_change(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/acknowledge-prd-change", json={"comment": comment})
 
     def set_tech_areas(self, prd_id: str, areas: List[str]) -> Dict[str, Any]:
         return self._call("PUT", f"/api/v1/specs/{prd_id}/tech-areas", json={"areas": areas})

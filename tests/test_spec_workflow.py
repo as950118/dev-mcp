@@ -403,3 +403,62 @@ def test_mcp_unlink_pr_tool_maps_success_and_403():
     assert tools["unlink_pr"].fn("D1", "https://github.com/o/r/pull/1") == {"status": "success", "data": {"prLinks": []}}
     err = tools["unlink_pr"].fn("D1", "https://github.com/o/r/pull/1")
     assert err["status"] == "error" and err["http_status"] == 403 and "UNLINK_PR" in err["message"]
+
+
+def test_version_operations_send_expected_requests():
+    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(4)])
+    client.create_prd_version("P1")
+    client.acknowledge_prd_change("D1", "영향 없음")
+    client.list(kind="PRD", all_versions=True)
+    client.list(kind="PRD")
+    assert [_req(c) for c in s.calls[1:]] == [
+        ("POST", "/api/v1/specs/P1/new-version", {"json": {}}),
+        ("POST", "/api/v1/specs/D1/acknowledge-prd-change", {"json": {"comment": "영향 없음"}}),
+        ("GET", "/api/v1/specs", {"params": {"kind": "PRD", "allVersions": "true"}}),
+        ("GET", "/api/v1/specs", {"params": {"kind": "PRD"}}),
+    ]
+
+
+def test_cli_version_commands(capsys):
+    client, s = make(
+        LOGIN, FakeResponse(200, {"id": "P2", "revision": 2, "supersedesId": "P1", "status": "DRAFT"}),
+        FakeResponse(200, [{"id": "P2"}, {"id": "P1", "status": "SUPERSEDED"}]),
+        FakeResponse(200, {"id": "D1", "prdChanged": False}),
+        FakeResponse(409, error="현재 상태(SUPERSEDED)에서는 NEW_VERSION 할 수 없습니다."),
+    )
+    assert cli.main(["new-version", "P1"], client) == 0
+    assert '"supersedesId": "P1"' in capsys.readouterr().out
+    assert cli.main(["list", "--kind", "PRD", "--all-versions"], client) == 0
+    assert s.calls[-1][3]["params"] == {"kind": "PRD", "allVersions": "true"}
+    assert cli.main(["ack-prd-change", "D1", "--comment", "확인"], client) == 0
+    assert s.calls[-1][3]["json"] == {"comment": "확인"}
+    capsys.readouterr()
+    assert cli.main(["new-version", "P1"], client) == 1
+    assert "SUPERSEDED" in capsys.readouterr().err
+
+
+def test_mcp_version_tools_registered_and_map_errors():
+    from fastmcp import FastMCP
+    import asyncio
+    from tools import spec_workflow_tools as mod
+
+    client, s = make(
+        LOGIN, FakeResponse(200, {"id": "P2", "revision": 2}), FakeResponse(409, error="IN_REVIEW에서는 ACKNOWLEDGE_PRD_CHANGE 할 수 없습니다."),
+        FakeResponse(200, []),
+    )
+    mod.DocsPortalClient = lambda: client
+    mcp = FastMCP("t")
+    mod.setup_spec_workflow_tools(mcp)
+    tools = asyncio.run(mcp.get_tools())
+    assert tools["create_prd_version"].fn("P1") == {"status": "success", "data": {"id": "P2", "revision": 2}}
+    err = tools["acknowledge_prd_change"].fn("D1")
+    assert err["status"] == "error" and err["http_status"] == 409 and "ACKNOWLEDGE_PRD_CHANGE" in err["message"]
+    assert tools["list_specs"].fn("PRD", None, None, True)["status"] == "success"
+    assert s.calls[-1][3]["params"] == {"kind": "PRD", "allVersions": "true"}
+    assert tools["list_specs"].parameters["properties"]["all_versions"]["default"] is False
+
+
+def test_server_instructions_cover_prd_versions():
+    from primitives.prompts import MCP_INSTRUCTIONS
+
+    assert "create_prd_version" in MCP_INSTRUCTIONS and "acknowledge_prd_change" in MCP_INSTRUCTIONS
