@@ -28,6 +28,7 @@ from .analysis_utils import (
 )
 from .openapi_generators import generate_go_openapi, generate_java_openapi
 from .profiler import profile_go_performance
+from .tool_errors import ToolErrorMiddleware
 from .frontend_generator import FrontendGenerator, EntityConfig, generate_frontend_from_swagger, analyze_project_and_generate_adaptive_fsd
 
 logger = logging.getLogger("FastMCPServer")
@@ -36,7 +37,9 @@ progress = {}
 
 def setup_tools(mcp):
     """MCP Tool들을 등록하는 함수"""
-    
+
+    mcp.add_middleware(ToolErrorMiddleware())
+
     # MariaDB 도구들 등록
     setup_mariadb_tools(mcp)
     

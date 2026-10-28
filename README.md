@@ -695,6 +695,8 @@ PR 링크는 사람이 가리킨 근거일 뿐이며 서버가 GitHub에서 존�
 
 조회: `list_specs`(kind, status, prd_id 필터), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas가 있다.
 
+도구 실패(포털 4xx/5xx 포함)는 MCP 오류(`isError=true`)로 돌아오고, 본문은 `{"status": "error", "http_status": 409, "message": "..."}` JSON이다. 모든 도구에 공통이며 `primitives/tool_errors.py`가 `status`가 `error`/`*_error`/`*_failed`이거나 `success`가 `false`인 응답을 오류로 바꾼다. CLI 동작과 종료 코드는 그대로다.
+
 ### CLI
 
 ```bash
