@@ -462,3 +462,67 @@ def test_server_instructions_cover_prd_versions():
     from primitives.prompts import MCP_INSTRUCTIONS
 
     assert "create_prd_version" in MCP_INSTRUCTIONS and "acknowledge_prd_change" in MCP_INSTRUCTIONS
+
+
+def test_export_openspec_request_and_cli_writes_files_under_default_dir(tmp_path, monkeypatch, capsys):
+    export = {
+        "changeName": "prd-16b41143-r1",
+        "files": [
+            {"path": "proposal.md", "content": "# 제안\n"},
+            {"path": "specs/inventory-work-label/spec.md", "content": "## ADDED Requirements\n"},
+        ],
+        "lint": [],
+    }
+    client, s = make(LOGIN, FakeResponse(200, export), FakeResponse(200, export))
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["export-openspec", "P1"], client) == 0
+    assert (s.calls[-1][0], s.calls[-1][1]) == ("GET", "http://p:8080/api/v1/specs/P1/export/openspec")
+    base = tmp_path / "openspec" / "changes" / "prd-16b41143-r1"
+    assert (base / "proposal.md").read_text(encoding="utf-8") == "# 제안\n"
+    assert (base / "specs" / "inventory-work-label" / "spec.md").read_text(encoding="utf-8") == "## ADDED Requirements\n"
+    assert "change: prd-16b41143-r1" in capsys.readouterr().out
+
+    out = tmp_path / "elsewhere"
+    assert cli.main(["export-openspec", "P1", "--out", str(out)], client) == 0
+    assert (out / "proposal.md").exists()
+
+
+def test_cli_export_openspec_refuses_paths_outside_the_folder(tmp_path, capsys):
+    export = {"changeName": "prd-x-r1", "files": [{"path": "../evil.md", "content": "x"}], "lint": []}
+    client, _ = make(LOGIN, FakeResponse(200, export))
+    assert cli.main(["export-openspec", "P1", "--out", str(tmp_path / "out")], client) == 1
+    assert "폴더 밖" in capsys.readouterr().err
+    assert not (tmp_path / "evil.md").exists()
+
+
+def test_cli_export_openspec_shows_lint_on_422_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    client, _ = make(LOGIN, FakeResponse(422, error="PRD 를 OpenSpec 으로 내보낼 수 없습니다: 4절에 `### AC-n: 이름` 형식의 승인 기준이 없다"))
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["export-openspec", "P1"], client) == 1
+    assert "4절에 `### AC-n: 이름` 형식의 승인 기준이 없다" in capsys.readouterr().err
+    assert not (tmp_path / "openspec").exists()
+
+
+def test_mcp_export_tool_uses_request_token_and_maps_errors(monkeypatch):
+    from fastmcp import FastMCP
+    import asyncio
+    from tools import spec_workflow_tools as mod
+
+    export = {"changeName": "prd-a-r1", "files": [{"path": "proposal.md", "content": "x"}], "lint": []}
+    session = FakeSession(FakeResponse(200, export), FakeResponse(409, error="현재 상태(DRAFT)의 PRD 는 내보낼 수 없습니다."))
+    monkeypatch.setattr(mod, "request_token", lambda: "user-token")
+    monkeypatch.setattr(mod, "DocsPortalClient", lambda token=None: DocsPortalClient("http://p:8080", session=session, token=token))
+    mcp = FastMCP("t")
+    mod.setup_spec_workflow_tools(mcp)
+    tools = asyncio.run(mcp.get_tools())
+    assert tools["export_prd_openspec"].fn("P1") == {"status": "success", "data": export}
+    assert session.calls[0][2] == {"Authorization": "Bearer user-token"}
+    assert [c[1] for c in session.calls] == ["http://p:8080/api/v1/specs/P1/export/openspec"]
+    err = tools["export_prd_openspec"].fn("P2")
+    assert err["status"] == "error" and err["http_status"] == 409 and "DRAFT" in err["message"]
+
+
+def test_server_instructions_cover_openspec_export():
+    from primitives.prompts import MCP_INSTRUCTIONS
+
+    assert "export_prd_openspec" in MCP_INSTRUCTIONS and "openspec archive" in MCP_INSTRUCTIONS

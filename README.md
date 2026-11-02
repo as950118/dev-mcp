@@ -743,6 +743,8 @@ HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <
 
 9. 승인된 PRD를 바꿔야 하면 `create_prd_version`(PLANNER) → `update_prd` 반복 → 기획자가 명시 승인하면 `approve_prd`(새 버전 id). 직전 버전은 SUPERSEDED(읽기 전용)가 되고 기술문서는 새 버전으로 옮겨진다. APPROVED 기술문서는 IN_REVIEW로 돌아가 영역 담당자가 다시 승인하고, 구현 단계 기술문서는 상태 그대로 `prdChanged: true` 표시만 받는다. 담당자가 영향을 확인하면 `acknowledge_prd_change`. PRD 집계는 같은 규칙으로 다시 계산된다.
 
+10. 승인된 PRD(PRD_APPROVED 이후)를 OpenSpec 저장소로 가져올 때는 `export_prd_openspec`(prd_id). 포털을 바꾸지 않는 읽기 전용 도구이며 `{changeName, files: [{path, content}], lint}`를 돌려준다. `files`는 `openspec/changes/<changeName>/` 아래에 그대로 쓴다(proposal.md, design.md, tasks.md, specs/<스펙 영역>/spec.md). PRD 4절이 `### AC-n: 이름` + `#### 시나리오:` 형식이 아니면 422이고 메시지에 고칠 항목이 나온다. DRAFT, SUPERSEDED PRD는 409다. revision 2 이상은 직전 revision과의 delta이므로 저장소에서 `openspec archive`를 아직 실행하지 않는다.
+
 PR 링크는 사람이 가리킨 근거일 뿐이며 서버가 GitHub에서 존재나 머지 여부를 검증하지 않는다. 연결된 링크는 `get_spec`의 `prLinks`(url, linkedBy, linkedAt)에 나온다.
 
 조회: `list_specs`(kind, status, prd_id 필터, `all_versions`로 이전 버전 포함), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas, revision(PRD 버전 번호), supersedesId, prdChanged가 있다.
@@ -787,6 +789,10 @@ python -m cli.specs approve <newPrdId>                          # 이전 버전 
 python -m cli.specs list --kind PRD --all-versions
 export DOCS_PORTAL_USER=backend DOCS_PORTAL_PASSWORD=backend123
 python -m cli.specs ack-prd-change <techDocId> --comment "영향 없음"  # 구현 단계 문서
+
+# OpenSpec 내보내기 (읽기 전용, 로그인한 누구나)
+python -m cli.specs export-openspec <prdId>                     # ./openspec/changes/<changeName>/ 에 파일 쓰기
+python -m cli.specs export-openspec <prdId> --out ./some/dir    # 폴더 지정
 ```
 
 설치하면 `satc-specs`로도 실행된다. 서버의 409 사유(상태 위반, 미선언 영역, 중복 영역 등)와 403 사유는 메시지에 그대로 나오고 종료 코드는 1이다.

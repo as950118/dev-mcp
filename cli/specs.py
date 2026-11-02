@@ -4,11 +4,12 @@
 사용: python -m cli.specs template|create|update|approve|list|get
       tech-areas|tech-template|tech-create|tech-list|submit|request-changes
       start-impl|link-pr|unlink-pr|submit-impl|approve-impl|request-impl-changes
-      new-version|ack-prd-change
+      new-version|ack-prd-change|export-openspec
 환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data, reviewer 계정).
 """
 import argparse
 import json
+import os
 import sys
 from typing import List, Optional
 
@@ -20,6 +21,20 @@ def _read_body(path: Optional[str]) -> str:
         with open(path, encoding="utf-8") as f:
             return f.read()
     return sys.stdin.read()
+
+
+def _write_export(export: dict, out: Optional[str]) -> str:
+    root = os.path.abspath(out or os.path.join("openspec", "changes", export["changeName"]))
+    written = []
+    for f in export["files"]:
+        target = os.path.abspath(os.path.join(root, f["path"]))
+        if os.path.isabs(f["path"]) or os.path.commonpath([root, target]) != root:
+            raise PortalError(f"내보낸 파일 경로가 폴더 밖을 가리킵니다: {f['path']}")
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write(f["content"])
+        written.append(target)
+    return "\n".join([f"change: {export['changeName']}"] + [f"wrote {p}" for p in written])
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -102,6 +117,10 @@ def _parser() -> argparse.ArgumentParser:
     ak.add_argument("id")
     ak.add_argument("--comment")
 
+    eo = sub.add_parser("export-openspec", help="승인된 PRD를 OpenSpec change 폴더로 내려받기 (읽기 전용, 포털 변경 없음)")
+    eo.add_argument("prd_id")
+    eo.add_argument("--out", help="쓸 폴더. 기본값은 openspec/changes/<changeName>/")
+
     g = sub.add_parser("get", help="문서 상세")
     g.add_argument("id")
     return p
@@ -144,6 +163,8 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         data = client.request_implementation_changes(args.id, args.comment)
     elif args.command == "new-version":
         data = client.create_prd_version(args.prd_id)
+    elif args.command == "export-openspec":
+        return _write_export(client.export_openspec(args.prd_id), args.out)
     elif args.command == "ack-prd-change":
         data = client.acknowledge_prd_change(args.id, args.comment)
     else:
