@@ -680,7 +680,27 @@ docs-portal의 스펙 API(ARCH-0004)를 MCP 도구와 CLI로 부른다. 둘 다 
 환경변수: `DOCS_PORTAL_URL`(기본 `http://localhost:8080`), `DOCS_PORTAL_USER`, `DOCS_PORTAL_PASSWORD`.
 AI는 **로그인한 사용자의 권한**으로 동작한다. 기획자 계정(`planner`)은 PRD 작성·승인과 영역 선언, 영역 계정(`backend`=BE, `frontend`=FE, `data`=DATA)은 해당 영역 기술문서의 작성·제출·검토를 한다. 구현 승인은 검토자 계정(`reviewer`/`reviewer123`, REVIEWER 역할)만 한다. 역할이 없으면 403 메시지가 나온다. 공유 MCP 서버(HTTP)는 요청마다 사용자 토큰으로 포털을 부르고, CLI와 stdio MCP는 계정 환경변수로 로그인한다.
 
-### 사용자별 인증 (HTTP MCP)
+### 브라우저 로그인 (OAuth, 권장)
+
+`MCP_AUTH_ISSUER_URL`과 `MCP_PUBLIC_URL`을 설정하면 HTTP MCP 서버가 OAuth 보호 리소스(MCP authorization 2025-06-18, RFC 9728)로 동작한다. 토큰 없는 요청은 `401`과 `WWW-Authenticate: Bearer resource_metadata="<MCP_PUBLIC_URL>/.well-known/oauth-protected-resource"`를 받고, 클라이언트는 그 메타데이터에 적힌 포털에서 브라우저 로그인으로 토큰을 받아 온다. 헤더를 직접 넣을 필요가 없다.
+
+```bash
+claude mcp add --transport http satc http://localhost:5555/mcp
+```
+
+Claude Code에서 `/mcp` → `satc` → 인증을 고르면 브라우저가 열린다. 포털 계정으로 로그인하고 동의 화면에서 `허용`을 누르면 끝이다. 토큰은 포털 `DOCS_OAUTH_TOKEN_TTL`(기본 7일) 동안 유효하고, 만료되면 같은 과정을 다시 한다.
+
+| 환경변수 | 예 | 설명 |
+| --- | --- | --- |
+| `MCP_AUTH_ISSUER_URL` | `http://localhost:8080` | 포털 백엔드의 공개 주소(포털 `DOCS_OAUTH_ISSUER`와 같은 값). 사용자 브라우저와 MCP 클라이언트가 접근하는 주소다 |
+| `MCP_PUBLIC_URL` | `http://localhost:5555` | 이 MCP 서버의 공개 주소(경로 없이). 메타데이터의 `resource`가 되고, OAuth 토큰의 `aud`가 이 값과 다르면 거절한다 |
+| `DOCS_PORTAL_URL` | `http://host.docker.internal:8080` | 서버가 토큰을 검증하고 도구를 호출할 때 쓰는 포털 주소. 컨테이너에서는 공개 주소와 다를 수 있다 |
+
+둘 중 하나만 설정하면 기동하지 않는다. 둘 다 비어 있으면 지금처럼 인증 없이 동작한다(아래 헤더 방식, 환경변수 계정, stdio 그대로). 켜져 있으면 HTTP 요청은 포털이 인정한 토큰만 통과하고 환경변수 계정으로 대신 호출하지 않는다. stdio와 CLI는 영향이 없다.
+
+서버는 포털 서명 키를 갖지 않는다. 요청마다 포털 `GET /api/v1/auth/me`로 토큰을 검증하므로, 포털에서 계정을 비활성화하면 그 토큰도 바로 막힌다. 도구는 검증을 통과한 같은 토큰으로 포털을 부른다.
+
+### 사용자별 인증 (HTTP MCP, 헤더 방식)
 
 HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <포털 토큰>` 헤더를 그대로 포털에 넘긴다. 포털은 그 토큰의 사용자와 역할로 판단하므로, 서버 하나를 여러 사람이 써도 각자 자기 계정으로 동작하고 이력(`get_spec`의 `events.actor`)에도 본인이 남는다.
 
