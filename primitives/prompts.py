@@ -16,6 +16,7 @@ MCP_INSTRUCTIONS = """
         3) 영역마다: get_tech_template → get_spec(PRD) → create_tech_doc → update_spec 반복 → submit_tech_doc. 영역 담당자가 approve_tech_doc 또는 request_tech_doc_changes로 결정하고, 모든 영역이 승인되면 PRD가 SPEC_APPROVED가 된다.
         4) 구현: start_implementation → link_pr(잘못 붙인 링크는 구현 중에만 unlink_pr) → submit_implementation → REVIEWER가 approve_implementation 또는 request_implementation_changes. 모든 영역이 승인되면 PRD가 IMPLEMENTED가 된다.
         5) 승인된 PRD를 바꿔야 하면 create_prd_version → update_prd → 기획자 승인 후 approve_prd(새 버전). 구현 전 기술문서는 재검토(IN_REVIEW)로 돌아가고, 구현 단계 문서는 prdChanged 표시를 받으며 담당자가 영향을 확인한 뒤 acknowledge_prd_change.
+        6) 승인된 PRD(PRD_APPROVED 이후)를 OpenSpec 저장소로 가져올 때는 export_prd_openspec이 돌려준 files를 openspec/changes/<changeName>/ 아래에 그대로 쓴다. 포털은 바뀌지 않으며 형식이 맞지 않으면 422로 고칠 항목을 알려준다. openspec archive는 실행하지 않는다.
         문서 id와 상태는 list_specs, list_tech_docs, get_spec으로 확인해라.
 
     """

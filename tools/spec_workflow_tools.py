@@ -6,6 +6,7 @@ PRD 흐름: get_prd_template → 기획자와 대화로 모든 섹션 채움 →
 → 영역 담당자가 명시 결정한 뒤 approve_tech_doc 또는 request_tech_doc_changes → 모든 영역 승인 시 PRD가 SPEC_APPROVED
 구현 흐름: PRD SPEC_APPROVED 후 start_implementation → 구현, PR 생성 → link_pr(잘못 붙이면 unlink_pr) → submit_implementation
 → REVIEWER가 명시 결정한 뒤 approve_implementation 또는 request_implementation_changes → 모든 영역 구현 완료 시 PRD가 IMPLEMENTED
+내보내기: 승인된 PRD(PRD_APPROVED 이후)는 export_prd_openspec으로 OpenSpec change 폴더 파일을 읽어 저장소에 쓴다(읽기 전용)
 승인 후 변경: create_prd_version → update_prd 반복 → 기획자 명시 승인 후 approve_prd(새 버전) → 구현 전 기술문서는 재검토,
 구현 단계 기술문서는 prdChanged 표시 → 영역 담당자가 영향 확인 뒤 acknowledge_prd_change
 """
@@ -289,6 +290,19 @@ def setup_spec_workflow_tools(mcp):
         get_spec(PRD id)의 status로 확인한다. 이미 IMPLEMENTED이면 다시 호출해도 성공이다.
         """
         return run(lambda c: c.approve_implementation(spec_id, comment))
+
+    @mcp.tool()
+    def export_prd_openspec(
+        prd_id: Annotated[str, Field(description="승인된 PRD id (get_spec/list_specs의 id)")],
+    ) -> Dict[str, Any]:
+        """
+        승인된 PRD(PRD_APPROVED, SPEC_APPROVED, IMPLEMENTED)와 승인된 기술문서를 OpenSpec change 폴더 파일로 읽어 온다. 포털에는 아무것도 쓰지 않는다.
+        data는 {changeName, files: [{path, content}], lint}이고 path는 openspec/changes/<changeName>/ 기준 상대 경로다(proposal.md, design.md,
+        tasks.md, specs/<스펙 영역>/spec.md). 받은 files를 그 폴더에 그대로 쓴다. 쓰기 전에 폴더가 이미 있으면 사용자에게 덮어쓸지 묻는다.
+        PRD 4절이 `### AC-n: 이름` + 시나리오 형식이 아니면 422이고 메시지에 고칠 항목(lint)이 나온다. DRAFT, SUPERSEDED PRD는 409다.
+        revision 2 이상은 직전 revision과 비교한 delta이므로 저장소에서 `openspec archive`를 실행하지 않는다.
+        """
+        return run(lambda c: c.export_openspec(prd_id))
 
     @mcp.tool()
     def acknowledge_prd_change(

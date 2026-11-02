@@ -17,6 +17,7 @@ _ERROR_PREFIX = {
     403: "이 작업을 수행할 권한(역할)이 없습니다. 작업에 맞는 계정(PLANNER, 해당 영역의 BACKEND/FRONTEND/DATA, 구현 승인은 REVIEWER)으로 로그인해야 합니다",
     404: "문서를 찾을 수 없습니다",
     409: "현재 문서 상태에서는 수행할 수 없습니다",
+    422: "PRD 형식이 OpenSpec 내보내기 조건에 맞지 않습니다",
 }
 
 
@@ -76,6 +77,9 @@ class DocsPortalClient:
 
     def acknowledge_prd_change(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/acknowledge-prd-change", json={"comment": comment})
+
+    def export_openspec(self, prd_id: str) -> Dict[str, Any]:
+        return self._call("GET", f"/api/v1/specs/{prd_id}/export/openspec")
 
     def set_tech_areas(self, prd_id: str, areas: List[str]) -> Dict[str, Any]:
         return self._call("PUT", f"/api/v1/specs/{prd_id}/tech-areas", json={"areas": areas})
