@@ -8,6 +8,12 @@ from dotenv import load_dotenv
 # 환경변수 로드
 load_dotenv()
 
+
+def _env(name, default):
+    """.env.example 을 복사한 .env 는 KEY= 처럼 빈 값이라 os.getenv 의 기본값이 적용되지 않는다. 빈 값도 미설정으로 본다."""
+    value = os.getenv(name)
+    return value if value not in (None, "") else default
+
 # 언어별 워크플로우 스텝 정의 (사용자 요청에 따른 업데이트)
 LANGUAGE_TASKS = {
     "TypeScript": [
@@ -59,8 +65,8 @@ registered_resources = []
 # 서버 설정
 MCP_SERVER_CONFIG = {
     "name": "Standard for AI Tools Commando(SATC) MCP SERVER",
-    "host": os.getenv("MCP_SERVER_HOST", "0.0.0.0"),
-    "port": int(os.getenv("MCP_SERVER_PORT", "5555"))
+    "host": _env("MCP_SERVER_HOST", "0.0.0.0"),
+    "port": int(_env("MCP_SERVER_PORT", "5555"))
 }
 
 # Figma 설정
@@ -98,14 +104,14 @@ LANGUAGE_REPOSITORIES = {
 }
 
 ELASTICSEARCH_CONFIG = {
-    "host": os.getenv("ES_HOST", "15.164.158.85"),
-    "port": int(os.getenv("ES_PORT", "9200"))
+    "host": _env("ES_HOST", "15.164.158.85"),
+    "port": int(_env("ES_PORT", "9200"))
 }
 
 # OpenSearch 설정
 OPENSEARCH_CONFIG = {
-    "host": os.getenv("OPENSEARCH_HOST", "localhost"),
-    "port": int(os.getenv("OPENSEARCH_PORT", "9200"))
+    "host": _env("OPENSEARCH_HOST", "localhost"),
+    "port": int(_env("OPENSEARCH_PORT", "9200"))
 }
 
 # MariaDB 설정
