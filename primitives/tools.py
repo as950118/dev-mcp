@@ -50,6 +50,10 @@ def setup_tools(mcp):
     from tools.spec_workflow_tools import setup_spec_workflow_tools
     setup_spec_workflow_tools(mcp)
 
+    # 표준문서 업로드 (포털 문서 동기화 API 재사용)
+    from tools.standard_document_tools import setup_standard_document_tools
+    setup_standard_document_tools(mcp)
+
     # Okestro CMP App 전용 Figma 도구들 등록
     from tools.okestro_cmp_figma_tools import setup_okestro_cmp_figma_tools
     setup_okestro_cmp_figma_tools(mcp)

@@ -121,6 +121,17 @@ class DocsPortalClient:
             "POST", f"/api/v1/specs/{spec_id}/request-implementation-changes", json={"comment": comment}
         )
 
+    def put_standard_document(
+        self, form: Dict[str, str], file_name: str, file_bytes: bytes, content_type: str = "text/markdown"
+    ) -> Dict[str, Any]:
+        """표준문서 등록·갱신 (같은 sourceKey 는 upsert). 등록자/수정자는 토큰의 사용자로 기록된다."""
+        return self._call(
+            "PUT", "/api/v1/docs/standard", data=form, files={"file": (file_name, file_bytes, content_type)}
+        )
+
+    def standard_document_history(self, source_key: str) -> Dict[str, Any]:
+        return self._call("GET", "/api/v1/docs/standard/history", params={"sourceKey": source_key})
+
     def get(self, spec_id: str) -> Dict[str, Any]:
         return self._call("GET", f"/api/v1/specs/{spec_id}")
 
