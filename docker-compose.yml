@@ -47,6 +47,8 @@ services:
       - SSH_PASSWORD=changeme
       - ES_HOST=elasticsearch
       - ES_PORT=9200
+      - SEARCH_BACKEND=${SEARCH_BACKEND:-}
+      - INDEXING_API_URL=${INDEXING_API_URL:-}
       - OPENSEARCH_HOST=elasticsearch
       - OPENSEARCH_PORT=9200
 

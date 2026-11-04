@@ -356,6 +356,19 @@ OPENSEARCH_HOST=localhost
 OPENSEARCH_PORT=9200
 ```
 
+### 문서 검색 백엔드 (`SEARCH_BACKEND`)
+
+`query_functional_specification` 이 문서를 찾는 저장소를 고른다.
+
+| 환경변수 | 값 | 기본값 | 설명 |
+|----------|----|--------|------|
+| `SEARCH_BACKEND` | `es`, `postgres` | `es` | `es` 는 Elasticsearch(`ES_HOST`, `ES_PORT`)를 직접 조회한다. `postgres` 는 포털 indexing 서비스의 `GET /api/v1/search-documents`와 `GET /api/v1/documents/{document_id}`를 호출한다. 이 값이 아니면 시작이 거부된다. 앞뒤 공백과 대소문자는 무시하고, 빈 값은 기본값으로 본다. |
+| `INDEXING_API_URL` | indexing 서비스 주소 | `http://localhost:8000` | `postgres` 일 때만 쓴다. 이 경로에서는 Elasticsearch 클라이언트를 만들지 않는다. |
+
+두 백엔드의 응답 필드(`filename`, `title`, `document_id`, `score`, `metadata`)는 같다. `score` 의 척도는 저장소마다 다르다. `postgres` 는 indexing 서비스의 `SEARCH_BACKEND` 도 `postgres` 여야 PostgreSQL 결과가 나온다. indexing 이 `es` 이면 이 서버가 `postgres` 여도 결과는 ES 에서 온다. 호출 실패는 `status: error` 로 알린다.
+
+`scripts/seed_elasticsearch.py` 는 ES 에 직접 쓰므로 이 설정과 무관하게 항상 ES 에만 적재한다.
+
 ### API 토큰 설정 가이드
 
 #### 1. Figma API Token (TypeScript 프로젝트용)

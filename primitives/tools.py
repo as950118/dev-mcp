@@ -11,7 +11,7 @@ from fastmcp import Context
 
 from EmbeddingDocumentSearcher import EmbeddingDocumentSearcher
 from clients.figma_client import figma_client
-from clients.elasticsearch_client import elasticsearch_client
+from clients.search_backend import create_search_backend
 from tools.mariadb_tools import setup_mariadb_tools
 from tools.opensearch_tools import setup_opensearch_tools
 from config import FIGMA_CONFIG, BITBUCKET_CONFIG, LANGUAGE_REPOSITORIES, SWAGGER_CONFIG, STYLE_TAG_CONFIG, PROJECT_CONFIG
@@ -33,6 +33,8 @@ from .frontend_generator import FrontendGenerator, EntityConfig, generate_fronte
 
 logger = logging.getLogger("FastMCPServer")
 progress = {}
+
+search_backend = create_search_backend()
 
 
 def setup_tools(mcp):
@@ -248,23 +250,22 @@ def setup_tools(mcp):
 
         logger.info(f"개발 명세서 조회 - 언어: {language}, 검색어: {user_input}")
 
-        # ElasticSearch를 사용하여 기능 명세서 검색
+        # SEARCH_BACKEND 설정에 따라 ES 또는 indexing 서비스(PostgreSQL)에서 기능 명세서 검색
         try:
-            # ElasticSearch 클라이언트를 사용하여 문서 검색
-            search_results = elasticsearch_client.search_documents(
+            search_results = search_backend.search_documents(
                 query=user_input,
                 size=3  # 최대 3개 결과 반환
             )
             
-            logger.info(f"ElasticSearch 검색 결과: {search_results.get('total_results', 0)}개 문서 발견")
+            logger.info(f"문서 검색 결과: {search_results.get('total_results', 0)}개 문서 발견")
             
             if search_results.get('results') and len(search_results['results']) > 0:
-                # ElasticSearch 결과를 기존 포맷에 맞게 변환
+                # 검색 결과를 기존 포맷에 맞게 변환
                 top_specifications = []
                 
                 for result in search_results['results']:
                     # 문서 내용 가져오기
-                    document = elasticsearch_client.get_document(result['document_id'])
+                    document = search_backend.get_document(result['document_id'])
                     
                     if document:
                         spec_item = {
@@ -290,7 +291,7 @@ def setup_tools(mcp):
             )
                 
         except Exception as e:
-            logger.error(f"ElasticSearch 명세서 조회 중 오류: {e}")
+            logger.error(f"명세서 조회 중 오류: {e}")
             return ToolResponses.functional_specification_error(
                 language, str(e), session_id
             )
@@ -1387,11 +1388,11 @@ def setup_tools(mcp):
         functional_spec_content = ""
         if doc_id:
             try:
-                document = elasticsearch_client.get_document(doc_id)
+                document = search_backend.get_document(doc_id)
                 functional_spec_content = document.get("content", "") if document else ""
             except Exception as e:
                 # 실패하더라도 전체 플로우는 진행 (프롬프트 생성 등)
-                logger.exception(f"Elasticsearch get_document 실패 (document_id={doc_id}): {e}")
+                logger.exception(f"get_document 실패 (document_id={doc_id}): {e}")
                 functional_spec_content = ""
         else:
             logger.warning("document_id를 찾지 못했습니다. functional_spec_content 없이 진행합니다.")
