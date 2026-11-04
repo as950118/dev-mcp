@@ -14,6 +14,20 @@ def _env(name, default):
     value = os.getenv(name)
     return value if value not in (None, "") else default
 
+SEARCH_BACKENDS = ("es", "postgres")
+
+
+def _search_backend():
+    raw = _env("SEARCH_BACKEND", "es")
+    # 공백만 있는 값도 .env 의 빈 값과 같은 실수이므로 기본값으로 본다.
+    value = raw.strip().lower() or "es"
+    if value not in SEARCH_BACKENDS:
+        raise ValueError(
+            f"SEARCH_BACKEND={raw!r} 는 허용되지 않는 값입니다. 허용 값: {', '.join(SEARCH_BACKENDS)}"
+        )
+    return value
+
+
 # 언어별 워크플로우 스텝 정의 (사용자 요청에 따른 업데이트)
 LANGUAGE_TASKS = {
     "TypeScript": [
@@ -106,6 +120,12 @@ LANGUAGE_REPOSITORIES = {
 ELASTICSEARCH_CONFIG = {
     "host": _env("ES_HOST", "15.164.158.85"),
     "port": int(_env("ES_PORT", "9200"))
+}
+
+# query_functional_specification 의 검색 저장소. postgres 는 포털 indexing 서비스의 HTTP 검색을 부른다.
+SEARCH_CONFIG = {
+    "backend": _search_backend(),
+    "indexing_api_url": _env("INDEXING_API_URL", "http://localhost:8000").strip().rstrip("/"),
 }
 
 # OpenSearch 설정
