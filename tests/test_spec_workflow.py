@@ -163,13 +163,14 @@ def _req(call):
 
 
 def test_tech_operations_send_expected_requests():
-    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(7)])
+    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(8)])
     client.set_tech_areas("P1", ["BE", "FE"])
     client.get_tech_template("BE")
     client.create_tech_doc("P1", "BE", "T", "B")
     client.list_tech_docs("P1")
     client.submit("D1")
     client.request_changes("D1", "보완")
+    client.add_comment("D1", "질문")
     client.list(kind="TECH_BE", prd_id="P1")
     got = [_req(c) for c in s.calls[1:]]
     assert got == [
@@ -179,6 +180,7 @@ def test_tech_operations_send_expected_requests():
         ("GET", "/api/v1/specs/P1/tech-docs", {}),
         ("POST", "/api/v1/specs/D1/submit", {"json": {"comment": None}}),
         ("POST", "/api/v1/specs/D1/request-changes", {"json": {"comment": "보완"}}),
+        ("POST", "/api/v1/specs/D1/comments", {"json": {"comment": "질문"}}),
         ("GET", "/api/v1/specs", {"params": {"kind": "TECH_BE", "prdId": "P1"}}),
     ]
 
@@ -212,7 +214,7 @@ def test_cli_tech_commands(tmp_path, capsys):
         FakeResponse(200, {"kind": "TECH_BE", "markdown": "# BE 양식"}),
         FakeResponse(200, {"id": "D1", "kind": "TECH_BE", "prdId": "P1", "status": "DRAFT"}),
         FakeResponse(200, [{"id": "D1"}]), FakeResponse(200, {"status": "IN_REVIEW"}),
-        FakeResponse(200, {"status": "CHANGES_REQUESTED"}),
+        FakeResponse(200, {"status": "CHANGES_REQUESTED"}), FakeResponse(200, {"id": "D1"}),
     )
     assert cli.main(["tech-areas", "P1", "BE, fe"], client) == 0
     assert '"techAreas"' in capsys.readouterr().out
@@ -226,6 +228,9 @@ def test_cli_tech_commands(tmp_path, capsys):
     assert cli.main(["submit", "D1"], client) == 0
     assert cli.main(["request-changes", "D1", "--comment", "보완"], client) == 0
     assert '"CHANGES_REQUESTED"' in capsys.readouterr().out
+    assert cli.main(["comment", "D1", "--comment", "질문"], client) == 0
+    assert s.calls[-1][3]["json"] == {"comment": "질문"}
+    capsys.readouterr()
 
 
 def test_cli_tech_create_reads_stdin_and_409(monkeypatch, capsys):
@@ -248,7 +253,7 @@ def test_mcp_tech_tools_registered_and_map_errors():
     mod.setup_spec_workflow_tools(mcp)
     tools = asyncio.run(mcp.get_tools())
     assert {"update_spec", "set_tech_areas", "get_tech_template", "create_tech_doc", "list_tech_docs",
-            "submit_tech_doc", "approve_tech_doc", "request_tech_doc_changes"} <= set(tools)
+            "submit_tech_doc", "approve_tech_doc", "request_tech_doc_changes", "add_spec_comment"} <= set(tools)
     assert tools["set_tech_areas"].fn("P1", ["BE"])["status"] == "success"
     err = tools["create_tech_doc"].fn("P1", "BE", "T", "B")
     assert err["http_status"] == 409 and "이미 존재하는 영역입니다" in err["message"]

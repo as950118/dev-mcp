@@ -772,6 +772,7 @@ HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <
 2. PRD 승인 후 기획자에게 필요한 영역(BE/FE/DATA)을 묻고 `set_tech_areas`로 선언한다.
 3. 영역마다 `get_tech_template` → `get_spec`(PRD 본문) → PRD에서 도출해 작성 → `create_tech_doc` → `update_spec`(또는 `update_prd`) 반복 → 작성자 확인 후 `submit_tech_doc`.
 4. 검토는 영역 담당자만 한다. 담당자가 명시적으로 결정한 뒤에만 `approve_tech_doc` 또는 `request_tech_doc_changes`(코멘트 필수). 변경 요청이면 `get_spec` 이력을 읽고 `update_spec`으로 고쳐 다시 제출한다.
+   상태를 바꾸지 않고 문제·모호함·질문만 남기려면 `add_spec_comment`(PRD·기술문서 id, 코멘트 필수; 이력에 COMMENT, SUPERSEDED PRD는 409).
 5. 선언된 영역이 모두 승인되면 PRD가 자동으로 SPEC_APPROVED가 된다. PRD id로 `get_spec`을 불러 확인한다.
 6. 구현은 PRD가 SPEC_APPROVED가 된 뒤에만 시작한다. 영역 담당자가 `start_implementation`(기술문서 id) → 기술문서대로 구현하고 PR 생성 → `link_pr`로 PR URL 연결 → `submit_implementation`. PR이 없으면 409다. 잘못 붙인 링크는 IN_IMPLEMENTATION일 때만 `unlink_pr`로 뗀다(제출 뒤 링크는 검토 근거라 고정, 409).
 7. 구현 검토와 승인은 REVIEWER가 명시적으로 결정한다. AI가 스스로 승인하지 않는다. `approve_implementation`(기술문서 IMPLEMENTED) 또는 `request_implementation_changes`(코멘트 필수, IN_IMPLEMENTATION으로 복귀). 변경 요청이면 `get_spec` 이력을 읽고 고쳐 다시 제출한다.
@@ -801,6 +802,7 @@ python -m cli.specs tech-template BE
 python -m cli.specs tech-create <prdId> BE --title "제목" --body-file be.md
 python -m cli.specs submit <techDocId>
 python -m cli.specs request-changes <techDocId> --comment "사유"  # 영역 담당자
+python -m cli.specs comment <specId> --comment "내용"            # 상태 변경 없이 코멘트
 python -m cli.specs update <techDocId> --body-file be.md        # DRAFT, CHANGES_REQUESTED일 때
 python -m cli.specs approve <techDocId>                         # 영역 담당자
 python -m cli.specs tech-list <prdId>
