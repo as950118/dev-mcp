@@ -228,6 +228,18 @@ def setup_spec_workflow_tools(mcp):
         return run(lambda c: c.request_changes(spec_id, comment))
 
     @mcp.tool()
+    def add_spec_comment(
+        spec_id: Annotated[str, Field(description="PRD 또는 기술문서 id")],
+        comment: Annotated[str, Field(description="남길 코멘트 (필수, 비어 있으면 400)")],
+    ) -> Dict[str, Any]:
+        """
+        상태를 바꾸지 않고 PRD·기술문서에 코멘트를 남긴다. 구현 중 발견한 문제, 스펙 모호함, 질문을 기록할 때 사용한다.
+        참여 역할 계정만 가능하다(아니면 403). 대체된(SUPERSEDED) PRD에는 409다. 코멘트는 get_spec 이력에 COMMENT로 남는다.
+        스펙 자체를 바꿔야 하면 코멘트가 아니라 PRD는 create_prd_version, 리뷰 중 기술문서는 request_tech_doc_changes를 쓴다.
+        """
+        return run(lambda c: c.add_comment(spec_id, comment))
+
+    @mcp.tool()
     def start_implementation(
         spec_id: Annotated[str, Field(description="승인된 기술문서 id")],
         comment: Annotated[Optional[str], Field(description="시작 코멘트 (선택)")] = None,

@@ -101,6 +101,9 @@ class DocsPortalClient:
     def request_changes(self, spec_id: str, comment: str) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/request-changes", json={"comment": comment})
 
+    def add_comment(self, spec_id: str, comment: str) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/comments", json={"comment": comment})
+
     def start_implementation(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/start-implementation", json={"comment": comment})
 

@@ -2,7 +2,7 @@
 스펙 워크플로우 CLI — MCP 도구와 같은 clients.docs_portal_client를 쓴다
 
 사용: python -m cli.specs template|create|update|approve|list|get
-      tech-areas|tech-template|tech-create|tech-list|submit|request-changes
+      tech-areas|tech-template|tech-create|tech-list|submit|request-changes|comment
       start-impl|link-pr|unlink-pr|submit-impl|approve-impl|request-impl-changes
       new-version|ack-prd-change|export-openspec
 환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data, reviewer 계정).
@@ -86,6 +86,10 @@ def _parser() -> argparse.ArgumentParser:
     rc.add_argument("id")
     rc.add_argument("--comment", required=True)
 
+    cm = sub.add_parser("comment", help="상태 변경 없이 PRD·기술문서에 코멘트 남기기")
+    cm.add_argument("id")
+    cm.add_argument("--comment", required=True)
+
     si = sub.add_parser("start-impl", help="구현 시작 (APPROVED → IN_IMPLEMENTATION, 영역 담당 역할)")
     si.add_argument("id")
     si.add_argument("--comment")
@@ -149,6 +153,8 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         data = client.submit(args.id, args.comment)
     elif args.command == "request-changes":
         data = client.request_changes(args.id, args.comment)
+    elif args.command == "comment":
+        data = client.add_comment(args.id, args.comment)
     elif args.command == "start-impl":
         data = client.start_implementation(args.id, args.comment)
     elif args.command == "link-pr":
