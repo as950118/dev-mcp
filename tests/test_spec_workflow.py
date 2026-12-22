@@ -411,14 +411,18 @@ def test_mcp_unlink_pr_tool_maps_success_and_403():
 
 
 def test_version_operations_send_expected_requests():
-    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(4)])
+    client, s = make(LOGIN, *[FakeResponse(200, {}) for _ in range(6)])
     client.create_prd_version("P1")
     client.acknowledge_prd_change("D1", "영향 없음")
+    client.reopen("D1", "설계 오류")
+    client.acknowledge_sibling_change("D2")
     client.list(kind="PRD", all_versions=True)
     client.list(kind="PRD")
     assert [_req(c) for c in s.calls[1:]] == [
         ("POST", "/api/v1/specs/P1/new-version", {"json": {}}),
         ("POST", "/api/v1/specs/D1/acknowledge-prd-change", {"json": {"comment": "영향 없음"}}),
+        ("POST", "/api/v1/specs/D1/reopen", {"json": {"comment": "설계 오류"}}),
+        ("POST", "/api/v1/specs/D2/acknowledge-sibling-change", {"json": {"comment": None}}),
         ("GET", "/api/v1/specs", {"params": {"kind": "PRD", "allVersions": "true"}}),
         ("GET", "/api/v1/specs", {"params": {"kind": "PRD"}}),
     ]
@@ -429,6 +433,7 @@ def test_cli_version_commands(capsys):
         LOGIN, FakeResponse(200, {"id": "P2", "revision": 2, "supersedesId": "P1", "status": "DRAFT"}),
         FakeResponse(200, [{"id": "P2"}, {"id": "P1", "status": "SUPERSEDED"}]),
         FakeResponse(200, {"id": "D1", "prdChanged": False}),
+        FakeResponse(200, {"id": "D1", "status": "DRAFT"}), FakeResponse(200, {"id": "D2", "siblingChanged": False}),
         FakeResponse(409, error="현재 상태(SUPERSEDED)에서는 NEW_VERSION 할 수 없습니다."),
     )
     assert cli.main(["new-version", "P1"], client) == 0
@@ -437,6 +442,10 @@ def test_cli_version_commands(capsys):
     assert s.calls[-1][3]["params"] == {"kind": "PRD", "allVersions": "true"}
     assert cli.main(["ack-prd-change", "D1", "--comment", "확인"], client) == 0
     assert s.calls[-1][3]["json"] == {"comment": "확인"}
+    assert cli.main(["reopen", "D1", "--comment", "설계 오류"], client) == 0
+    assert s.calls[-1][1].endswith("/api/v1/specs/D1/reopen") and s.calls[-1][3]["json"] == {"comment": "설계 오류"}
+    assert cli.main(["ack-sibling", "D2"], client) == 0
+    assert s.calls[-1][1].endswith("/api/v1/specs/D2/acknowledge-sibling-change") and s.calls[-1][3]["json"] == {"comment": None}
     capsys.readouterr()
     assert cli.main(["new-version", "P1"], client) == 1
     assert "SUPERSEDED" in capsys.readouterr().err
@@ -456,6 +465,7 @@ def test_mcp_version_tools_registered_and_map_errors():
     mod.setup_spec_workflow_tools(mcp)
     tools = asyncio.run(mcp.get_tools())
     assert tools["create_prd_version"].fn("P1") == {"status": "success", "data": {"id": "P2", "revision": 2}}
+    assert {"reopen_tech_doc", "acknowledge_sibling_change"} <= set(tools)
     err = tools["acknowledge_prd_change"].fn("D1")
     assert err["status"] == "error" and err["http_status"] == 409 and "ACKNOWLEDGE_PRD_CHANGE" in err["message"]
     assert tools["list_specs"].fn("PRD", None, None, True)["status"] == "success"
@@ -467,6 +477,7 @@ def test_server_instructions_cover_prd_versions():
     from primitives.prompts import MCP_INSTRUCTIONS
 
     assert "create_prd_version" in MCP_INSTRUCTIONS and "acknowledge_prd_change" in MCP_INSTRUCTIONS
+    assert "reopen_tech_doc" in MCP_INSTRUCTIONS and "acknowledge_sibling_change" in MCP_INSTRUCTIONS
 
 
 def test_export_openspec_request_and_cli_writes_files_under_default_dir(tmp_path, monkeypatch, capsys):

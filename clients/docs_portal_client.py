@@ -78,6 +78,12 @@ class DocsPortalClient:
     def acknowledge_prd_change(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
         return self._call("POST", f"/api/v1/specs/{spec_id}/acknowledge-prd-change", json={"comment": comment})
 
+    def reopen(self, spec_id: str, comment: str) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/reopen", json={"comment": comment})
+
+    def acknowledge_sibling_change(self, spec_id: str, comment: Optional[str] = None) -> Dict[str, Any]:
+        return self._call("POST", f"/api/v1/specs/{spec_id}/acknowledge-sibling-change", json={"comment": comment})
+
     def export_openspec(self, prd_id: str) -> Dict[str, Any]:
         return self._call("GET", f"/api/v1/specs/{prd_id}/export/openspec")
 

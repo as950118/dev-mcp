@@ -782,6 +782,9 @@ HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <
 
 10. 승인된 PRD(PRD_APPROVED 이후)를 OpenSpec 저장소로 가져올 때는 `export_prd_openspec`(prd_id). 포털을 바꾸지 않는 읽기 전용 도구이며 `{changeName, files: [{path, content}], lint}`를 돌려준다. `files`는 `openspec/changes/<changeName>/` 아래에 그대로 쓴다(proposal.md, design.md, tasks.md, specs/<스펙 영역>/spec.md). PRD 4절이 `### AC-n: 이름` + `#### 시나리오:` 형식이 아니면 422이고 메시지에 고칠 항목이 나온다. DRAFT, SUPERSEDED PRD는 409다. revision 2 이상은 직전 revision과의 delta이므로 저장소에서 `openspec archive`를 아직 실행하지 않는다.
 
+11. 구현 중 기술 설계 오류를 발견하고 사람이 다시 열기로 결정하면 `reopen_tech_doc`(기술문서 id, 코멘트 필수; IN_IMPLEMENTATION·IMPL_IN_REVIEW → DRAFT, 이력에 REOPEN, PR 링크 유지). 해당 영역 역할 또는 REVIEWER만 가능하고 다른 상태는 409다. 이후 `update_spec` → `submit_tech_doc` → `approve_tech_doc` → `start_implementation`을 다시 밟는다. 작은 문제·질문은 `add_spec_comment`, 기획 변경은 `create_prd_version`을 쓴다.
+    다시 열렸던 문서가 재승인되면 같은 PRD의 다른 영역 문서(APPROVED, IN_IMPLEMENTATION, IMPL_IN_REVIEW, IMPLEMENTED)가 `siblingChanged: true`, `siblingChangedAreas`(예: `["BE"]`) 표시를 받는다(이력 SIBLING_REVISED). 담당자가 변경을 읽고 영향을 반영한 뒤 `acknowledge_sibling_change`(코멘트 선택, 영역 역할만, 표시가 없으면 변화 없이 성공)로 지운다.
+
 PR 링크는 사람이 가리킨 근거일 뿐이며 서버가 GitHub에서 존재나 머지 여부를 검증하지 않는다. 연결된 링크는 `get_spec`의 `prLinks`(url, linkedBy, linkedAt)에 나온다.
 
 조회: `list_specs`(kind, status, prd_id 필터, `all_versions`로 이전 버전 포함), `list_tech_docs`, `get_spec`. 응답에 kind, status, prdId, techAreas, revision(PRD 버전 번호), supersedesId, prdChanged가 있다.
@@ -827,6 +830,8 @@ python -m cli.specs approve <newPrdId>                          # 이전 버전 
 python -m cli.specs list --kind PRD --all-versions
 export DOCS_PORTAL_USER=backend DOCS_PORTAL_PASSWORD=backend123
 python -m cli.specs ack-prd-change <techDocId> --comment "영향 없음"  # 구현 단계 문서
+python -m cli.specs reopen <techDocId> --comment "설계 오류 사유"     # 구현 중 문서를 DRAFT로 (영역 담당 또는 REVIEWER)
+python -m cli.specs ack-sibling <techDocId> --comment "영향 반영"      # 다른 영역 문서 변경 확인
 
 # OpenSpec 내보내기 (읽기 전용, 로그인한 누구나)
 python -m cli.specs export-openspec <prdId>                     # ./openspec/changes/<changeName>/ 에 파일 쓰기
