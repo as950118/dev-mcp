@@ -2,9 +2,9 @@
 스펙 워크플로우 CLI — MCP 도구와 같은 clients.docs_portal_client를 쓴다
 
 사용: python -m cli.specs template|create|update|approve|list|get
-      tech-areas|tech-template|tech-create|tech-list|submit|request-changes
+      tech-areas|tech-template|tech-create|tech-list|submit|request-changes|comment
       start-impl|link-pr|unlink-pr|submit-impl|approve-impl|request-impl-changes
-      new-version|ack-prd-change|export-openspec
+      new-version|ack-prd-change|reopen|ack-sibling|export-openspec
 환경변수: DOCS_PORTAL_URL/USER/PASSWORD. 동작은 로그인한 사용자의 역할을 따른다(planner, backend, frontend, data, reviewer 계정).
 """
 import argparse
@@ -86,6 +86,10 @@ def _parser() -> argparse.ArgumentParser:
     rc.add_argument("id")
     rc.add_argument("--comment", required=True)
 
+    cm = sub.add_parser("comment", help="상태 변경 없이 PRD·기술문서에 코멘트 남기기")
+    cm.add_argument("id")
+    cm.add_argument("--comment", required=True)
+
     si = sub.add_parser("start-impl", help="구현 시작 (APPROVED → IN_IMPLEMENTATION, 영역 담당 역할)")
     si.add_argument("id")
     si.add_argument("--comment")
@@ -116,6 +120,14 @@ def _parser() -> argparse.ArgumentParser:
     ak = sub.add_parser("ack-prd-change", help="PRD 변경의 구현 영향 확인 기록 (구현 단계, 영역 담당 역할)")
     ak.add_argument("id")
     ak.add_argument("--comment")
+
+    ro = sub.add_parser("reopen", help="구현 중 기술문서를 DRAFT로 다시 열기 (영역 담당 역할 또는 REVIEWER)")
+    ro.add_argument("id")
+    ro.add_argument("--comment", required=True)
+
+    sk = sub.add_parser("ack-sibling", help="다른 영역 문서 변경 확인 기록 (영역 담당 역할)")
+    sk.add_argument("id")
+    sk.add_argument("--comment")
 
     eo = sub.add_parser("export-openspec", help="승인된 PRD를 OpenSpec change 폴더로 내려받기 (읽기 전용, 포털 변경 없음)")
     eo.add_argument("prd_id")
@@ -149,6 +161,8 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         data = client.submit(args.id, args.comment)
     elif args.command == "request-changes":
         data = client.request_changes(args.id, args.comment)
+    elif args.command == "comment":
+        data = client.add_comment(args.id, args.comment)
     elif args.command == "start-impl":
         data = client.start_implementation(args.id, args.comment)
     elif args.command == "link-pr":
@@ -167,6 +181,10 @@ def run(args: argparse.Namespace, client: DocsPortalClient) -> str:
         return _write_export(client.export_openspec(args.prd_id), args.out)
     elif args.command == "ack-prd-change":
         data = client.acknowledge_prd_change(args.id, args.comment)
+    elif args.command == "reopen":
+        data = client.reopen(args.id, args.comment)
+    elif args.command == "ack-sibling":
+        data = client.acknowledge_sibling_change(args.id, args.comment)
     else:
         data = client.get(args.id)
     return json.dumps(data, ensure_ascii=False, indent=2)

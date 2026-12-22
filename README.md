@@ -772,6 +772,7 @@ HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <
 2. PRD 승인 후 기획자에게 필요한 영역(BE/FE/DATA)을 묻고 `set_tech_areas`로 선언한다.
 3. 영역마다 `get_tech_template` → `get_spec`(PRD 본문) → PRD에서 도출해 작성 → `create_tech_doc` → `update_spec`(또는 `update_prd`) 반복 → 작성자 확인 후 `submit_tech_doc`.
 4. 검토는 영역 담당자만 한다. 담당자가 명시적으로 결정한 뒤에만 `approve_tech_doc` 또는 `request_tech_doc_changes`(코멘트 필수). 변경 요청이면 `get_spec` 이력을 읽고 `update_spec`으로 고쳐 다시 제출한다.
+   상태를 바꾸지 않고 문제·모호함·질문만 남기려면 `add_spec_comment`(PRD·기술문서 id, 코멘트 필수; 이력에 COMMENT, SUPERSEDED PRD는 409).
 5. 선언된 영역이 모두 승인되면 PRD가 자동으로 SPEC_APPROVED가 된다. PRD id로 `get_spec`을 불러 확인한다.
 6. 구현은 PRD가 SPEC_APPROVED가 된 뒤에만 시작한다. 영역 담당자가 `start_implementation`(기술문서 id) → 기술문서대로 구현하고 PR 생성 → `link_pr`로 PR URL 연결 → `submit_implementation`. PR이 없으면 409다. 잘못 붙인 링크는 IN_IMPLEMENTATION일 때만 `unlink_pr`로 뗀다(제출 뒤 링크는 검토 근거라 고정, 409).
 7. 구현 검토와 승인은 REVIEWER가 명시적으로 결정한다. AI가 스스로 승인하지 않는다. `approve_implementation`(기술문서 IMPLEMENTED) 또는 `request_implementation_changes`(코멘트 필수, IN_IMPLEMENTATION으로 복귀). 변경 요청이면 `get_spec` 이력을 읽고 고쳐 다시 제출한다.
@@ -780,6 +781,9 @@ HTTP(streamable-http)로 띄운 MCP 서버는 요청의 `Authorization: Bearer <
 9. 승인된 PRD를 바꿔야 하면 `create_prd_version`(PLANNER) → `update_prd` 반복 → 기획자가 명시 승인하면 `approve_prd`(새 버전 id). 직전 버전은 SUPERSEDED(읽기 전용)가 되고 기술문서는 새 버전으로 옮겨진다. APPROVED 기술문서는 IN_REVIEW로 돌아가 영역 담당자가 다시 승인하고, 구현 단계 기술문서는 상태 그대로 `prdChanged: true` 표시만 받는다. 담당자가 영향을 확인하면 `acknowledge_prd_change`. PRD 집계는 같은 규칙으로 다시 계산된다.
 
 10. 승인된 PRD(PRD_APPROVED 이후)를 OpenSpec 저장소로 가져올 때는 `export_prd_openspec`(prd_id). 포털을 바꾸지 않는 읽기 전용 도구이며 `{changeName, files: [{path, content}], lint}`를 돌려준다. `files`는 `openspec/changes/<changeName>/` 아래에 그대로 쓴다(proposal.md, design.md, tasks.md, specs/<스펙 영역>/spec.md). PRD 4절이 `### AC-n: 이름` + `#### 시나리오:` 형식이 아니면 422이고 메시지에 고칠 항목이 나온다. DRAFT, SUPERSEDED PRD는 409다. revision 2 이상은 직전 revision과의 delta이므로 저장소에서 `openspec archive`를 아직 실행하지 않는다.
+
+11. 구현 중 기술 설계 오류를 발견하고 사람이 다시 열기로 결정하면 `reopen_tech_doc`(기술문서 id, 코멘트 필수; IN_IMPLEMENTATION·IMPL_IN_REVIEW → DRAFT, 이력에 REOPEN, PR 링크 유지). 해당 영역 역할 또는 REVIEWER만 가능하고 다른 상태는 409다. 이후 `update_spec` → `submit_tech_doc` → `approve_tech_doc` → `start_implementation`을 다시 밟는다. 작은 문제·질문은 `add_spec_comment`, 기획 변경은 `create_prd_version`을 쓴다.
+    다시 열렸던 문서가 재승인되면 같은 PRD의 다른 영역 문서(APPROVED, IN_IMPLEMENTATION, IMPL_IN_REVIEW, IMPLEMENTED)가 `siblingChanged: true`, `siblingChangedAreas`(예: `["BE"]`) 표시를 받는다(이력 SIBLING_REVISED). 담당자가 변경을 읽고 영향을 반영한 뒤 `acknowledge_sibling_change`(코멘트 선택, 영역 역할만, 표시가 없으면 변화 없이 성공)로 지운다.
 
 PR 링크는 사람이 가리킨 근거일 뿐이며 서버가 GitHub에서 존재나 머지 여부를 검증하지 않는다. 연결된 링크는 `get_spec`의 `prLinks`(url, linkedBy, linkedAt)에 나온다.
 
@@ -801,6 +805,7 @@ python -m cli.specs tech-template BE
 python -m cli.specs tech-create <prdId> BE --title "제목" --body-file be.md
 python -m cli.specs submit <techDocId>
 python -m cli.specs request-changes <techDocId> --comment "사유"  # 영역 담당자
+python -m cli.specs comment <specId> --comment "내용"            # 상태 변경 없이 코멘트
 python -m cli.specs update <techDocId> --body-file be.md        # DRAFT, CHANGES_REQUESTED일 때
 python -m cli.specs approve <techDocId>                         # 영역 담당자
 python -m cli.specs tech-list <prdId>
@@ -825,6 +830,8 @@ python -m cli.specs approve <newPrdId>                          # 이전 버전 
 python -m cli.specs list --kind PRD --all-versions
 export DOCS_PORTAL_USER=backend DOCS_PORTAL_PASSWORD=backend123
 python -m cli.specs ack-prd-change <techDocId> --comment "영향 없음"  # 구현 단계 문서
+python -m cli.specs reopen <techDocId> --comment "설계 오류 사유"     # 구현 중 문서를 DRAFT로 (영역 담당 또는 REVIEWER)
+python -m cli.specs ack-sibling <techDocId> --comment "영향 반영"      # 다른 영역 문서 변경 확인
 
 # OpenSpec 내보내기 (읽기 전용, 로그인한 누구나)
 python -m cli.specs export-openspec <prdId>                     # ./openspec/changes/<changeName>/ 에 파일 쓰기

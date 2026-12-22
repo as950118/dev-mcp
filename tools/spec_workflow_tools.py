@@ -228,6 +228,18 @@ def setup_spec_workflow_tools(mcp):
         return run(lambda c: c.request_changes(spec_id, comment))
 
     @mcp.tool()
+    def add_spec_comment(
+        spec_id: Annotated[str, Field(description="PRD 또는 기술문서 id")],
+        comment: Annotated[str, Field(description="남길 코멘트 (필수, 비어 있으면 400)")],
+    ) -> Dict[str, Any]:
+        """
+        상태를 바꾸지 않고 PRD·기술문서에 코멘트를 남긴다. 구현 중 발견한 문제, 스펙 모호함, 질문을 기록할 때 사용한다.
+        참여 역할 계정만 가능하다(아니면 403). 대체된(SUPERSEDED) PRD에는 409다. 코멘트는 get_spec 이력에 COMMENT로 남는다.
+        스펙 자체를 바꿔야 하면 코멘트가 아니라 PRD는 create_prd_version, 리뷰 중 기술문서는 request_tech_doc_changes를 쓴다.
+        """
+        return run(lambda c: c.add_comment(spec_id, comment))
+
+    @mcp.tool()
     def start_implementation(
         spec_id: Annotated[str, Field(description="승인된 기술문서 id")],
         comment: Annotated[Optional[str], Field(description="시작 코멘트 (선택)")] = None,
@@ -316,6 +328,33 @@ def setup_spec_workflow_tools(mcp):
         표시가 없으면 아무것도 바꾸지 않고 성공한다.
         """
         return run(lambda c: c.acknowledge_prd_change(spec_id, comment))
+
+    @mcp.tool()
+    def reopen_tech_doc(
+        spec_id: Annotated[str, Field(description="구현 중(IN_IMPLEMENTATION, IMPL_IN_REVIEW)인 기술문서 id")],
+        comment: Annotated[str, Field(description="다시 여는 사유: 어떤 설계가 왜 틀렸는지 (필수, 비어 있으면 400)")],
+    ) -> Dict[str, Any]:
+        """
+        구현 중 기술 설계 오류를 발견했을 때만, 사람이 기술문서를 다시 열기로 결정한 뒤 호출한다. IN_IMPLEMENTATION 또는 IMPL_IN_REVIEW 문서가
+        DRAFT로 돌아가고 이력에 REOPEN이 남는다(PR 링크는 유지). 해당 영역 역할 계정 또는 REVIEWER만 가능하다(아니면 403). 다른 상태는 409다.
+        이후 update_spec → submit_tech_doc → approve_tech_doc → start_implementation의 일반 흐름을 다시 밟는다.
+        다시 승인되면 같은 PRD의 다른 영역 문서가 siblingChanged 표시를 받는다. 작은 문제나 질문은 reopen이 아니라 add_spec_comment를 쓰고,
+        기획 자체가 바뀌면 create_prd_version을 쓴다.
+        """
+        return run(lambda c: c.reopen(spec_id, comment))
+
+    @mcp.tool()
+    def acknowledge_sibling_change(
+        spec_id: Annotated[str, Field(description="siblingChanged가 true인 기술문서 id")],
+        comment: Annotated[Optional[str], Field(description="영향 검토 결과 (선택)")] = None,
+    ) -> Dict[str, Any]:
+        """
+        같은 PRD의 다른 영역 기술문서가 다시 열렸다 재승인된 뒤, 이 문서의 siblingChanged 표시(siblingChangedAreas에 변경된 영역)를 지운다.
+        상태는 바뀌지 않는다. 해당 영역 역할 계정만 가능하다(아니면 403).
+        get_spec에서 siblingChanged가 true면 다른 영역 문서의 변경을 읽어 확인하고, 이 문서에 미치는 영향을 반영한 뒤에 호출한다.
+        표시가 없으면 아무것도 바꾸지 않고 성공한다.
+        """
+        return run(lambda c: c.acknowledge_sibling_change(spec_id, comment))
 
     @mcp.tool()
     def request_implementation_changes(
