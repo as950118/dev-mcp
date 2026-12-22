@@ -9,9 +9,9 @@ services:
       - xpack.security.enabled=false
       # 로컬 Docker 디스크 여유가 적어도 샤드 할당되도록 워터마크 체크 비활성화
       - cluster.routing.allocation.disk.threshold_enabled=false
-      - "ES_JAVA_OPTS=-Xms512m -Xmx512m -XX:UseSVE=0"
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m -XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0"
       # Apple Silicon(M4) JVM SIGILL 크래시 우회
-      - "CLI_JAVA_OPTS=-XX:UseSVE=0"
+      - "CLI_JAVA_OPTS=-XX:+IgnoreUnrecognizedVMOptions -XX:UseSVE=0"
     ports:
       - "9200:9200"
     volumes:
